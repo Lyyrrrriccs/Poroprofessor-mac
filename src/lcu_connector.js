@@ -56,28 +56,45 @@ class LcuConnector {
     };
   }
 
-  fetchJson(url, options = {}) {
+  fetchJson(url, options = {}, bodyData = null) {
     return new Promise((resolve, reject) => {
-      const req = https.request(url, { ...options, agent: httpsAgent, timeout: 2500 }, (res) => {
-        let data = '';
-        res.on('data', (chunk) => (data += chunk));
-        res.on('end', () => {
-          if (res.statusCode >= 200 && res.statusCode < 300) {
-            try {
-              resolve(JSON.parse(data));
-            } catch (err) {
-              reject(err);
+      const payload = bodyData !== null ? JSON.stringify(bodyData) : null;
+      const headers = { ...(options.headers || {}) };
+      if (payload !== null) {
+        headers['Content-Type'] = 'application/json';
+        headers['Content-Length'] = Buffer.byteLength(payload);
+      }
+
+      const req = https.request(
+        url,
+        { ...options, headers, agent: httpsAgent, timeout: 4000 },
+        (res) => {
+          let data = '';
+          res.on('data', (chunk) => (data += chunk));
+          res.on('end', () => {
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+              if (!data || !data.trim()) {
+                return resolve({ ok: true, statusCode: res.statusCode });
+              }
+              try {
+                resolve(JSON.parse(data));
+              } catch (err) {
+                resolve({ ok: true, raw: data });
+              }
+            } else {
+              reject(new Error(`HTTP ${res.statusCode}`));
             }
-          } else {
-            reject(new Error(`HTTP ${res.statusCode}`));
-          }
-        });
-      });
+          });
+        }
+      );
       req.on('error', reject);
       req.on('timeout', () => {
         req.destroy();
         reject(new Error('Request timeout'));
       });
+      if (payload !== null) {
+        req.write(payload);
+      }
       req.end();
     });
   }
@@ -126,7 +143,7 @@ class LcuConnector {
     });
   }
 
-  async lcuRequest(endpoint) {
+  async lcuRequest(endpoint, method = 'GET', bodyData = null) {
     if (!this.credentials) {
       await this.discoverLcuCredentials();
     }
@@ -136,15 +153,20 @@ class LcuConnector {
 
     const url = `https://127.0.0.1:${this.credentials.port}${endpoint}`;
     try {
-      return await this.fetchJson(url, {
-        headers: {
-          Authorization: this.credentials.authHeader,
-          Accept: 'application/json'
-        }
-      });
+      return await this.fetchJson(
+        url,
+        {
+          method,
+          headers: {
+            Authorization: this.credentials.authHeader,
+            Accept: 'application/json'
+          }
+        },
+        bodyData
+      );
     } catch (err) {
       // Reset credentials in case client restarted
-      if (err.message !== 'HTTP 404') {
+      if (err.message !== 'HTTP 404' && err.message !== 'HTTP 400' && err.message !== 'HTTP 500') {
         this.credentials = null;
       }
       throw err;
@@ -565,10 +587,502 @@ class LcuConnector {
     };
   }
 
+  // =========================================================================
+  // POST-GAME ANALYSIS & NATIVE REPLAY SYSTEM (LCU .rofl + Port 2999 Replay API)
+  // =========================================================================
+
+  getItemIcon(itemId) {
+    if (!itemId || itemId === 0) return null;
+    return `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/img/item/${itemId}.png`;
+  }
+
+  /**
+   * Fetches recent matches from the local LCU Match History for the Post-Game selector
+   */
+  async getRecentMatches(limit = 8) {
+    const history = await this.lcuRequest(
+      `/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=${limit}`
+    );
+    const games = history?.games?.games || [];
+
+    return games.slice(0, limit).map((g) => {
+      const part = g.participants?.[0] || {};
+      const stats = part.stats || {};
+      const champ = this.getChampionInfo(part.championId);
+      const durationSec = g.gameDuration || 1;
+      const mins = Math.max(1, durationSec / 60);
+      const cs = (stats.totalMinionsKilled || 0) + (stats.neutralMinionsKilled || 0);
+
+      return {
+        gameId: g.gameId,
+        gameCreation: g.gameCreation || Date.now(),
+        gameDuration: durationSec,
+        queueId: g.queueId,
+        gameMode: g.gameMode || 'CLASSIC',
+        champion: champ,
+        win: Boolean(stats.win),
+        kills: stats.kills || 0,
+        deaths: stats.deaths || 0,
+        assists: stats.assists || 0,
+        cs,
+        csPerMin: Number((cs / mins).toFixed(1)),
+        goldEarned: stats.goldEarned || 0,
+        damageDealt: stats.totalDamageDealtToChampions || 0,
+        visionScore: stats.visionScore || 0
+      };
+    });
+  }
+
+  /**
+   * Checks the .rofl replay status for a specific gameId via LCU
+   */
+  async getReplayStatus(gameId) {
+    if (!gameId) return { state: 'unknown', label: 'Unbekannt' };
+    try {
+      const meta = await this.lcuRequest(`/lol-replays/v1/metadata/${gameId}`);
+      const state = meta?.state || 'found';
+      return {
+        gameId,
+        state,
+        label: this.mapReplayStateLabel(state)
+      };
+    } catch (e) {
+      // Fallback: check rofls status endpoint
+      try {
+        const res = await this.lcuRequest(`/lol-replays/v1/rofls/${gameId}/status`);
+        const state = typeof res === 'string' ? res : res?.state || 'found';
+        return {
+          gameId,
+          state,
+          label: this.mapReplayStateLabel(state)
+        };
+      } catch (err) {
+        return {
+          gameId,
+          state: 'found',
+          label: 'Bereit zum Laden'
+        };
+      }
+    }
+  }
+
+  mapReplayStateLabel(state) {
+    const map = {
+      checking: 'Prüfe Replay...',
+      found: 'Download verfügbar',
+      downloading: 'Lädt Replay (.rofl)...',
+      watch: 'Bereit zum Abspielen',
+      incompatible: 'Alter Patch (Inkompatibel)',
+      missingOrExpired: 'Replay abgelaufen',
+      lost: 'Nicht verfügbar',
+      error: 'Fehler beim Laden'
+    };
+    return map[state] || state;
+  }
+
+  /**
+   * Triggers Riot's native .rofl replay download via LCU (no screen recording needed!)
+   */
+  async downloadReplay(gameId) {
+    if (!gameId) throw new Error('Keine Game-ID vorhanden');
+    await this.lcuRequest(`/lol-replays/v1/rofls/${gameId}/download`, 'POST', {
+      componentType: 'replay-button_match-history'
+    });
+    return this.getReplayStatus(gameId);
+  }
+
+  /**
+   * Launches Riot's native League Replay Client for the given gameId via LCU
+   */
+  async watchReplay(gameId) {
+    if (!gameId) throw new Error('Keine Game-ID vorhanden');
+    // Check if downloaded first; if not, trigger download automatically
+    const status = await this.getReplayStatus(gameId);
+    if (status.state === 'found') {
+      await this.downloadReplay(gameId);
+      // Wait briefly for download to start/complete for small/cached files
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+
+    await this.lcuRequest(`/lol-replays/v1/rofls/${gameId}/watch`, 'POST', {
+      componentType: 'replay-button_match-history'
+    });
+    return { ok: true, gameId, status: 'watching' };
+  }
+
+  /**
+   * Queries or controls the live League Replay Client via Riot's local Replay API (Port 2999)
+   * Allows jumping directly to any key moment timestamp!
+   */
+  async getReplayPlaybackState() {
+    try {
+      const playback = await this.fetchJson('https://127.0.0.1:2999/replay/playback');
+      return {
+        active: true,
+        time: Math.floor(playback.time || 0),
+        length: Math.floor(playback.length || 0),
+        paused: Boolean(playback.paused),
+        speed: playback.speed || 1,
+        seeking: Boolean(playback.seeking)
+      };
+    } catch (e) {
+      return { active: false };
+    }
+  }
+
+  async controlReplayPlayback(patch) {
+    try {
+      const updated = await this.fetchJson(
+        'https://127.0.0.1:2999/replay/playback',
+        { method: 'POST' },
+        patch
+      );
+      return {
+        ok: true,
+        active: true,
+        time: Math.floor(updated.time || patch.time || 0),
+        paused: Boolean(updated.paused),
+        speed: updated.speed || 1
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        active: false,
+        error: 'Replay-API nicht aktiv (Starte zuerst das Replay und aktiviere ggf. EnableReplayApi=1 in game.cfg)'
+      };
+    }
+  }
+
+  /**
+   * Builds a full Porofessor-style Post-Game Analysis for a specific gameId (or latest match)
+   */
+  async getPostGameAnalysis(targetGameId = null) {
+    const recentMatches = await this.getRecentMatches(8);
+    if (recentMatches.length === 0) {
+      throw new Error('Keine aktuellen Matches in der Match-History gefunden');
+    }
+
+    const selectedGameId = targetGameId || recentMatches[0].gameId;
+    const currentSummoner = await this.lcuRequest('/lol-summoner/v1/current-summoner').catch(() => null);
+    const myPuuid = currentSummoner?.puuid || null;
+    const mySummonerId = currentSummoner?.summonerId || null;
+
+    // Fetch full match details + timeline + replay status in parallel
+    const [gameDetails, timelineData, replayStatus, replayPlayback] = await Promise.all([
+      this.lcuRequest(`/lol-match-history/v1/games/${selectedGameId}`),
+      this.lcuRequest(`/lol-match-history/v1/game-timelines/${selectedGameId}`).catch(() => null),
+      this.getReplayStatus(selectedGameId),
+      this.getReplayPlaybackState()
+    ]);
+
+    const durationSec = gameDetails.gameDuration || 1;
+    const mins = Math.max(1, durationSec / 60);
+    const identities = gameDetails.participantIdentities || [];
+    const participants = gameDetails.participants || [];
+
+    // Map participantId -> identity info
+    const idMap = {};
+    let myParticipantId = 1;
+    for (const ident of identities) {
+      const p = ident.player || {};
+      idMap[ident.participantId] = {
+        name: p.gameName ? `${p.gameName}#${p.tagLine || ''}` : p.summonerName || `Player ${ident.participantId}`,
+        puuid: p.puuid,
+        summonerId: p.summonerId
+      };
+      if ((myPuuid && p.puuid === myPuuid) || (mySummonerId && p.summonerId === mySummonerId)) {
+        myParticipantId = ident.participantId;
+      }
+    }
+
+    // Calculate team totals for Kill Participation & Damage Share
+    const teamTotals = { 100: { kills: 0, dmg: 0 }, 200: { kills: 0, dmg: 0 } };
+    for (const p of participants) {
+      const t = teamTotals[p.teamId] || (teamTotals[p.teamId] = { kills: 0, dmg: 0 });
+      t.kills += p.stats?.kills || 0;
+      t.dmg += p.stats?.totalDamageDealtToChampions || 0;
+    }
+
+    const formatParticipant = (p) => {
+      const s = p.stats || {};
+      const champ = this.getChampionInfo(p.championId);
+      const ident = idMap[p.participantId] || { name: `Player ${p.participantId}` };
+      const cs = (s.totalMinionsKilled || 0) + (s.neutralMinionsKilled || 0);
+      const kills = s.kills || 0;
+      const deaths = s.deaths || 0;
+      const assists = s.assists || 0;
+      const dmg = s.totalDamageDealtToChampions || 0;
+      const teamT = teamTotals[p.teamId] || { kills: 1, dmg: 1 };
+      const kp = teamT.kills > 0 ? Math.round(((kills + assists) / teamT.kills) * 100) : 0;
+      const dmgShare = teamT.dmg > 0 ? Math.round((dmg / teamT.dmg) * 100) : 0;
+
+      const items = [s.item0, s.item1, s.item2, s.item3, s.item4, s.item5]
+        .filter((id) => id && id > 0)
+        .map((id) => ({ id, icon: this.getItemIcon(id) }));
+
+      return {
+        participantId: p.participantId,
+        isMe: p.participantId === myParticipantId,
+        teamId: p.teamId,
+        name: ident.name,
+        champion: champ,
+        win: Boolean(s.win),
+        kills,
+        deaths,
+        assists,
+        kdaRatio: Number(((kills + assists) / Math.max(1, deaths)).toFixed(2)),
+        cs,
+        csPerMin: Number((cs / mins).toFixed(1)),
+        goldEarned: s.goldEarned || 0,
+        goldPerMin: Math.round((s.goldEarned || 0) / mins),
+        damageDealt: dmg,
+        dmgShare,
+        kp,
+        visionScore: s.visionScore || 0,
+        visionPerMin: Number(((s.visionScore || 0) / mins).toFixed(2)),
+        wardsPlaced: s.wardsPlaced || 0,
+        wardsKilled: s.wardsKilled || 0,
+        items
+      };
+    };
+
+    const allFormatted = participants.map(formatParticipant);
+    const me = allFormatted.find((p) => p.isMe) || allFormatted[0];
+    const blueTeam = allFormatted.filter((p) => p.teamId === 100);
+    const redTeam = allFormatted.filter((p) => p.teamId === 200);
+
+    // Extract Key Moments from Timeline (Kills, Deaths, Multikills, Objectives)
+    const keyMoments = this.extractKeyMoments(timelineData, myParticipantId, allFormatted);
+
+    // Compute Grade & Coaching Insights
+    const { grade, insights } = this.computePostGameInsights(me, keyMoments, mins);
+
+    return {
+      phase: 'PostGame',
+      gameId: selectedGameId,
+      gameDuration: durationSec,
+      gameMode: gameDetails.gameMode || 'CLASSIC',
+      win: me.win,
+      grade,
+      me,
+      insights,
+      keyMoments,
+      teams: {
+        BLUE: blueTeam,
+        RED: redTeam
+      },
+      recentMatches,
+      replayStatus,
+      replayPlayback
+    };
+  }
+
+  extractKeyMoments(timelineData, myParticipantId, participants) {
+    const moments = [];
+    if (!timelineData || !Array.isArray(timelineData.frames)) {
+      return moments;
+    }
+
+    const pMap = {};
+    for (const p of participants) {
+      pMap[p.participantId] = p;
+    }
+
+    for (const frame of timelineData.frames) {
+      const events = frame.events || [];
+      for (const ev of events) {
+        const timeSec = Math.floor((ev.timestamp || 0) / 1000);
+        if (ev.type === 'CHAMPION_KILL') {
+          const killer = pMap[ev.killerId];
+          const victim = pMap[ev.victimId];
+          const assists = ev.assistingParticipantIds || [];
+
+          if (ev.killerId === myParticipantId) {
+            moments.push({
+              timeSec,
+              jumpSec: Math.max(0, timeSec - 8),
+              type: 'kill',
+              icon: '⚔️',
+              title: `Kill auf ${victim?.champion?.name || 'Gegner'}`,
+              detail: assists.length > 0 ? `Mit ${assists.length} Assist(s)` : 'Solo Kill!'
+            });
+          } else if (ev.victimId === myParticipantId) {
+            moments.push({
+              timeSec,
+              jumpSec: Math.max(0, timeSec - 10),
+              type: 'death',
+              icon: '💀',
+              title: `Gestorben gegen ${killer?.champion?.name || 'Gegner'}`,
+              detail: assists.length > 0 ? `Gank / Fight (${assists.length + 1} Gegner)` : '1v1 verloren – Positioning prüfen'
+            });
+          }
+        } else if (ev.type === 'ELITE_MONSTER_KILL') {
+          const mType = ev.monsterType || 'OBJECTIVE';
+          let icon = '🐉';
+          let label = 'Dragon';
+          if (mType === 'BARON_NASHOR') {
+            icon = '👾';
+            label = 'Baron Nashor';
+          } else if (mType === 'RIFTHERALD') {
+            icon = '👁️';
+            label = 'Rift Herald';
+          } else if (mType === 'HORDE') {
+            icon = '🐛';
+            label = 'Voidgrubs';
+          }
+          const killer = pMap[ev.killerId];
+          const myTeamId = pMap[myParticipantId]?.teamId;
+          const isAlly = killer && killer.teamId === myTeamId;
+
+          moments.push({
+            timeSec,
+            jumpSec: Math.max(0, timeSec - 12),
+            type: isAlly ? 'objective' : 'enemy_objective',
+            icon,
+            title: `${label} (${isAlly ? 'Dein Team' : 'Gegner'})`,
+            detail: killer ? `Gesichert durch ${killer.champion?.name}` : 'Objective Fight'
+          });
+        }
+      }
+    }
+
+    return moments.slice(0, 24);
+  }
+
+  computePostGameInsights(me, keyMoments, mins) {
+    const insights = [];
+    let score = 65;
+
+    if (me.win) score += 10;
+    if (me.kdaRatio >= 4.0) {
+      score += 12;
+      insights.push({ type: 'positive', label: 'Starke KDA', detail: `${me.kdaRatio} KDA – sehr sauber gespielt und wenig abgegeben.` });
+    } else if (me.deaths >= 7) {
+      score -= 10;
+      insights.push({ type: 'negative', label: 'Zu viele Tode', detail: `${me.deaths} Tode – schau dir die markierten Death-Timestamps im Replay an.` });
+    }
+
+    if (me.csPerMin >= 7.5) {
+      score += 10;
+      insights.push({ type: 'positive', label: 'Top Farm', detail: `${me.csPerMin} CS/Min (${me.cs} CS) – starker Gold-Vorteil über die Lane.` });
+    } else if (me.csPerMin < 5.5 && me.visionPerMin < 1.3) {
+      score -= 8;
+      insights.push({ type: 'warning', label: 'Farm ausbaufähig', detail: `${me.csPerMin} CS/Min – im Mid-Game mehr Sidewaves mitnehmen.` });
+    }
+
+    if (me.kp >= 60) {
+      score += 6;
+      insights.push({ type: 'positive', label: 'Hoher Impact', detail: `${me.kp}% Kill Participation – stark bei Teamfights dabei.` });
+    } else if (me.kp < 35) {
+      score -= 5;
+      insights.push({ type: 'warning', label: 'Wenig Teamfight-Präsenz', detail: `Nur ${me.kp}% KP – öfter zu Objectives rotieren.` });
+    }
+
+    if (me.visionPerMin >= 1.1) {
+      score += 5;
+      insights.push({ type: 'positive', label: 'Gute Vision', detail: `Vision Score ${me.visionScore} (${me.visionPerMin}/Min).` });
+    } else if (mins > 15 && me.visionScore < 12) {
+      score -= 5;
+      insights.push({ type: 'warning', label: 'Mehr Warden', detail: `Nur Vision Score ${me.visionScore} – Control Wards vor Objectives kaufen.` });
+    }
+
+    if (me.dmgShare >= 28) {
+      score += 6;
+      insights.push({ type: 'positive', label: 'Team Carry', detail: `${me.dmgShare}% des gesamten Team-Schadens (${me.damageDealt.toLocaleString()} DMG).` });
+    }
+
+    let grade = 'B';
+    if (score >= 92) grade = 'S+';
+    else if (score >= 85) grade = 'S';
+    else if (score >= 76) grade = 'A';
+    else if (score >= 66) grade = 'B';
+    else if (score >= 54) grade = 'C';
+    else grade = 'D';
+
+    return { grade, insights: insights.slice(0, 4) };
+  }
+
   /**
    * Rich Demo State so the user can test & customize the Overlay even without League open
    */
   getDemoData(mode = 'champSelect', tick = 0) {
+    if (mode === 'postGame') {
+      const dd = this.latestDDragonVersion;
+      const demoMe = {
+        participantId: 3,
+        isMe: true,
+        teamId: 100,
+        name: 'Tobias#MAC',
+        champion: { id: 'Ahri', name: 'Ahri', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Ahri.png` },
+        win: true,
+        kills: 11,
+        deaths: 3,
+        assists: 9,
+        kdaRatio: 6.67,
+        cs: 214,
+        csPerMin: 7.9,
+        goldEarned: 13840,
+        goldPerMin: 512,
+        damageDealt: 31420,
+        dmgShare: 31,
+        kp: 67,
+        visionScore: 32,
+        visionPerMin: 1.18,
+        wardsPlaced: 14,
+        wardsKilled: 5,
+        items: [3118, 3020, 4645, 3157, 3089, 2055].map((id) => ({ id, icon: this.getItemIcon(id) }))
+      };
+
+      const demoBlue = [
+        { participantId: 1, isMe: false, teamId: 100, name: 'TopKing#EUW', champion: { name: 'Aatrox', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Aatrox.png` }, kills: 6, deaths: 4, assists: 7, cs: 205, csPerMin: 7.6, damageDealt: 24100, dmgShare: 24, kp: 43, visionScore: 21, items: [6692, 3047, 3071, 3053].map((id) => ({ id, icon: this.getItemIcon(id) })) },
+        { participantId: 2, isMe: false, teamId: 100, name: 'JungleDiff#EUW', champion: { name: 'Lee Sin', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/LeeSin.png` }, kills: 5, deaths: 5, assists: 13, cs: 162, csPerMin: 6.0, damageDealt: 16800, dmgShare: 17, kp: 60, visionScore: 28, items: [6610, 3111, 3071].map((id) => ({ id, icon: this.getItemIcon(id) })) },
+        demoMe,
+        { participantId: 4, isMe: false, teamId: 100, name: 'KitingGod#EUW', champion: { name: 'Jinx', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Jinx.png` }, kills: 7, deaths: 3, assists: 8, cs: 238, csPerMin: 8.8, damageDealt: 22900, dmgShare: 22, kp: 50, visionScore: 19, items: [6672, 3006, 3031, 3085].map((id) => ({ id, icon: this.getItemIcon(id) })) },
+        { participantId: 5, isMe: false, teamId: 100, name: 'HookCity#EUW', champion: { name: 'Thresh', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Thresh.png` }, kills: 1, deaths: 4, assists: 21, cs: 34, csPerMin: 1.3, damageDealt: 6400, dmgShare: 6, kp: 73, visionScore: 61, items: [3190, 3111, 3109].map((id) => ({ id, icon: this.getItemIcon(id) })) }
+      ];
+
+      const demoRed = [
+        { participantId: 6, isMe: false, teamId: 200, name: 'SoloBolo#EUW', champion: { name: 'Darius', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Darius.png` }, kills: 5, deaths: 6, assists: 2, cs: 191, csPerMin: 7.1, damageDealt: 19200, dmgShare: 25, kp: 37, visionScore: 16, items: [3078, 3047, 3053].map((id) => ({ id, icon: this.getItemIcon(id) })) },
+        { participantId: 7, isMe: false, teamId: 200, name: 'ShadowKayn#EUW', champion: { name: 'Kayn', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Kayn.png` }, kills: 6, deaths: 7, assists: 5, cs: 155, csPerMin: 5.7, damageDealt: 17500, dmgShare: 23, kp: 58, visionScore: 22, items: [6692, 3158, 3071].map((id) => ({ id, icon: this.getItemIcon(id) })) },
+        { participantId: 8, isMe: false, teamId: 200, name: 'ZedOrBed#EUW', champion: { name: 'Zed', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Zed.png` }, kills: 4, deaths: 8, assists: 3, cs: 176, csPerMin: 6.5, damageDealt: 18400, dmgShare: 24, kp: 37, visionScore: 14, items: [3142, 3158, 6694].map((id) => ({ id, icon: this.getItemIcon(id) })) },
+        { participantId: 9, isMe: false, teamId: 200, name: 'VayneSpot#EUW', champion: { name: 'Vayne', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Vayne.png` }, kills: 3, deaths: 5, assists: 4, cs: 198, csPerMin: 7.3, damageDealt: 15100, dmgShare: 20, kp: 37, visionScore: 18, items: [3153, 3006, 3124].map((id) => ({ id, icon: this.getItemIcon(id) })) },
+        { participantId: 10, isMe: false, teamId: 200, name: 'LuxSupport#EUW', champion: { name: 'Lux', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Lux.png` }, kills: 1, deaths: 4, assists: 8, cs: 29, csPerMin: 1.1, damageDealt: 6200, dmgShare: 8, kp: 47, visionScore: 44, items: [6655, 3020].map((id) => ({ id, icon: this.getItemIcon(id) })) }
+      ];
+
+      return {
+        phase: 'PostGame',
+        isDemo: true,
+        gameId: 7291840211,
+        gameDuration: 1624,
+        gameMode: 'CLASSIC',
+        win: true,
+        grade: 'S+',
+        me: demoMe,
+        insights: [
+          { type: 'positive', label: 'Team Carry', detail: '31% des gesamten Team-Schadens (31.420 DMG).' },
+          { type: 'positive', label: 'Starke KDA', detail: '6.67 KDA – sehr sauber gespielt und wenig abgegeben.' },
+          { type: 'positive', label: 'Top Farm', detail: '7.9 CS/Min (214 CS) – starker Gold-Vorteil über die Lane.' },
+          { type: 'warning', label: '3 Tode prüfen', detail: 'Klicke auf einen Death-Timestamp, um direkt im Replay dorthin zu springen.' }
+        ],
+        keyMoments: [
+          { timeSec: 215, jumpSec: 207, type: 'kill', icon: '⚔️', title: 'First Blood auf Zed', detail: 'Solo Kill! Level-6 Power Spike sauber genutzt' },
+          { timeSec: 462, jumpSec: 452, type: 'death', icon: '💀', title: 'Gestorben gegen Kayn', detail: 'Gank / Fight (2 Gegner) – Wave war zu weit gepusht' },
+          { timeSec: 690, jumpSec: 678, type: 'objective', icon: '🐉', title: 'Infernal Drake (Dein Team)', detail: 'Gesichert durch Lee Sin' },
+          { timeSec: 945, jumpSec: 937, type: 'kill', icon: '⚔️', title: 'Double Kill Bot-Roam', detail: 'Mit 2 Assist(s) – Vayne & Lux gecatcht' },
+          { timeSec: 1218, jumpSec: 1208, type: 'death', icon: '💀', title: 'Gestorben gegen Darius', detail: 'Overextended im River vor Baron' },
+          { timeSec: 1410, jumpSec: 1398, type: 'objective', icon: '👾', title: 'Baron Nashor (Dein Team)', detail: 'Gesichert durch Lee Sin – Game-Winning Fight' }
+        ],
+        teams: { BLUE: demoBlue, RED: demoRed },
+        recentMatches: [
+          { gameId: 7291840211, win: true, champion: demoMe.champion, kills: 11, deaths: 3, assists: 9, csPerMin: 7.9, gameDuration: 1624 },
+          { gameId: 7291798842, win: false, champion: { name: 'Sylas', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Sylas.png` }, kills: 6, deaths: 7, assists: 5, csPerMin: 6.4, gameDuration: 1845 },
+          { gameId: 7291721099, win: true, champion: { name: 'Orianna', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Orianna.png` }, kills: 8, deaths: 2, assists: 14, csPerMin: 8.3, gameDuration: 1510 }
+        ],
+        replayStatus: { gameId: 7291840211, state: 'watch', label: 'Bereit zum Abspielen (.rofl)' },
+        replayPlayback: { active: false }
+      };
+    }
+
     if (mode === 'inGame') {
       const gameTime = 845 + (tick % 300);
       const mins = gameTime / 60;

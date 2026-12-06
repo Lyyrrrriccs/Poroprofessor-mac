@@ -21,8 +21,10 @@
     </div>
 
     <div class="toolbar-actions">
-      <button class="btn-chip" id="btnDemoChamp" title="Simuliere Champion Select Analyse">Demo: Champ Select</button>
-      <button class="btn-chip" id="btnDemoGame" title="Simuliere Live In-Game HUD">Demo: In-Game HUD</button>
+      <button class="btn-chip" id="btnPostGame" title="Post-Game Analyse & Replays aus deinem LoL Client laden">Post-Game / Replays</button>
+      <button class="btn-chip" id="btnDemoChamp" title="Simuliere Champion Select Analyse">Demo: Champ</button>
+      <button class="btn-chip" id="btnDemoGame" title="Simuliere Live In-Game HUD">Demo: In-Game</button>
+      <button class="btn-chip" id="btnDemoPost" title="Simuliere Post-Game Analyse & Replay">Demo: Post-Game</button>
       <button class="btn-chip" id="btnLiveMode" title="Zurück zum echten LoL Client Modus">Live Auto</button>
       <button class="btn-icon btn-danger" id="btnQuit" title="Overlay beenden">✕</button>
     </div>
@@ -56,6 +58,13 @@
           <div>
             <strong>Smart In-Game Build Advisor</strong>
             <small>Analysiert Gegner-Komposition, Fed Threats & Gold für optimale nächste Items</small>
+          </div>
+        </div>
+        <div class="feature-item">
+          <span class="feat-icon">🎬</span>
+          <div>
+            <strong>Post-Game Analyse & Native Replays</strong>
+            <small>Lädt Riot .rofl Replays direkt über LCU (kein Recording) + Key-Moment Sprünge</small>
           </div>
         </div>
       </div>
@@ -248,6 +257,95 @@
         <div class="team-col" id="orderTeamCol"></div>
         <div class="team-col" id="chaosTeamCol"></div>
       </div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: Post-Game Analysis & Native Replay Player Panel (Left-Docked Sidebar) -->
+  <section id="viewPostGame" class="overlay-panel postgame-panel hidden">
+    <div class="pg-header">
+      <div>
+        <div class="pg-title-row">
+          <h2 id="pgOutcomeBadge">VICTORY</h2>
+          <span class="pg-grade-pill" id="pgGrade">S+</span>
+          <span class="pg-duration" id="pgDuration">27:04</span>
+        </div>
+        <p class="sub-label" id="pgMatchMeta">Ahri • 11 / 3 / 9 • 7.9 CS/m</p>
+      </div>
+      <button class="btn-chip" id="btnClosePostGame" title="Zurück zum Auto-Modus">Schließen</button>
+    </div>
+
+    <!-- Recent Matches Selector Strip -->
+    <div class="pg-matches-strip" id="pgRecentMatches"></div>
+
+    <!-- Native Riot .rofl Replay Fetch & Playback Box -->
+    <div class="pg-replay-box">
+      <div class="pg-replay-top">
+        <div>
+          <div class="pg-section-label">RIOT REPLAY (.ROFL • KEIN RECORDING)</div>
+          <div class="pg-replay-status" id="pgReplayStatus">Prüfe Replay-Status...</div>
+        </div>
+        <div class="pg-replay-btns">
+          <button class="btn-replay secondary" id="btnReplayDownload" title="Riot .rofl Replay herunterladen">⬇ Fetch .rofl</button>
+          <button class="btn-replay primary" id="btnReplayWatch" title="Replay direkt im League Client abspielen">▶ Replay starten</button>
+        </div>
+      </div>
+
+      <!-- Live Replay API Controls (shown when Replay Client is active or for quick seek) -->
+      <div class="pg-playback-bar hidden" id="pgPlaybackBar">
+        <span class="pb-clock" id="pgPlaybackTime">00:00</span>
+        <div class="pb-controls">
+          <button class="pb-btn" id="btnPbBack" title="10 Sekunden zurück">⏪ -10s</button>
+          <button class="pb-btn" id="btnPbPlayPause" title="Play / Pause">⏯</button>
+          <button class="pb-btn" id="btnPbFwd" title="10 Sekunden vor">⏩ +10s</button>
+          <button class="pb-btn" id="btnPbSpeed" title="Geschwindigkeit wechseln">1.0x</button>
+        </div>
+      </div>
+      <div class="pg-feedback hidden" id="pgReplayFeedback"></div>
+    </div>
+
+    <!-- Personal Performance Stats Grid -->
+    <div class="pg-stats-grid">
+      <div class="pg-stat-card">
+        <span class="stat-label">KDA</span>
+        <strong id="pgKda">11/3/9</strong>
+        <small id="pgKdaRatio">6.67 KDA</small>
+      </div>
+      <div class="pg-stat-card">
+        <span class="stat-label">SCHADEN</span>
+        <strong id="pgDmg">31.4k</strong>
+        <small id="pgDmgShare">31% Team</small>
+      </div>
+      <div class="pg-stat-card">
+        <span class="stat-label">FARM & GOLD</span>
+        <strong id="pgCs">214 CS</strong>
+        <small id="pgGold">13.8k G</small>
+      </div>
+      <div class="pg-stat-card">
+        <span class="stat-label">IMPACT & VISION</span>
+        <strong id="pgKp">67% KP</strong>
+        <small id="pgVision">VS: 32</small>
+      </div>
+    </div>
+
+    <!-- Coaching Insights -->
+    <div class="pg-section">
+      <div class="pg-section-label">PERFORMANCE INSIGHTS</div>
+      <div class="pg-insights-list" id="pgInsightsList"></div>
+    </div>
+
+    <!-- Key Moments Timeline (Click to jump directly to timestamp in Replay!) -->
+    <div class="pg-section">
+      <div class="pg-section-header">
+        <span class="pg-section-label">KEY MOMENTS TIMELINE</span>
+        <span class="widget-hint">Klick = Im Replay springen</span>
+      </div>
+      <div class="pg-timeline-list" id="pgTimelineList"></div>
+    </div>
+
+    <!-- Compact Post-Game Scoreboard (Blue vs Red) -->
+    <div class="pg-section">
+      <div class="pg-section-label">MATCH SCOREBOARD (DMG & ITEMS)</div>
+      <div class="pg-scoreboard" id="pgScoreboard"></div>
     </div>
   </section>
 

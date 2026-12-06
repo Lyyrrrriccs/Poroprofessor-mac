@@ -5,11 +5,18 @@ const lockStatus = document.getElementById('lockStatus');
 const viewWaiting = document.getElementById('viewWaiting');
 const viewChampSelect = document.getElementById('viewChampSelect');
 const viewInGame = document.getElementById('viewInGame');
+const viewPostGame = document.getElementById('viewPostGame');
 
+const btnPostGame = document.getElementById('btnPostGame');
 const btnDemoChamp = document.getElementById('btnDemoChamp');
 const btnDemoGame = document.getElementById('btnDemoGame');
+const btnDemoPost = document.getElementById('btnDemoPost');
 const btnLiveMode = document.getElementById('btnLiveMode');
 const btnQuit = document.getElementById('btnQuit');
+const btnClosePostGame = document.getElementById('btnClosePostGame');
+
+let currentPostGameState = null;
+let currentReplaySpeed = 1.0;
 
 // Interactive Jungle Camp Timers State (stores target expiration timestamp in ms)
 const campTimers = {};
@@ -28,6 +35,7 @@ function enableInteractiveHover(el) {
 
 enableInteractiveHover(topbar);
 enableInteractiveHover(jungleWidget);
+enableInteractiveHover(viewPostGame);
 
 // Setup click handlers for Jungle Camp buttons
 document.querySelectorAll('.camp-btn').forEach((btn) => {
@@ -98,6 +106,15 @@ function updateJungleCampUI() {
 // Tick local camp countdowns every second
 setInterval(updateJungleCampUI, 1000);
 
+btnPostGame?.addEventListener('click', () => {
+  window.poromac.openPostGame(true);
+});
+
+btnClosePostGame?.addEventListener('click', () => {
+  window.poromac.openPostGame(false);
+  window.poromac.setDemoMode(null);
+});
+
 btnDemoChamp.addEventListener('click', () => {
   // Seed demo camp timers so user immediately sees Jungle Tracking in action
   const now = Date.now();
@@ -118,12 +135,87 @@ btnDemoGame.addEventListener('click', () => {
   window.poromac.setDemoMode('inGame');
 });
 
+btnDemoPost?.addEventListener('click', () => {
+  window.poromac.setDemoMode('postGame');
+});
+
 btnLiveMode.addEventListener('click', () => {
+  window.poromac.openPostGame(false);
   window.poromac.setDemoMode(null);
 });
 
 btnQuit.addEventListener('click', () => {
   window.poromac.quitApp();
+});
+
+// Post-Game Replay Action Buttons
+function showReplayFeedback(msg) {
+  const el = document.getElementById('pgReplayFeedback');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(el._hideTimer);
+  el._hideTimer = setTimeout(() => el.classList.add('hidden'), 6000);
+}
+
+document.getElementById('btnReplayDownload')?.addEventListener('click', async () => {
+  if (!currentPostGameState) return;
+  if (currentPostGameState.isDemo) {
+    showReplayFeedback('Demo-Modus: Im Live-Modus lädt dieser Button das echte Riot .rofl Replay direkt über LCU.');
+    return;
+  }
+  showReplayFeedback('Starte .rofl Replay-Download über den League Client...');
+  const res = await window.poromac.downloadReplay(currentPostGameState.gameId);
+  if (res.ok) {
+    showReplayFeedback(`Replay-Status: ${res.status?.label || 'Wird geladen...'}`);
+  } else {
+    showReplayFeedback(`Download-Fehler: ${res.error}`);
+  }
+});
+
+document.getElementById('btnReplayWatch')?.addEventListener('click', async () => {
+  if (!currentPostGameState) return;
+  if (currentPostGameState.isDemo) {
+    showReplayFeedback('Demo-Modus: Im Live-Modus startet dies direkt den League Replay-Player für dieses Match.');
+    return;
+  }
+  showReplayFeedback('Starte League of Legends Replay-Client...');
+  const res = await window.poromac.watchReplay(currentPostGameState.gameId);
+  if (res.ok) {
+    showReplayFeedback('Replay wird gestartet! Klicke gleich auf einen Key Moment, um direkt dorthin zu springen.');
+  } else {
+    showReplayFeedback(`Replay konnte nicht gestartet werden: ${res.error}`);
+  }
+});
+
+document.getElementById('btnPbBack')?.addEventListener('click', async () => {
+  const cur = currentPostGameState?.replayPlayback?.time || 0;
+  const res = await window.poromac.controlReplay({ time: Math.max(0, cur - 10) });
+  if (!res.ok) showReplayFeedback(res.error);
+});
+
+document.getElementById('btnPbFwd')?.addEventListener('click', async () => {
+  const cur = currentPostGameState?.replayPlayback?.time || 0;
+  const res = await window.poromac.controlReplay({ time: cur + 10 });
+  if (!res.ok) showReplayFeedback(res.error);
+});
+
+document.getElementById('btnPbPlayPause')?.addEventListener('click', async () => {
+  const paused = Boolean(currentPostGameState?.replayPlayback?.paused);
+  const res = await window.poromac.controlReplay({ paused: !paused });
+  if (!res.ok) showReplayFeedback(res.error);
+});
+
+document.getElementById('btnPbSpeed')?.addEventListener('click', async () => {
+  const speeds = [0.5, 1.0, 2.0, 4.0];
+  const nextIdx = (speeds.indexOf(currentReplaySpeed) + 1) % speeds.length;
+  currentReplaySpeed = speeds[nextIdx];
+  const res = await window.poromac.controlReplay({ speed: currentReplaySpeed });
+  if (res.ok) {
+    document.getElementById('btnPbSpeed').textContent = `${currentReplaySpeed}x`;
+  } else {
+    showReplayFeedback(res.error);
+  }
 });
 
 function formatSeconds(sec) {
@@ -132,10 +224,12 @@ function formatSeconds(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function updateActiveButtons(demoMode) {
+function updateActiveButtons(demoMode, forcePostGameView) {
+  btnPostGame?.classList.toggle('active', Boolean(forcePostGameView) && !demoMode);
   btnDemoChamp.classList.toggle('active', demoMode === 'champSelect');
   btnDemoGame.classList.toggle('active', demoMode === 'inGame');
-  btnLiveMode.classList.toggle('active', !demoMode);
+  btnDemoPost?.classList.toggle('active', demoMode === 'postGame');
+  btnLiveMode.classList.toggle('active', !demoMode && !forcePostGameView);
 }
 
 function renderChampSelect(data) {
@@ -393,17 +487,186 @@ function renderBuildAdvisor(build) {
   }
 }
 
+function renderPostGame(data) {
+  currentPostGameState = data;
+  const me = data.me || {};
+
+  // Header
+  const outcomeEl = document.getElementById('pgOutcomeBadge');
+  outcomeEl.textContent = data.win ? 'VICTORY' : 'DEFEAT';
+  outcomeEl.className = data.win ? '' : 'defeat';
+  document.getElementById('pgGrade').textContent = data.grade || 'B';
+  document.getElementById('pgDuration').textContent = formatSeconds(data.gameDuration || 0);
+  document.getElementById('pgMatchMeta').textContent = `${me.champion?.name || 'Champion'} • ${me.kills || 0}/${me.deaths || 0}/${me.assists || 0} • ${me.csPerMin || 0} CS/m`;
+
+  // Recent Matches Strip
+  const recentEl = document.getElementById('pgRecentMatches');
+  if (recentEl) {
+    recentEl.innerHTML = (data.recentMatches || [])
+      .map(
+        (m) => `
+      <button class="pg-match-chip ${m.win ? '' : 'loss'} ${m.gameId === data.gameId ? 'active' : ''}" data-gameid="${m.gameId}">
+        <img src="${m.champion?.icon || ''}" alt="${m.champion?.name || ''}" />
+        <div>
+          <div style="font-weight:800;">${m.win ? 'W' : 'L'} ${m.kills}/${m.deaths}/${m.assists}</div>
+          <div style="font-size:9px;color:#94a3b8;">${m.champion?.name || ''}</div>
+        </div>
+      </button>
+    `
+      )
+      .join('');
+
+    recentEl.querySelectorAll('.pg-match-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const gid = Number(chip.dataset.gameid);
+        if (data.isDemo) {
+          showReplayFeedback('Demo-Modus: Im Live-Modus wechselt dies zwischen deinen letzten 8 Spielen.');
+          return;
+        }
+        window.poromac.selectPostGameMatch(gid);
+      });
+    });
+  }
+
+  // Replay Status & Live Playback Bar
+  const statusEl = document.getElementById('pgReplayStatus');
+  if (statusEl) {
+    statusEl.textContent = data.replayStatus?.label || 'Bereit zum Abrufen';
+  }
+
+  const pbBar = document.getElementById('pgPlaybackBar');
+  const pb = data.replayPlayback || {};
+  if (pbBar) {
+    if (pb.active) {
+      pbBar.classList.remove('hidden');
+      document.getElementById('pgPlaybackTime').textContent = `${formatSeconds(pb.time || 0)} / ${formatSeconds(pb.length || data.gameDuration || 0)}`;
+      document.getElementById('btnPbPlayPause').textContent = pb.paused ? '▶ Play' : '⏸ Pause';
+      currentReplaySpeed = pb.speed || 1.0;
+      document.getElementById('btnPbSpeed').textContent = `${currentReplaySpeed}x`;
+    } else {
+      pbBar.classList.add('hidden');
+    }
+  }
+
+  // Personal Stats Grid
+  document.getElementById('pgKda').textContent = `${me.kills || 0}/${me.deaths || 0}/${me.assists || 0}`;
+  document.getElementById('pgKdaRatio').textContent = `${me.kdaRatio || 0} KDA`;
+  document.getElementById('pgDmg').textContent = `${((me.damageDealt || 0) / 1000).toFixed(1)}k`;
+  document.getElementById('pgDmgShare').textContent = `${me.dmgShare || 0}% Team`;
+  document.getElementById('pgCs').textContent = `${me.cs || 0} CS`;
+  document.getElementById('pgGold').textContent = `${((me.goldEarned || 0) / 1000).toFixed(1)}k G`;
+  document.getElementById('pgKp').textContent = `${me.kp || 0}% KP`;
+  document.getElementById('pgVision').textContent = `VS: ${me.visionScore || 0}`;
+
+  // Coaching Insights
+  const insightsEl = document.getElementById('pgInsightsList');
+  if (insightsEl) {
+    insightsEl.innerHTML = (data.insights || [])
+      .map(
+        (ins) => `
+      <div class="pg-insight-row ${ins.type || 'neutral'}">
+        <div>
+          <strong>${ins.label}</strong>
+          <span>${ins.detail}</span>
+        </div>
+      </div>
+    `
+      )
+      .join('');
+  }
+
+  // Key Moments Timeline (Click -> Jump in Replay!)
+  const timelineEl = document.getElementById('pgTimelineList');
+  if (timelineEl) {
+    const moments = data.keyMoments || [];
+    if (moments.length === 0) {
+      timelineEl.innerHTML = '<div style="font-size:10px;color:#94a3b8;padding:4px;">Keine Timeline-Events verfügbar.</div>';
+    } else {
+      timelineEl.innerHTML = moments
+        .map(
+          (m) => `
+        <button class="pg-moment-btn ${m.type}" data-jump="${m.jumpSec}">
+          <div class="pg-moment-left">
+            <span class="pg-moment-time">${formatSeconds(m.timeSec)}</span>
+            <div style="min-width:0;">
+              <div class="pg-moment-title">${m.icon} ${m.title}</div>
+              <div class="pg-moment-detail">${m.detail}</div>
+            </div>
+          </div>
+          <span class="pg-jump-tag">▶ Jump</span>
+        </button>
+      `
+        )
+        .join('');
+
+      timelineEl.querySelectorAll('.pg-moment-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const targetSec = Number(btn.dataset.jump || 0);
+          if (data.isDemo) {
+            showReplayFeedback(`Demo-Modus: Im laufenden League Replay würde PoroMac jetzt zu ${formatSeconds(targetSec)} springen!`);
+            return;
+          }
+          const res = await window.poromac.controlReplay({ time: targetSec, paused: false });
+          if (res.ok) {
+            showReplayFeedback(`Im Replay zu ${formatSeconds(targetSec)} gesprungen!`);
+          } else {
+            showReplayFeedback(res.error);
+          }
+        });
+      });
+    }
+  }
+
+  // Scoreboard
+  const sbEl = document.getElementById('pgScoreboard');
+  if (sbEl) {
+    const allPlayers = [...(data.teams?.BLUE || []), ...(data.teams?.RED || [])];
+    const maxDmg = Math.max(1, ...allPlayers.map((p) => p.damageDealt || 0));
+
+    sbEl.innerHTML = allPlayers
+      .map((p) => {
+        const isRed = p.teamId === 200;
+        const dmgPct = Math.round(((p.damageDealt || 0) / maxDmg) * 100);
+        const itemsHtml = (p.items || [])
+          .slice(0, 6)
+          .map((it) => `<img class="lp-mini-item" src="${it.icon}" alt="" />`)
+          .join('');
+        return `
+        <div class="pg-sb-row ${isRed ? 'red' : ''} ${p.isMe ? 'me' : ''}">
+          <div class="pg-sb-left">
+            <img class="pg-sb-champ" src="${p.champion?.icon || ''}" alt="${p.champion?.name || ''}" />
+            <div style="min-width:0;">
+              <div class="pg-sb-name">${p.champion?.name || ''} <span class="lp-meta">${p.kills}/${p.deaths}/${p.assists}</span></div>
+              <div class="lp-items-row">${itemsHtml}</div>
+            </div>
+          </div>
+          <div class="pg-sb-dmg-bar-wrap">
+            <span class="lp-meta">${((p.damageDealt || 0) / 1000).toFixed(1)}k DMG</span>
+            <div class="pg-sb-dmg-bar"><div class="pg-sb-dmg-fill" style="width:${dmgPct}%"></div></div>
+          </div>
+        </div>
+      `;
+      })
+      .join('');
+  }
+}
+
 window.poromac.onOverlayModeChanged((mode) => {
   lockStatus.textContent = mode.isClickThrough ? 'AN (Gesperrt)' : 'AUS';
   lockStatus.style.color = mode.isClickThrough ? '#34d399' : '#f0f4f8';
 });
 
 window.poromac.onLeagueStateUpdate((state) => {
-  updateActiveButtons(state.demoMode);
+  updateActiveButtons(state.demoMode, state.forcePostGameView);
   lockStatus.textContent = state.isClickThrough ? 'AN (Gesperrt)' : 'AUS';
 
   if (state.demoMode) {
-    statusBadge.textContent = state.demoMode === 'champSelect' ? 'DEMO: CHAMP SELECT' : 'DEMO: IN-GAME';
+    const labels = {
+      champSelect: 'DEMO: CHAMP SELECT',
+      inGame: 'DEMO: IN-GAME',
+      postGame: 'DEMO: POST-GAME'
+    };
+    statusBadge.textContent = labels[state.demoMode] || 'DEMO';
     statusBadge.className = 'status-badge demo';
   } else if (state.connected) {
     statusBadge.textContent = `Verbunden (${state.phase})`;
@@ -416,26 +679,38 @@ window.poromac.onLeagueStateUpdate((state) => {
   if (state.phase === 'ChampSelect') {
     viewWaiting.classList.add('hidden');
     viewInGame.classList.add('hidden');
+    viewPostGame.classList.add('hidden');
     viewChampSelect.classList.remove('hidden');
     renderChampSelect(state);
   } else if (state.phase === 'InProgress') {
     viewWaiting.classList.add('hidden');
     viewChampSelect.classList.add('hidden');
+    viewPostGame.classList.add('hidden');
     viewInGame.classList.remove('hidden');
     renderInGame(state);
+  } else if (state.phase === 'PostGame') {
+    viewWaiting.classList.add('hidden');
+    viewChampSelect.classList.add('hidden');
+    viewInGame.classList.add('hidden');
+    viewPostGame.classList.remove('hidden');
+    renderPostGame(state);
   } else {
     viewChampSelect.classList.add('hidden');
     viewInGame.classList.add('hidden');
+    viewPostGame.classList.add('hidden');
     viewWaiting.classList.remove('hidden');
 
     const titleEl = document.getElementById('waitingTitle');
     const subEl = document.getElementById('waitingSub');
-    if (state.connected) {
+    if (state.phase === 'PostGameError') {
+      titleEl.textContent = 'Post-Game Analyse nicht verfügbar';
+      subEl.innerHTML = `${state.errorMessage || 'Starte zuerst den League Client auf deinem Mac'} – oder teste das Feature sofort über <strong>Demo: Post-Game</strong> oben!`;
+    } else if (state.connected) {
       titleEl.textContent = `League Client erkannt (${state.summoner || 'Bereit'})`;
-      subEl.innerHTML = `Aktuelle Phase: <strong>${state.phase}</strong>. Sobald du in die Champion-Auswahl oder ins Match gehst, schaltet das Overlay automatisch um!`;
+      subEl.innerHTML = `Aktuelle Phase: <strong>${state.phase}</strong>. Sobald du in die Champion-Auswahl, ins Match oder ins Post-Game gehst, schaltet das Overlay automatisch um!`;
     } else {
       titleEl.textContent = 'Warte auf League of Legends...';
-      subEl.innerHTML = 'Starte League of Legends oder klicke oben auf <strong>Demo: Champ Select</strong> bzw. <strong>Demo: In-Game HUD</strong>, um das Overlay sofort live zu sehen!';
+      subEl.innerHTML = 'Starte League of Legends oder klicke oben auf <strong>Demo: Champ</strong>, <strong>Demo: In-Game</strong> bzw. <strong>Demo: Post-Game</strong>!';
     }
   }
 });

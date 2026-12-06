@@ -10,6 +10,15 @@ contextBridge.exposeInMainWorld('poromac', {
   setDemoMode: (mode) => {
     ipcRenderer.send('set-demo-mode', mode);
   },
+  openPostGame: (open) => {
+    ipcRenderer.send('open-post-game', open);
+  },
+  selectPostGameMatch: (gameId) => {
+    ipcRenderer.send('select-post-game-match', gameId);
+  },
+  downloadReplay: (gameId) => ipcRenderer.invoke('replay-download', gameId),
+  watchReplay: (gameId) => ipcRenderer.invoke('replay-watch', gameId),
+  controlReplay: (patch) => ipcRenderer.invoke('replay-control', patch),
   toggleClickThrough: () => {
     ipcRenderer.send('toggle-click-through');
   },

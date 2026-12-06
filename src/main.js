@@ -6,6 +6,9 @@ let overlayWindow = null;
 let isClickThrough = true;
 let isVisible = true;
 let demoMode = process.env.DEMO_MODE === 'true' ? 'champSelect' : null;
+let forcePostGameView = false;
+let selectedPostGameId = null;
+let cachedPostGame = null;
 let pollTick = 0;
 const connector = new LcuConnector();
 
@@ -99,10 +102,36 @@ async function pollLeagueState() {
     overlayWindow.webContents.send('league-state-update', {
       connected: true,
       demoMode,
+      forcePostGameView,
       isClickThrough,
       ...data
     });
     return;
+  }
+
+  // If user explicitly opened Post-Game & Replays view (or is watching a replay from it), keep Post-Game active
+  if (forcePostGameView) {
+    try {
+      const postGameData = await getOrRefreshPostGame(selectedPostGameId);
+      overlayWindow.webContents.send('league-state-update', {
+        connected: true,
+        demoMode: null,
+        forcePostGameView: true,
+        isClickThrough,
+        ...postGameData
+      });
+      return;
+    } catch (err) {
+      overlayWindow.webContents.send('league-state-update', {
+        connected: false,
+        demoMode: null,
+        forcePostGameView: true,
+        isClickThrough,
+        phase: 'PostGameError',
+        errorMessage: err.message
+      });
+      return;
+    }
   }
 
   // 1. Check if an active Live Match is running on Port 2999
@@ -111,6 +140,7 @@ async function pollLeagueState() {
     overlayWindow.webContents.send('league-state-update', {
       connected: true,
       demoMode: null,
+      forcePostGameView: false,
       isClickThrough,
       ...liveData
     });
@@ -124,22 +154,43 @@ async function pollLeagueState() {
     const phase = await connector.lcuRequest('/lol-gameflow/v1/gameflow-phase');
 
     if (phase === 'ChampSelect') {
+      cachedPostGame = null; // Invalidate cache for next match
       const champSelectData = await connector.getChampSelectData();
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
         demoMode: null,
+        forcePostGameView: false,
         isClickThrough,
         ...champSelectData
       });
       return;
     }
 
+    // Automatic Post-Game Analysis right when a match finishes!
+    if (phase === 'EndOfGame' || phase === 'PreEndOfGame' || phase === 'WaitingForStats') {
+      try {
+        const postGameData = await getOrRefreshPostGame(selectedPostGameId);
+        overlayWindow.webContents.send('league-state-update', {
+          connected: true,
+          demoMode: null,
+          forcePostGameView: false,
+          isClickThrough,
+          ...postGameData
+        });
+        return;
+      } catch (e) {
+        // Stats still processing on Riot servers, fall through to waiting state
+      }
+    }
+
     // Fallback if LCU reports InProgress / GameStart while Port 2999 is still initializing (Loading Screen)
     if (phase === 'InProgress' || phase === 'GameStart') {
+      cachedPostGame = null;
       const fallbackData = await connector.getLcuInProgressFallback();
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
         demoMode: null,
+        forcePostGameView: false,
         isClickThrough,
         ...fallbackData
       });
@@ -151,6 +202,7 @@ async function pollLeagueState() {
     overlayWindow.webContents.send('league-state-update', {
       connected: true,
       demoMode: null,
+      forcePostGameView: false,
       isClickThrough,
       phase: phase || 'Lobby',
       summoner: currentSummoner
@@ -162,10 +214,28 @@ async function pollLeagueState() {
     overlayWindow.webContents.send('league-state-update', {
       connected: false,
       demoMode: null,
+      forcePostGameView: false,
       isClickThrough,
       phase: 'Disconnected'
     });
   }
+}
+
+async function getOrRefreshPostGame(gameId) {
+  if (cachedPostGame && (!gameId || cachedPostGame.gameId === gameId)) {
+    const [replayStatus, replayPlayback] = await Promise.all([
+      connector.getReplayStatus(cachedPostGame.gameId),
+      connector.getReplayPlaybackState()
+    ]);
+    cachedPostGame.replayStatus = replayStatus;
+    cachedPostGame.replayPlayback = replayPlayback;
+    return cachedPostGame;
+  }
+
+  const fresh = await connector.getPostGameAnalysis(gameId);
+  cachedPostGame = fresh;
+  selectedPostGameId = fresh.gameId;
+  return fresh;
 }
 
 app.whenReady().then(() => {
@@ -184,8 +254,59 @@ app.whenReady().then(() => {
 
   // IPC handlers from Renderer UI
   ipcMain.on('set-demo-mode', (_event, mode) => {
-    demoMode = mode; // 'champSelect' | 'inGame' | null
+    demoMode = mode; // 'champSelect' | 'inGame' | 'postGame' | null
+    if (mode !== null) {
+      forcePostGameView = false;
+    }
     pollLeagueState();
+  });
+
+  ipcMain.on('open-post-game', (_event, open) => {
+    forcePostGameView = Boolean(open);
+    if (forcePostGameView) {
+      demoMode = null;
+      cachedPostGame = null;
+    }
+    pollLeagueState();
+  });
+
+  ipcMain.on('select-post-game-match', (_event, gameId) => {
+    selectedPostGameId = gameId;
+    cachedPostGame = null;
+    pollLeagueState();
+  });
+
+  ipcMain.handle('replay-download', async (_event, gameId) => {
+    try {
+      const status = await connector.downloadReplay(gameId);
+      if (cachedPostGame && cachedPostGame.gameId === gameId) {
+        cachedPostGame.replayStatus = status;
+      }
+      pollLeagueState();
+      return { ok: true, status };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('replay-watch', async (_event, gameId) => {
+    try {
+      // Keep Post-Game view open while watching replay so user can click Key Moments!
+      forcePostGameView = true;
+      const res = await connector.watchReplay(gameId);
+      pollLeagueState();
+      return { ok: true, ...res };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('replay-control', async (_event, patch) => {
+    const res = await connector.controlReplayPlayback(patch);
+    if (res.ok) {
+      pollLeagueState();
+    }
+    return res;
   });
 
   ipcMain.on('toggle-click-through', () => {
