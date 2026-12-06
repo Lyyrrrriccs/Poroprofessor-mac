@@ -122,13 +122,14 @@ async function pollLeagueState() {
       });
       return;
     } catch (err) {
+      // Fallback: League Client is closed -> serve Offline Local .rofl 3D Replays!
+      const offlineData = await connector.getOfflineLocalReplaysState();
       overlayWindow.webContents.send('league-state-update', {
         connected: false,
         demoMode: null,
         forcePostGameView: true,
         isClickThrough,
-        phase: 'PostGameError',
-        errorMessage: err.message
+        ...offlineData
       });
       return;
     }
@@ -289,13 +290,32 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('replay-watch', async (_event, gameId) => {
+  ipcMain.handle('replay-watch', async (_event, payload) => {
     try {
-      // Keep Post-Game view open while watching replay so user can click Key Moments!
+      const gameId = typeof payload === 'object' ? payload.gameId : payload;
+      const roflPath = typeof payload === 'object' ? payload.roflPath : null;
+      // Keep Post-Game Director view open while watching 3D replay!
       forcePostGameView = true;
-      const res = await connector.watchReplay(gameId);
+      const res = await connector.watchReplay(gameId, roflPath);
       pollLeagueState();
       return { ok: true, ...res };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('replay-focus-camera', async (_event, selectionName) => {
+    return connector.focusReplayCamera(selectionName);
+  });
+
+  ipcMain.handle('replay-enable-api', async () => {
+    try {
+      const res = connector.enableReplayApiInConfig();
+      if (cachedPostGame) {
+        cachedPostGame.replayApiConfig = connector.checkReplayApiConfig();
+      }
+      pollLeagueState();
+      return res;
     } catch (err) {
       return { ok: false, error: err.message };
     }

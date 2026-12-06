@@ -17,8 +17,10 @@ contextBridge.exposeInMainWorld('poromac', {
     ipcRenderer.send('select-post-game-match', gameId);
   },
   downloadReplay: (gameId) => ipcRenderer.invoke('replay-download', gameId),
-  watchReplay: (gameId) => ipcRenderer.invoke('replay-watch', gameId),
+  watchReplay: (payload) => ipcRenderer.invoke('replay-watch', payload),
   controlReplay: (patch) => ipcRenderer.invoke('replay-control', patch),
+  focusReplayCamera: (selectionName) => ipcRenderer.invoke('replay-focus-camera', selectionName),
+  enableReplayApi: () => ipcRenderer.invoke('replay-enable-api'),
   toggleClickThrough: () => {
     ipcRenderer.send('toggle-click-through');
   },

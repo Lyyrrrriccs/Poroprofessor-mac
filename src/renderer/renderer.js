@@ -6,6 +6,8 @@ const viewWaiting = document.getElementById('viewWaiting');
 const viewChampSelect = document.getElementById('viewChampSelect');
 const viewInGame = document.getElementById('viewInGame');
 const viewPostGame = document.getElementById('viewPostGame');
+const pgAnalysisCard = document.getElementById('pgAnalysisCard');
+const pgReplayTheater = document.getElementById('pgReplayTheater');
 
 const btnPostGame = document.getElementById('btnPostGame');
 const btnDemoChamp = document.getElementById('btnDemoChamp');
@@ -17,6 +19,20 @@ const btnClosePostGame = document.getElementById('btnClosePostGame');
 
 let currentPostGameState = null;
 let currentReplaySpeed = 1.0;
+let user2dMapPreference = null; // null = auto (hide when 3D replay active), true = force show, false = force hide
+
+// Built-in 2D Tactical Minimap Replay Engine State
+const replay2d = {
+  gameId: null,
+  playing: false,
+  timeSec: 0,
+  durationSec: 1600,
+  speed: 4,
+  frames: [],
+  mapEvents: [],
+  participants: {},
+  lastTickMs: 0
+};
 
 // Interactive Jungle Camp Timers State (stores target expiration timestamp in ms)
 const campTimers = {};
@@ -35,7 +51,8 @@ function enableInteractiveHover(el) {
 
 enableInteractiveHover(topbar);
 enableInteractiveHover(jungleWidget);
-enableInteractiveHover(viewPostGame);
+enableInteractiveHover(pgAnalysisCard);
+enableInteractiveHover(pgReplayTheater);
 
 // Setup click handlers for Jungle Camp buttons
 document.querySelectorAll('.camp-btn').forEach((btn) => {
@@ -111,8 +128,15 @@ btnPostGame?.addEventListener('click', () => {
 });
 
 btnClosePostGame?.addEventListener('click', () => {
+  user2dMapPreference = null;
   window.poromac.openPostGame(false);
   window.poromac.setDemoMode(null);
+});
+
+document.getElementById('btnToggle2dMap')?.addEventListener('click', () => {
+  const isCurrentlyHidden = pgReplayTheater.classList.contains('hidden');
+  user2dMapPreference = isCurrentlyHidden;
+  pgReplayTheater.classList.toggle('hidden', !user2dMapPreference);
 });
 
 btnDemoChamp.addEventListener('click', () => {
@@ -176,15 +200,43 @@ document.getElementById('btnReplayDownload')?.addEventListener('click', async ()
 document.getElementById('btnReplayWatch')?.addEventListener('click', async () => {
   if (!currentPostGameState) return;
   if (currentPostGameState.isDemo) {
-    showReplayFeedback('Demo-Modus: Im Live-Modus startet dies direkt den League Replay-Player für dieses Match.');
+    showReplayFeedback('Demo-Modus: Im Live-Modus startet dies direkt die 3D League-Engine (auch ohne League Client, sobald die .rofl lokal liegt).');
     return;
   }
-  showReplayFeedback('Starte League of Legends Replay-Client...');
-  const res = await window.poromac.watchReplay(currentPostGameState.gameId);
+  const localRofl = currentPostGameState.localRofls?.[0]?.fullPath || null;
+  showReplayFeedback('Starte 3D League Replay-Engine...');
+  const res = await window.poromac.watchReplay({
+    gameId: currentPostGameState.gameId,
+    roflPath: currentPostGameState.offlineMode ? localRofl : null
+  });
   if (res.ok) {
-    showReplayFeedback('Replay wird gestartet! Klicke gleich auf einen Key Moment, um direkt dorthin zu springen.');
+    const modeHint =
+      res.mode === 'direct-3d'
+        ? '3D-Engine direkt ohne League Client gestartet!'
+        : '3D Replay über League gestartet!';
+    showReplayFeedback(`${modeHint} 2D-Map blendet sich automatisch aus, sobald das 3D-Replay läuft.`);
   } else {
-    showReplayFeedback(`Replay konnte nicht gestartet werden: ${res.error}`);
+    showReplayFeedback(`3D Replay konnte nicht gestartet werden: ${res.error}`);
+  }
+});
+
+document.getElementById('btnPbFocusMe')?.addEventListener('click', async () => {
+  const myName = currentPostGameState?.me?.name?.split('#')[0] || '';
+  if (!myName) return;
+  const res = await window.poromac.focusReplayCamera(myName);
+  if (res.ok) {
+    showReplayFeedback(`3D-Kamera auf ${myName} fokussiert!`);
+  } else {
+    showReplayFeedback('Kamera-Fokus nicht verfügbar (Replay-API ggf. nicht aktiv).');
+  }
+});
+
+document.getElementById('btnEnableReplayApi')?.addEventListener('click', async () => {
+  const res = await window.poromac.enableReplayApi();
+  if (res.ok) {
+    showReplayFeedback('EnableReplayApi=1 erfolgreich in game.cfg aktiviert! Beim nächsten 3D-Replay-Start aktiv.');
+  } else {
+    showReplayFeedback(`Konnte game.cfg nicht schreiben: ${res.error}`);
   }
 });
 
@@ -217,6 +269,223 @@ document.getElementById('btnPbSpeed')?.addEventListener('click', async () => {
     showReplayFeedback(res.error);
   }
 });
+
+// =========================================================================
+// BUILT-IN 2D TACTICAL MINIMAP REPLAY PLAYER CONTROLS & ENGINE
+// =========================================================================
+const theaterScrubber = document.getElementById('theaterScrubber');
+const btn2dPlayPause = document.getElementById('btn2dPlayPause');
+const btn2dSpeed = document.getElementById('btn2dSpeed');
+
+btn2dPlayPause?.addEventListener('click', () => {
+  if (replay2d.timeSec >= replay2d.durationSec) {
+    replay2d.timeSec = 0;
+  }
+  replay2d.playing = !replay2d.playing;
+  replay2d.lastTickMs = performance.now();
+  update2dTransportUI();
+});
+
+document.getElementById('btn2dBack')?.addEventListener('click', () => {
+  replay2d.timeSec = Math.max(0, replay2d.timeSec - 15);
+  render2dReplayFrame();
+});
+
+document.getElementById('btn2dFwd')?.addEventListener('click', () => {
+  replay2d.timeSec = Math.min(replay2d.durationSec, replay2d.timeSec + 15);
+  render2dReplayFrame();
+});
+
+btn2dSpeed?.addEventListener('click', () => {
+  const speeds = [1, 2, 4, 8, 16];
+  const idx = (speeds.indexOf(replay2d.speed) + 1) % speeds.length;
+  replay2d.speed = speeds[idx];
+  update2dTransportUI();
+});
+
+theaterScrubber?.addEventListener('input', (e) => {
+  replay2d.timeSec = Number(e.target.value) || 0;
+  render2dReplayFrame();
+});
+
+function update2dTransportUI() {
+  if (btn2dPlayPause) {
+    btn2dPlayPause.textContent = replay2d.playing ? '⏸ Pause' : '▶ Play';
+  }
+  if (btn2dSpeed) {
+    btn2dSpeed.textContent = `${replay2d.speed}x`;
+  }
+}
+
+function init2dReplayTheater(data) {
+  const rf = data.replayFrames;
+  if (!rf || !Array.isArray(rf.frames) || rf.frames.length === 0) {
+    return;
+  }
+
+  // Only re-initialize DOM tokens when switching to a different match
+  if (replay2d.gameId === data.gameId) {
+    return;
+  }
+
+  replay2d.gameId = data.gameId;
+  replay2d.frames = rf.frames;
+  replay2d.mapEvents = rf.mapEvents || [];
+  replay2d.durationSec = rf.durationSec || data.gameDuration || 1600;
+  replay2d.timeSec = 0;
+  replay2d.playing = true; // Auto-play smoothly so the window immediately feels alive!
+  replay2d.lastTickMs = performance.now();
+
+  const mapImg = document.getElementById('theaterMapImg');
+  if (mapImg && rf.mapUrl) {
+    mapImg.src = rf.mapUrl;
+  }
+
+  if (theaterScrubber) {
+    theaterScrubber.max = String(replay2d.durationSec);
+    theaterScrubber.value = '0';
+  }
+
+  // Render Key Moment dots on the scrubber bar
+  const markersEl = document.getElementById('theaterScrubberMarkers');
+  if (markersEl) {
+    markersEl.innerHTML = (data.keyMoments || [])
+      .map((m) => {
+        const pct = Math.max(0, Math.min(100, (m.timeSec / Math.max(1, replay2d.durationSec)) * 100));
+        return `<span class="scrubber-dot ${m.type}" style="left:${pct.toFixed(1)}%" title="${formatSeconds(m.timeSec)} ${m.title}"></span>`;
+      })
+      .join('');
+  }
+
+  // Create the 10 Champion Tokens on the Summoner's Rift stage
+  const champsLayer = document.getElementById('theaterChampionsLayer');
+  const allPlayers = [...(data.teams?.BLUE || []), ...(data.teams?.RED || [])];
+  replay2d.participants = {};
+
+  if (champsLayer) {
+    champsLayer.innerHTML = allPlayers
+      .map((p) => {
+        replay2d.participants[p.participantId] = p;
+        const cls = `${p.teamId === 200 ? 'red' : ''} ${p.isMe ? 'me' : ''}`;
+        return `
+          <div class="map-champ-token ${cls}" id="token_p_${p.participantId}" title="${p.champion?.name || ''} (${p.name})">
+            <img src="${p.champion?.icon || ''}" alt="${p.champion?.name || ''}" />
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  update2dTransportUI();
+  render2dReplayFrame();
+}
+
+function render2dReplayFrame() {
+  const frames = replay2d.frames;
+  if (!frames || frames.length === 0) return;
+
+  const t = replay2d.timeSec;
+  if (theaterScrubber) {
+    theaterScrubber.value = String(Math.floor(t));
+  }
+  const clockEl = document.getElementById('theaterClock');
+  if (clockEl) {
+    clockEl.textContent = `${formatSeconds(t)} / ${formatSeconds(replay2d.durationSec)}`;
+  }
+
+  // Find surrounding frames [f0, f1] for smooth linear interpolation
+  let f0 = frames[0];
+  let f1 = frames[frames.length - 1];
+  for (let i = 0; i < frames.length - 1; i++) {
+    if (t >= frames[i].timeSec && t <= frames[i + 1].timeSec) {
+      f0 = frames[i];
+      f1 = frames[i + 1];
+      break;
+    }
+  }
+  if (t >= frames[frames.length - 1].timeSec) {
+    f0 = frames[frames.length - 1];
+    f1 = f0;
+  }
+
+  const span = Math.max(1, f1.timeSec - f0.timeSec);
+  const alpha = f0 === f1 ? 0 : Math.max(0, Math.min(1, (t - f0.timeSec) / span));
+
+  // Interpolate Champion positions
+  for (const pid of Object.keys(replay2d.participants)) {
+    const p0 = f0.positions?.[pid];
+    const p1 = f1.positions?.[pid] || p0;
+    const token = document.getElementById(`token_p_${pid}`);
+    if (token && p0) {
+      const x = p0.x + (p1.x - p0.x) * alpha;
+      const y = p0.y + (p1.y - p0.y) * alpha;
+      token.style.left = `${(x * 100).toFixed(2)}%`;
+      token.style.top = `${(y * 100).toFixed(2)}%`;
+    }
+  }
+
+  // Interpolate Team Gold Diff Pill
+  const blueGold = (f0.blueGold || 0) + ((f1.blueGold || 0) - (f0.blueGold || 0)) * alpha;
+  const redGold = (f0.redGold || 0) + ((f1.redGold || 0) - (f0.redGold || 0)) * alpha;
+  const diff = blueGold - redGold;
+  const goldPill = document.getElementById('theaterGoldDiff');
+  if (goldPill) {
+    const leadTeam = diff >= 0 ? 'Blue' : 'Red';
+    goldPill.textContent = `${leadTeam} +${(Math.abs(diff) / 1000).toFixed(1)}k G`;
+    goldPill.classList.toggle('red-lead', diff < 0);
+  }
+
+  // Show active Map Event Pings within ±14s of current replay timestamp
+  const eventsLayer = document.getElementById('theaterEventsLayer');
+  const bannerEl = document.getElementById('theaterEventBanner');
+  const activeEvents = replay2d.mapEvents.filter((ev) => Math.abs(ev.timeSec - t) <= 14);
+
+  if (eventsLayer) {
+    eventsLayer.innerHTML = activeEvents
+      .map((ev) => {
+        const isObj = ev.type === 'ELITE_MONSTER_KILL';
+        let icon = '⚔️';
+        if (isObj) {
+          icon = ev.monsterType === 'BARON_NASHOR' ? '👾' : ev.monsterType === 'RIFTHERALD' ? '👁️' : '🐉';
+        }
+        return `<div class="map-event-ping ${isObj ? 'objective' : ''}" style="left:${(ev.x * 100).toFixed(1)}%;top:${(ev.y * 100).toFixed(1)}%">${icon}</div>`;
+      })
+      .join('');
+  }
+
+  if (bannerEl) {
+    if (activeEvents.length > 0) {
+      const ev = activeEvents[0];
+      const killer = replay2d.participants[ev.killerId]?.champion?.name || 'Team';
+      const victim = replay2d.participants[ev.victimId]?.champion?.name || '';
+      const text =
+        ev.type === 'ELITE_MONSTER_KILL'
+          ? `${formatSeconds(ev.timeSec)} • ${ev.monsterType || 'Objective'} gesichert (${killer})`
+          : `${formatSeconds(ev.timeSec)} • ${killer} eliminiert ${victim}`;
+      bannerEl.textContent = text;
+      bannerEl.classList.remove('hidden');
+    } else {
+      bannerEl.classList.add('hidden');
+    }
+  }
+}
+
+// Smooth 60fps animation loop for the 2D Replay Theater
+function replay2dLoop(nowMs) {
+  if (replay2d.playing && !viewPostGame.classList.contains('hidden')) {
+    const dtSec = Math.min(0.25, (nowMs - (replay2d.lastTickMs || nowMs)) / 1000);
+    replay2d.timeSec += dtSec * replay2d.speed;
+    if (replay2d.timeSec >= replay2d.durationSec) {
+      replay2d.timeSec = replay2d.durationSec;
+      replay2d.playing = false;
+      update2dTransportUI();
+    }
+    render2dReplayFrame();
+  }
+  replay2d.lastTickMs = nowMs;
+  requestAnimationFrame(replay2dLoop);
+}
+requestAnimationFrame(replay2dLoop);
 
 function formatSeconds(sec) {
   const m = Math.floor(sec / 60);
@@ -548,6 +817,71 @@ function renderPostGame(data) {
     }
   }
 
+  // Show 1-click EnableReplayApi=1 banner if game.cfg exists and doesn't have it enabled yet
+  const apiSetupRow = document.getElementById('pgApiSetupRow');
+  if (apiSetupRow) {
+    const cfg = data.replayApiConfig;
+    if (cfg && cfg.exists && !cfg.enabled) {
+      apiSetupRow.classList.remove('hidden');
+    } else {
+      apiSetupRow.classList.add('hidden');
+    }
+  }
+
+  // Local .rofl files (Direct 3D Launch WITHOUT League Client!)
+  const roflsSection = document.getElementById('pgLocalRoflsSection');
+  const roflsList = document.getElementById('pgLocalRoflsList');
+  const localRofls = data.localRofls || [];
+  if (roflsSection && roflsList) {
+    if (localRofls.length > 0) {
+      roflsSection.classList.remove('hidden');
+      roflsList.innerHTML = localRofls
+        .map((f) => {
+          const dateStr = new Date(f.mtimeMs).toLocaleDateString('de-DE', {
+            day: '2-digit',
+            month: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+          return `
+          <button class="pg-rofl-btn" data-path="${f.fullPath}" data-gid="${f.gameId || ''}">
+            <div>
+              <div style="font-weight:700;">🎬 ${f.fileName}</div>
+              <div class="pg-rofl-meta">${dateStr} • ${f.sizeMb} MB • Direkt in 3D ohne Client</div>
+            </div>
+            <span class="pg-jump-tag">▶ 3D</span>
+          </button>
+        `;
+        })
+        .join('');
+
+      roflsList.querySelectorAll('.pg-rofl-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const roflPath = btn.dataset.path;
+          const gid = btn.dataset.gid ? Number(btn.dataset.gid) : null;
+          showReplayFeedback(`Starte ${roflPath.split('/').pop()} direkt in der 3D-Engine (ohne League Client)...`);
+          const res = await window.poromac.watchReplay({ gameId: gid, roflPath });
+          if (!res.ok) {
+            showReplayFeedback(`Fehler beim 3D-Direktstart: ${res.error}`);
+          }
+        });
+      });
+    } else {
+      roflsSection.classList.add('hidden');
+    }
+  }
+
+  // Auto-hide 2D Minimap Theater when 3D Replay is actively running (for unobstructed 3D view!)
+  // or when there are no timeline frames (e.g. Offline Local .rofl mode)
+  const has2dFrames = Boolean(data.replayFrames && data.replayFrames.frames && data.replayFrames.frames.length > 0);
+  if (pgReplayTheater) {
+    let shouldShow2d = has2dFrames && !pb.active;
+    if (user2dMapPreference !== null && has2dFrames) {
+      shouldShow2d = user2dMapPreference;
+    }
+    pgReplayTheater.classList.toggle('hidden', !shouldShow2d);
+  }
+
   // Personal Stats Grid
   document.getElementById('pgKda').textContent = `${me.kills || 0}/${me.deaths || 0}/${me.assists || 0}`;
   document.getElementById('pgKdaRatio').textContent = `${me.kdaRatio || 0} KDA`;
@@ -602,20 +936,31 @@ function renderPostGame(data) {
       timelineEl.querySelectorAll('.pg-moment-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const targetSec = Number(btn.dataset.jump || 0);
-          if (data.isDemo) {
-            showReplayFeedback(`Demo-Modus: Im laufenden League Replay würde PoroMac jetzt zu ${formatSeconds(targetSec)} springen!`);
-            return;
-          }
-          const res = await window.poromac.controlReplay({ time: targetSec, paused: false });
-          if (res.ok) {
-            showReplayFeedback(`Im Replay zu ${formatSeconds(targetSec)} gesprungen!`);
-          } else {
-            showReplayFeedback(res.error);
+          // 1. Always jump & play in PoroMac's built-in 2D Replay Window!
+          replay2d.timeSec = targetSec;
+          replay2d.playing = true;
+          replay2d.lastTickMs = performance.now();
+          update2dTransportUI();
+          render2dReplayFrame();
+
+          // 2. If 3D League Replay Engine is also running, jump + focus 3D camera on user's champion!
+          if (!data.isDemo && data.replayPlayback?.active) {
+            const res = await window.poromac.controlReplay({ time: targetSec, paused: false });
+            const myName = data.me?.name?.split('#')[0];
+            if (myName) {
+              window.poromac.focusReplayCamera(myName);
+            }
+            if (res.ok) {
+              showReplayFeedback(`3D-Replay zu ${formatSeconds(targetSec)} gesprungen & Kamera fokussiert!`);
+            }
           }
         });
       });
     }
   }
+
+  // Initialize / update PoroMac's built-in 2D Tactical Minimap Replay Theater Window
+  init2dReplayTheater(data);
 
   // Scoreboard
   const sbEl = document.getElementById('pgScoreboard');

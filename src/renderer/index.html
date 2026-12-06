@@ -260,92 +260,148 @@
     </div>
   </section>
 
-  <!-- VIEW 4: Post-Game Analysis & Native Replay Player Panel (Left-Docked Sidebar) -->
-  <section id="viewPostGame" class="overlay-panel postgame-panel hidden">
-    <div class="pg-header">
-      <div>
-        <div class="pg-title-row">
-          <h2 id="pgOutcomeBadge">VICTORY</h2>
-          <span class="pg-grade-pill" id="pgGrade">S+</span>
-          <span class="pg-duration" id="pgDuration">27:04</span>
-        </div>
-        <p class="sub-label" id="pgMatchMeta">Ahri • 11 / 3 / 9 • 7.9 CS/m</p>
-      </div>
-      <button class="btn-chip" id="btnClosePostGame" title="Zurück zum Auto-Modus">Schließen</button>
-    </div>
-
-    <!-- Recent Matches Selector Strip -->
-    <div class="pg-matches-strip" id="pgRecentMatches"></div>
-
-    <!-- Native Riot .rofl Replay Fetch & Playback Box -->
-    <div class="pg-replay-box">
-      <div class="pg-replay-top">
+  <!-- VIEW 4: Post-Game Analysis & Native Replay Player Workspace -->
+  <section id="viewPostGame" class="postgame-workspace hidden">
+    <!-- Left Column: Post-Game Analysis Sidebar -->
+    <div class="postgame-panel" id="pgAnalysisCard">
+      <div class="pg-header">
         <div>
-          <div class="pg-section-label">RIOT REPLAY (.ROFL • KEIN RECORDING)</div>
-          <div class="pg-replay-status" id="pgReplayStatus">Prüfe Replay-Status...</div>
+          <div class="pg-title-row">
+            <h2 id="pgOutcomeBadge">VICTORY</h2>
+            <span class="pg-grade-pill" id="pgGrade">S+</span>
+            <span class="pg-duration" id="pgDuration">27:04</span>
+          </div>
+          <p class="sub-label" id="pgMatchMeta">Ahri • 11 / 3 / 9 • 7.9 CS/m</p>
         </div>
-        <div class="pg-replay-btns">
-          <button class="btn-replay secondary" id="btnReplayDownload" title="Riot .rofl Replay herunterladen">⬇ Fetch .rofl</button>
-          <button class="btn-replay primary" id="btnReplayWatch" title="Replay direkt im League Client abspielen">▶ Replay starten</button>
-        </div>
-      </div>
-
-      <!-- Live Replay API Controls (shown when Replay Client is active or for quick seek) -->
-      <div class="pg-playback-bar hidden" id="pgPlaybackBar">
-        <span class="pb-clock" id="pgPlaybackTime">00:00</span>
-        <div class="pb-controls">
-          <button class="pb-btn" id="btnPbBack" title="10 Sekunden zurück">⏪ -10s</button>
-          <button class="pb-btn" id="btnPbPlayPause" title="Play / Pause">⏯</button>
-          <button class="pb-btn" id="btnPbFwd" title="10 Sekunden vor">⏩ +10s</button>
-          <button class="pb-btn" id="btnPbSpeed" title="Geschwindigkeit wechseln">1.0x</button>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button class="btn-chip" id="btnToggle2dMap" title="2D Minimap Replay Fenster ein-/ausblenden">2D Map</button>
+          <button class="btn-chip" id="btnClosePostGame" title="Zurück zum Auto-Modus">Schließen</button>
         </div>
       </div>
-      <div class="pg-feedback hidden" id="pgReplayFeedback"></div>
+
+      <!-- Recent Matches Selector Strip -->
+      <div class="pg-matches-strip" id="pgRecentMatches"></div>
+
+      <!-- Native Riot .rofl Replay Fetch & Playback Box -->
+      <div class="pg-replay-box">
+        <div class="pg-replay-top">
+          <div>
+            <div class="pg-section-label">RIOT REPLAY (.ROFL • KEIN RECORDING)</div>
+            <div class="pg-replay-status" id="pgReplayStatus">Prüfe Replay-Status...</div>
+          </div>
+          <div class="pg-replay-btns">
+            <button class="btn-replay secondary" id="btnReplayDownload" title="Riot .rofl Replay herunterladen">⬇ Fetch .rofl</button>
+            <button class="btn-replay primary" id="btnReplayWatch" title="3D Replay direkt im League Client abspielen">▶ 3D in LoL</button>
+          </div>
+        </div>
+
+        <!-- Live 3D Replay API Controls (shown when League 3D Replay Engine is active) -->
+        <div class="pg-playback-bar hidden" id="pgPlaybackBar">
+          <span class="pb-clock" id="pgPlaybackTime">00:00</span>
+          <div class="pb-controls">
+            <button class="pb-btn" id="btnPbBack" title="10 Sekunden zurück">⏪ -10s</button>
+            <button class="pb-btn" id="btnPbPlayPause" title="Play / Pause">⏯</button>
+            <button class="pb-btn" id="btnPbFwd" title="10 Sekunden vor">⏩ +10s</button>
+            <button class="pb-btn" id="btnPbSpeed" title="Geschwindigkeit wechseln">1.0x</button>
+            <button class="pb-btn" id="btnPbFocusMe" title="3D-Kamera auf deinen Champion fokussieren">🎥 Fokus</button>
+          </div>
+        </div>
+        <div class="pg-api-setup hidden" id="pgApiSetupRow">
+          <span>Für 3D-Sprünge & Kamera-Fokus: <code>EnableReplayApi=1</code></span>
+          <button class="pb-btn primary-pb" id="btnEnableReplayApi">1-Klick aktivieren</button>
+        </div>
+        <div class="pg-feedback hidden" id="pgReplayFeedback"></div>
+      </div>
+
+      <!-- Local .rofl Replays (Direct 3D Launch WITHOUT League Client!) -->
+      <div class="pg-section hidden" id="pgLocalRoflsSection">
+        <div class="pg-section-header">
+          <span class="pg-section-label">LOKALE 3D REPLAYS (OHNE LEAGUE CLIENT)</span>
+          <span class="widget-hint">Direktstart</span>
+        </div>
+        <div class="pg-rofls-list" id="pgLocalRoflsList"></div>
+      </div>
+
+      <!-- Personal Performance Stats Grid -->
+      <div class="pg-stats-grid">
+        <div class="pg-stat-card">
+          <span class="stat-label">KDA</span>
+          <strong id="pgKda">11/3/9</strong>
+          <small id="pgKdaRatio">6.67 KDA</small>
+        </div>
+        <div class="pg-stat-card">
+          <span class="stat-label">SCHADEN</span>
+          <strong id="pgDmg">31.4k</strong>
+          <small id="pgDmgShare">31% Team</small>
+        </div>
+        <div class="pg-stat-card">
+          <span class="stat-label">FARM & GOLD</span>
+          <strong id="pgCs">214 CS</strong>
+          <small id="pgGold">13.8k G</small>
+        </div>
+        <div class="pg-stat-card">
+          <span class="stat-label">IMPACT & VISION</span>
+          <strong id="pgKp">67% KP</strong>
+          <small id="pgVision">VS: 32</small>
+        </div>
+      </div>
+
+      <!-- Coaching Insights -->
+      <div class="pg-section">
+        <div class="pg-section-label">PERFORMANCE INSIGHTS</div>
+        <div class="pg-insights-list" id="pgInsightsList"></div>
+      </div>
+
+      <!-- Key Moments Timeline (Click to jump directly to timestamp in Replay!) -->
+      <div class="pg-section">
+        <div class="pg-section-header">
+          <span class="pg-section-label">KEY MOMENTS TIMELINE</span>
+          <span class="widget-hint">Klick = Im Replay springen</span>
+        </div>
+        <div class="pg-timeline-list" id="pgTimelineList"></div>
+      </div>
+
+      <!-- Compact Post-Game Scoreboard (Blue vs Red) -->
+      <div class="pg-section">
+        <div class="pg-section-label">MATCH SCOREBOARD (DMG & ITEMS)</div>
+        <div class="pg-scoreboard" id="pgScoreboard"></div>
+      </div>
     </div>
 
-    <!-- Personal Performance Stats Grid -->
-    <div class="pg-stats-grid">
-      <div class="pg-stat-card">
-        <span class="stat-label">KDA</span>
-        <strong id="pgKda">11/3/9</strong>
-        <small id="pgKdaRatio">6.67 KDA</small>
+    <!-- Right Column: Built-in 2D Tactical Minimap Replay Player Window -->
+    <div class="replay-theater-window" id="pgReplayTheater">
+      <div class="theater-header">
+        <div>
+          <div class="theater-title">🎬 PoroMac 2D Replay Player</div>
+          <div class="theater-sub">Summoner's Rift Timeline • Kein Extra-Recording nötig</div>
+        </div>
+        <div class="theater-gold-pill" id="theaterGoldDiff">Blue +0.0k G</div>
       </div>
-      <div class="pg-stat-card">
-        <span class="stat-label">SCHADEN</span>
-        <strong id="pgDmg">31.4k</strong>
-        <small id="pgDmgShare">31% Team</small>
-      </div>
-      <div class="pg-stat-card">
-        <span class="stat-label">FARM & GOLD</span>
-        <strong id="pgCs">214 CS</strong>
-        <small id="pgGold">13.8k G</small>
-      </div>
-      <div class="pg-stat-card">
-        <span class="stat-label">IMPACT & VISION</span>
-        <strong id="pgKp">67% KP</strong>
-        <small id="pgVision">VS: 32</small>
-      </div>
-    </div>
 
-    <!-- Coaching Insights -->
-    <div class="pg-section">
-      <div class="pg-section-label">PERFORMANCE INSIGHTS</div>
-      <div class="pg-insights-list" id="pgInsightsList"></div>
-    </div>
-
-    <!-- Key Moments Timeline (Click to jump directly to timestamp in Replay!) -->
-    <div class="pg-section">
-      <div class="pg-section-header">
-        <span class="pg-section-label">KEY MOMENTS TIMELINE</span>
-        <span class="widget-hint">Klick = Im Replay springen</span>
+      <!-- Summoner's Rift Animated Map Stage -->
+      <div class="theater-map-stage" id="theaterMapStage">
+        <img class="theater-map-img" id="theaterMapImg" src="" alt="Summoner's Rift" />
+        <div class="theater-events-layer" id="theaterEventsLayer"></div>
+        <div class="theater-champions-layer" id="theaterChampionsLayer"></div>
+        <div class="theater-event-banner hidden" id="theaterEventBanner"></div>
       </div>
-      <div class="pg-timeline-list" id="pgTimelineList"></div>
-    </div>
 
-    <!-- Compact Post-Game Scoreboard (Blue vs Red) -->
-    <div class="pg-section">
-      <div class="pg-section-label">MATCH SCOREBOARD (DMG & ITEMS)</div>
-      <div class="pg-scoreboard" id="pgScoreboard"></div>
+      <!-- Player Scrubber & Transport Controls -->
+      <div class="theater-controls">
+        <div class="scrubber-wrap">
+          <div class="scrubber-markers" id="theaterScrubberMarkers"></div>
+          <input type="range" id="theaterScrubber" class="theater-scrubber" min="0" max="1600" value="0" />
+        </div>
+        <div class="theater-transport-row">
+          <div class="transport-left">
+            <button class="pb-btn" id="btn2dBack" title="15 Sekunden zurück">⏪ -15s</button>
+            <button class="pb-btn primary-pb" id="btn2dPlayPause" title="Abspielen / Pause">▶ Play</button>
+            <button class="pb-btn" id="btn2dFwd" title="15 Sekunden vor">⏩ +15s</button>
+          </div>
+          <span class="pb-clock" id="theaterClock">00:00 / 27:04</span>
+          <button class="pb-btn" id="btn2dSpeed" title="Abspielgeschwindigkeit">4x</button>
+        </div>
+      </div>
     </div>
   </section>
 

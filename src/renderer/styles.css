@@ -1132,16 +1132,24 @@ kbd {
 
 
 /* ========================================================================= */
-/* POST-GAME ANALYSIS & NATIVE REPLAY PANEL (Left-Docked Scrollable Sidebar) */
+/* POST-GAME ANALYSIS & NATIVE REPLAY WORKSPACE (Sidebar + 2D Replay Window) */
 /* ========================================================================= */
-.postgame-panel {
+.postgame-workspace {
   align-self: flex-start;
   margin-left: 16px;
   margin-top: 12px;
-  width: 410px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.postgame-panel {
+  pointer-events: auto;
+  width: 400px;
   max-height: calc(100vh - 82px);
   overflow-y: auto;
-  background: rgba(13, 17, 26, 0.72);
+  background: rgba(13, 17, 26, 0.78);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border-gold);
   border-radius: 14px;
@@ -1150,6 +1158,223 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* Built-in 2D Tactical Minimap Replay Theater Window */
+.replay-theater-window {
+  pointer-events: auto;
+  width: 448px;
+  background: rgba(13, 17, 26, 0.82);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-gold);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.theater-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.theater-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+.theater-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.theater-gold-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  color: #93c5fd;
+  white-space: nowrap;
+}
+
+.theater-gold-pill.red-lead {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+
+.theater-map-stage {
+  position: relative;
+  width: 420px;
+  height: 420px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid var(--border-gold);
+  background: #0a1019;
+}
+
+.theater-map-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.92;
+  display: block;
+}
+
+.theater-events-layer,
+.theater-champions-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.map-champ-token {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  margin-top: -13px;
+  border-radius: 50%;
+  border: 2px solid #3b82f6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+  background: #0f172a;
+  z-index: 5;
+  transition: transform 0.1s linear;
+}
+
+.map-champ-token.red {
+  border-color: #ef4444;
+}
+
+.map-champ-token.me {
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  margin-top: -15px;
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+  z-index: 10;
+}
+
+.map-champ-token img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.map-event-ping {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  margin-top: -15px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  background: rgba(239, 68, 68, 0.35);
+  border: 2px solid #f87171;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.8);
+  z-index: 15;
+  animation: pulse 1.2s infinite;
+}
+
+.map-event-ping.objective {
+  background: rgba(245, 158, 11, 0.35);
+  border-color: #fbbf24;
+  box-shadow: 0 0 16px rgba(251, 191, 36, 0.85);
+}
+
+.theater-event-banner {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(10, 15, 25, 0.88);
+  border: 1px solid var(--accent-gold);
+  border-radius: 99px;
+  padding: 5px 14px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+  z-index: 20;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+}
+
+/* Scrubber & Transport Controls */
+.theater-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scrubber-wrap {
+  position: relative;
+  height: 20px;
+  display: flex;
+  align-items: center;
+}
+
+.scrubber-markers {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.scrubber-dot {
+  position: absolute;
+  top: 2px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: #34d399;
+}
+
+.scrubber-dot.death {
+  background: #f87171;
+}
+
+.scrubber-dot.objective {
+  background: #fbbf24;
+}
+
+.theater-scrubber {
+  width: 100%;
+  accent-color: #0ac8b9;
+  cursor: pointer;
+}
+
+.theater-transport-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.transport-left {
+  display: flex;
+  gap: 5px;
+}
+
+.pb-btn.primary-pb {
+  background: linear-gradient(135deg, #0ac8b9, #0891b2);
+  color: #041218;
+  border-color: transparent;
+  padding: 4px 12px;
 }
 
 .postgame-panel::-webkit-scrollbar {
@@ -1608,4 +1833,58 @@ kbd {
 .pg-sb-dmg-fill {
   height: 100%;
   background: linear-gradient(90deg, #f97316, #fbbf24);
+}
+
+/* Replay API Setup Banner & Local .rofl Direct 3D List */
+.pg-api-setup {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 9.5px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px dashed rgba(200, 170, 110, 0.4);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+
+.pg-api-setup code {
+  color: var(--accent-gold);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.pg-rofls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 135px;
+  overflow-y: auto;
+}
+
+.pg-rofl-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: rgba(10, 200, 185, 0.08);
+  border: 1px solid rgba(10, 200, 185, 0.25);
+  border-radius: 7px;
+  padding: 6px 9px;
+  color: var(--text-main);
+  font-size: 10.5px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.pg-rofl-btn:hover {
+  background: rgba(10, 200, 185, 0.2);
+  border-color: var(--accent-blue);
+}
+
+.pg-rofl-meta {
+  font-size: 9px;
+  color: var(--text-muted);
 }

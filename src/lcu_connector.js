@@ -1,6 +1,8 @@
 const https = require('https');
-const { exec } = require('child_process');
+const { exec, spawn } = require('child_process');
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const { BuildAdvisor } = require('./build_advisor');
 
 const httpsAgent = new https.Agent({
@@ -692,22 +694,172 @@ class LcuConnector {
   }
 
   /**
-   * Launches Riot's native League Replay Client for the given gameId via LCU
+   * Finds the League of Legends 3D Game binary and Config paths on macOS
    */
-  async watchReplay(gameId) {
-    if (!gameId) throw new Error('Keine Game-ID vorhanden');
-    // Check if downloaded first; if not, trigger download automatically
+  getMacLoLPaths() {
+    const baseApp = '/Applications/League of Legends.app/Contents/LoL';
+    return {
+      gameDir: path.join(baseApp, 'Game'),
+      gameBinary: path.join(baseApp, 'Game', 'LeagueofLegends.app', 'Contents', 'MacOS', 'LeagueofLegends'),
+      gameCfg: path.join(baseApp, 'Config', 'game.cfg'),
+      replaysDir: path.join(os.homedir(), 'Documents', 'League of Legends', 'Replays')
+    };
+  }
+
+  /**
+   * Lists locally saved .rofl replay files so 3D replays can be launched WITHOUT the League Client!
+   */
+  getLocalRoflFiles() {
+    const { replaysDir } = this.getMacLoLPaths();
+    try {
+      if (!fs.existsSync(replaysDir)) return [];
+      const files = fs
+        .readdirSync(replaysDir)
+        .filter((f) => f.toLowerCase().endsWith('.rofl'))
+        .map((fileName) => {
+          const fullPath = path.join(replaysDir, fileName);
+          const stat = fs.statSync(fullPath);
+          const idMatch = fileName.match(/(\d{7,})/);
+          const gameId = idMatch ? Number(idMatch[1]) : null;
+          return {
+            fileName,
+            fullPath,
+            gameId,
+            sizeMb: Number((stat.size / (1024 * 1024)).toFixed(1)),
+            mtimeMs: stat.mtimeMs
+          };
+        })
+        .sort((a, b) => b.mtimeMs - a.mtimeMs);
+      return files;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  findLocalRoflForGame(gameId) {
+    if (!gameId) return null;
+    const files = this.getLocalRoflFiles();
+    return files.find((f) => f.gameId === Number(gameId) || f.fileName.includes(String(gameId))) || null;
+  }
+
+  /**
+   * Checks or enables EnableReplayApi=1 in macOS League of Legends game.cfg
+   */
+  checkReplayApiConfig() {
+    const { gameCfg } = this.getMacLoLPaths();
+    try {
+      if (!fs.existsSync(gameCfg)) {
+        return { exists: false, enabled: false, path: gameCfg };
+      }
+      const content = fs.readFileSync(gameCfg, 'utf8');
+      const enabled = /^\s*EnableReplayApi\s*=\s*1\s*$/m.test(content);
+      return { exists: true, enabled, path: gameCfg };
+    } catch (e) {
+      return { exists: false, enabled: false, path: gameCfg, error: e.message };
+    }
+  }
+
+  enableReplayApiInConfig() {
+    const { gameCfg } = this.getMacLoLPaths();
+    if (!fs.existsSync(gameCfg)) {
+      throw new Error(`game.cfg nicht gefunden unter ${gameCfg}`);
+    }
+    let content = fs.readFileSync(gameCfg, 'utf8');
+    if (/^\s*EnableReplayApi\s*=/m.test(content)) {
+      content = content.replace(/^\s*EnableReplayApi\s*=.*$/m, 'EnableReplayApi=1');
+    } else if (/^\[General\]/m.test(content)) {
+      content = content.replace(/^\[General\]\s*$/m, '[General]\nEnableReplayApi=1');
+    } else {
+      content = `[General]\nEnableReplayApi=1\n\n${content}`;
+    }
+    fs.writeFileSync(gameCfg, content, 'utf8');
+    return { ok: true, enabled: true, path: gameCfg };
+  }
+
+  /**
+   * Launches a .rofl replay directly in Riot's 3D Game Engine WITHOUT needing the League Client open!
+   */
+  launchRoflDirectly(roflPath) {
+    const { gameDir, gameBinary } = this.getMacLoLPaths();
+    if (!fs.existsSync(gameBinary)) {
+      throw new Error('LeagueofLegends 3D-Engine nicht unter /Applications/League of Legends.app gefunden.');
+    }
+    if (!roflPath || !fs.existsSync(roflPath)) {
+      throw new Error('Lokale .rofl Datei nicht gefunden.');
+    }
+
+    // Auto-enable Replay API in game.cfg so Key-Moment jumps & camera focus work seamlessly
+    try {
+      const cfg = this.checkReplayApiConfig();
+      if (cfg.exists && !cfg.enabled) {
+        this.enableReplayApiInConfig();
+      }
+    } catch (e) {
+      // Non-fatal if config is read-only
+    }
+
+    const child = spawn(gameBinary, [roflPath], {
+      cwd: gameDir,
+      detached: true,
+      stdio: 'ignore'
+    });
+    child.unref();
+
+    return { ok: true, mode: 'direct-3d', roflPath };
+  }
+
+  /**
+   * Launches 3D Replay: prefers direct 3D launch WITHOUT League Client if .rofl is already local,
+   * otherwise fetches via LCU and launches!
+   */
+  async watchReplay(gameId, directRoflPath = null) {
+    // 1. Direct 3D launch without League Client if we have a local .rofl path!
+    const localFile = directRoflPath
+      ? { fullPath: directRoflPath }
+      : this.findLocalRoflForGame(gameId);
+
+    if (localFile && localFile.fullPath && fs.existsSync(localFile.fullPath)) {
+      return this.launchRoflDirectly(localFile.fullPath);
+    }
+
+    // 2. Otherwise download & launch via LCU (requires League Client open to fetch from Riot servers)
+    if (!gameId) throw new Error('Keine lokale .rofl Datei und keine Game-ID vorhanden');
     const status = await this.getReplayStatus(gameId);
     if (status.state === 'found') {
       await this.downloadReplay(gameId);
-      // Wait briefly for download to start/complete for small/cached files
       await new Promise((r) => setTimeout(r, 1500));
+    }
+
+    // After download, check if .rofl appeared locally -> launch directly, else use LCU watch
+    const downloadedFile = this.findLocalRoflForGame(gameId);
+    if (downloadedFile && fs.existsSync(downloadedFile.fullPath)) {
+      return this.launchRoflDirectly(downloadedFile.fullPath);
     }
 
     await this.lcuRequest(`/lol-replays/v1/rofls/${gameId}/watch`, 'POST', {
       componentType: 'replay-button_match-history'
     });
-    return { ok: true, gameId, status: 'watching' };
+    return { ok: true, gameId, mode: 'lcu-3d', status: 'watching' };
+  }
+
+  /**
+   * Focuses the 3D Replay camera onto a specific player via Riot's local Replay Render API (Port 2999)
+   */
+  async focusReplayCamera(selectionName) {
+    if (!selectionName) return { ok: false };
+    try {
+      await this.fetchJson(
+        'https://127.0.0.1:2999/replay/render',
+        { method: 'POST' },
+        {
+          selectionName,
+          cameraAttached: true
+        }
+      );
+      return { ok: true, selectionName };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
   }
 
   /**
@@ -851,8 +1003,9 @@ class LcuConnector {
     const blueTeam = allFormatted.filter((p) => p.teamId === 100);
     const redTeam = allFormatted.filter((p) => p.teamId === 200);
 
-    // Extract Key Moments from Timeline (Kills, Deaths, Multikills, Objectives)
+    // Extract Key Moments & 2D Minimap Replay Frames from Timeline
     const keyMoments = this.extractKeyMoments(timelineData, myParticipantId, allFormatted);
+    const replayFrames = this.extractReplayFrames(timelineData, allFormatted, durationSec);
 
     // Compute Grade & Coaching Insights
     const { grade, insights } = this.computePostGameInsights(me, keyMoments, mins);
@@ -867,12 +1020,74 @@ class LcuConnector {
       me,
       insights,
       keyMoments,
+      replayFrames,
       teams: {
         BLUE: blueTeam,
         RED: redTeam
       },
       recentMatches,
+      localRofls: this.getLocalRoflFiles().slice(0, 10),
+      replayApiConfig: this.checkReplayApiConfig(),
       replayStatus,
+      replayPlayback
+    };
+  }
+
+  /**
+   * Offline Local 3D Replays view when League Client is NOT running!
+   * Scans ~/Documents/League of Legends/Replays so user can launch 3D .rofl replays without opening League Client.
+   */
+  async getOfflineLocalReplaysState() {
+    const localRofls = this.getLocalRoflFiles().slice(0, 12);
+    const replayPlayback = await this.getReplayPlaybackState();
+    const replayApiConfig = this.checkReplayApiConfig();
+
+    return {
+      phase: 'PostGame',
+      offlineMode: true,
+      gameId: localRofls[0]?.gameId || 0,
+      gameDuration: replayPlayback.length || 0,
+      gameMode: 'LOCAL 3D REPLAYS',
+      win: true,
+      grade: '3D',
+      me: {
+        name: 'Offline 3D Replay Modus',
+        champion: { name: 'Lokale .rofl Replays', icon: '' },
+        kills: 0,
+        deaths: 0,
+        assists: 0,
+        kdaRatio: 0,
+        cs: 0,
+        csPerMin: 0,
+        goldEarned: 0,
+        damageDealt: 0,
+        dmgShare: 0,
+        kp: 0,
+        visionScore: 0
+      },
+      insights: [
+        {
+          type: 'positive',
+          label: 'Ohne League Client nutzbar',
+          detail:
+            localRofls.length > 0
+              ? `${localRofls.length} lokale .rofl Datei(en) gefunden. Klicke unten auf eine Datei, um sie direkt in 3D zu starten!`
+              : 'Keine lokalen .rofl Dateien in ~/Documents/League of Legends/Replays gefunden. Lade zuerst ein Replay über den Client oder klicke "Demo: Post-Game".'
+        }
+      ],
+      keyMoments: [],
+      replayFrames: null,
+      teams: { BLUE: [], RED: [] },
+      recentMatches: [],
+      localRofls,
+      replayApiConfig,
+      replayStatus: {
+        state: localRofls.length > 0 ? 'watch' : 'missingOrExpired',
+        label:
+          localRofls.length > 0
+            ? `${localRofls.length} lokale .rofl Replays bereit (Kein Client nötig)`
+            : 'Keine lokalen .rofl Dateien gefunden'
+      },
       replayPlayback
     };
   }
@@ -947,6 +1162,68 @@ class LcuConnector {
     }
 
     return moments.slice(0, 24);
+  }
+
+  /**
+   * Extracts normalized (0..1) Summoner's Rift positions for all 10 champions + map events
+   * from Riot's Match Timeline so PoroMac can play a smooth 2D Tactical Replay with zero recording!
+   */
+  extractReplayFrames(timelineData, participants, durationSec) {
+    const MAP_MAX = 15000;
+    const normX = (x) => Math.max(0.03, Math.min(0.97, (x || 0) / MAP_MAX));
+    const normY = (y) => Math.max(0.03, Math.min(0.97, 1 - (y || 0) / MAP_MAX)); // invert Y for screen coords
+
+    const frames = [];
+    const mapEvents = [];
+
+    if (timelineData && Array.isArray(timelineData.frames)) {
+      for (const frame of timelineData.frames) {
+        const timeSec = Math.floor((frame.timestamp || 0) / 1000);
+        const pFrames = frame.participantFrames || {};
+        const positions = {};
+        let blueGold = 0;
+        let redGold = 0;
+
+        for (const p of participants) {
+          const pf = pFrames[String(p.participantId)] || pFrames[p.participantId];
+          if (pf) {
+            const pos = pf.position || { x: p.teamId === 100 ? 1200 : 13800, y: p.teamId === 100 ? 1200 : 13800 };
+            positions[p.participantId] = {
+              x: normX(pos.x),
+              y: normY(pos.y),
+              level: pf.level || 1,
+              gold: pf.totalGold || 0,
+              cs: (pf.minionsKilled || 0) + (pf.jungleMinionsKilled || 0)
+            };
+            if (p.teamId === 100) blueGold += pf.totalGold || 0;
+            else redGold += pf.totalGold || 0;
+          }
+        }
+
+        frames.push({ timeSec, positions, blueGold, redGold });
+
+        for (const ev of frame.events || []) {
+          if ((ev.type === 'CHAMPION_KILL' || ev.type === 'ELITE_MONSTER_KILL' || ev.type === 'BUILDING_KILL') && ev.position) {
+            mapEvents.push({
+              timeSec: Math.floor((ev.timestamp || 0) / 1000),
+              type: ev.type,
+              x: normX(ev.position.x),
+              y: normY(ev.position.y),
+              killerId: ev.killerId,
+              victimId: ev.victimId,
+              monsterType: ev.monsterType || null
+            });
+          }
+        }
+      }
+    }
+
+    return {
+      mapUrl: `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/img/map/map11.png`,
+      durationSec: Math.max(60, durationSec || 1500),
+      frames,
+      mapEvents
+    };
   }
 
   computePostGameInsights(me, keyMoments, mins) {
@@ -1072,12 +1349,15 @@ class LcuConnector {
           { timeSec: 1218, jumpSec: 1208, type: 'death', icon: '💀', title: 'Gestorben gegen Darius', detail: 'Overextended im River vor Baron' },
           { timeSec: 1410, jumpSec: 1398, type: 'objective', icon: '👾', title: 'Baron Nashor (Dein Team)', detail: 'Gesichert durch Lee Sin – Game-Winning Fight' }
         ],
+        replayFrames: this.buildDemoReplayFrames(dd),
         teams: { BLUE: demoBlue, RED: demoRed },
         recentMatches: [
           { gameId: 7291840211, win: true, champion: demoMe.champion, kills: 11, deaths: 3, assists: 9, csPerMin: 7.9, gameDuration: 1624 },
           { gameId: 7291798842, win: false, champion: { name: 'Sylas', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Sylas.png` }, kills: 6, deaths: 7, assists: 5, csPerMin: 6.4, gameDuration: 1845 },
           { gameId: 7291721099, win: true, champion: { name: 'Orianna', icon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/Orianna.png` }, kills: 8, deaths: 2, assists: 14, csPerMin: 8.3, gameDuration: 1510 }
         ],
+        localRofls: this.getLocalRoflFiles().slice(0, 6),
+        replayApiConfig: this.checkReplayApiConfig(),
         replayStatus: { gameId: 7291840211, state: 'watch', label: 'Bereit zum Abspielen (.rofl)' },
         replayPlayback: { active: false }
       };
@@ -1411,6 +1691,56 @@ class LcuConnector {
             { label: 'High Vision Score', type: 'positive' }
           ]
         }
+      ]
+    };
+  }
+  buildDemoReplayFrames(dd) {
+    // Realistic Summoner's Rift lane & objective waypoints (0..1 normalized coords)
+    const durationSec = 1624;
+    const frames = [];
+    // Base lane anchors: Top (0.14, 0.16), Mid (0.50, 0.50), Bot (0.84, 0.86), Drake (0.66, 0.71), Baron (0.33, 0.29)
+    for (let m = 0; m <= 27; m++) {
+      const t = m * 60;
+      const push = Math.min(1, m / 26);
+      const isDrakeFight = m === 11 || m === 12;
+      const isBotRoam = m === 15 || m === 16;
+      const isBaronFight = m === 23 || m === 24;
+      const isEndPush = m >= 25;
+
+      const jitter = (seed) => Math.sin(m * 1.7 + seed) * 0.04;
+      const clamp = (v) => Math.max(0.06, Math.min(0.94, v));
+
+      const positions = {
+        // Blue Team (1..5)
+        1: { x: clamp(isBaronFight ? 0.34 : isEndPush ? 0.78 : 0.15 + push * 0.15 + jitter(1)), y: clamp(isBaronFight ? 0.30 : isEndPush ? 0.22 : 0.18 + jitter(2)), level: Math.min(18, 1 + Math.floor(m * 0.65)) },
+        2: { x: clamp(isDrakeFight ? 0.65 : isBaronFight ? 0.32 : isEndPush ? 0.80 : 0.38 + Math.sin(m * 0.9) * 0.22), y: clamp(isDrakeFight ? 0.70 : isBaronFight ? 0.28 : isEndPush ? 0.20 : 0.52 + Math.cos(m * 0.8) * 0.22), level: Math.min(18, 1 + Math.floor(m * 0.6)) },
+        3: { x: clamp(isDrakeFight ? 0.63 : isBotRoam ? 0.80 : isBaronFight ? 0.36 : isEndPush ? 0.82 : 0.47 + push * 0.12 + jitter(3)), y: clamp(isDrakeFight ? 0.68 : isBotRoam ? 0.82 : isBaronFight ? 0.32 : isEndPush ? 0.18 : 0.53 - push * 0.12 + jitter(4)), level: Math.min(18, 1 + Math.floor(m * 0.68)) },
+        4: { x: clamp(isDrakeFight ? 0.68 : isBaronFight ? 0.38 : isEndPush ? 0.79 : 0.80 + jitter(5)), y: clamp(isDrakeFight ? 0.73 : isBaronFight ? 0.34 : isEndPush ? 0.21 : 0.84 - push * 0.08 + jitter(6)), level: Math.min(18, 1 + Math.floor(m * 0.62)) },
+        5: { x: clamp(isDrakeFight ? 0.66 : isBaronFight ? 0.35 : isEndPush ? 0.81 : 0.77 + jitter(7)), y: clamp(isDrakeFight ? 0.71 : isBaronFight ? 0.31 : isEndPush ? 0.19 : 0.82 - push * 0.08 + jitter(8)), level: Math.min(18, 1 + Math.floor(m * 0.52)) },
+        // Red Team (6..10)
+        6: { x: clamp(isBaronFight ? 0.38 : isEndPush ? 0.85 : 0.22 + push * 0.10 + jitter(9)), y: clamp(isBaronFight ? 0.27 : isEndPush ? 0.16 : 0.14 + jitter(10)), level: Math.min(18, 1 + Math.floor(m * 0.62)) },
+        7: { x: clamp(isDrakeFight ? 0.69 : isBaronFight ? 0.36 : isEndPush ? 0.86 : 0.62 - Math.sin(m * 0.8) * 0.22), y: clamp(isDrakeFight ? 0.67 : isBaronFight ? 0.25 : isEndPush ? 0.15 : 0.46 - Math.cos(m * 0.9) * 0.22), level: Math.min(18, 1 + Math.floor(m * 0.58)) },
+        8: { x: clamp(isDrakeFight ? 0.67 : isBaronFight ? 0.40 : isEndPush ? 0.87 : 0.53 + push * 0.08 + jitter(11)), y: clamp(isDrakeFight ? 0.66 : isBaronFight ? 0.28 : isEndPush ? 0.14 : 0.47 - push * 0.08 + jitter(12)), level: Math.min(18, 1 + Math.floor(m * 0.6)) },
+        9: { x: clamp(isDrakeFight ? 0.71 : isBotRoam ? 0.85 : isBaronFight ? 0.42 : isEndPush ? 0.88 : 0.86 + jitter(13)), y: clamp(isDrakeFight ? 0.74 : isBotRoam ? 0.84 : isBaronFight ? 0.31 : isEndPush ? 0.13 : 0.78 + jitter(14)), level: Math.min(18, 1 + Math.floor(m * 0.58)) },
+        10: { x: clamp(isDrakeFight ? 0.70 : isBotRoam ? 0.83 : isBaronFight ? 0.41 : isEndPush ? 0.86 : 0.84 + jitter(15)), y: clamp(isDrakeFight ? 0.72 : isBotRoam ? 0.86 : isBaronFight ? 0.30 : isEndPush ? 0.15 : 0.76 + jitter(16)), level: Math.min(18, 1 + Math.floor(m * 0.5)) }
+      };
+
+      const blueGold = 2500 + m * 1950 + (m > 10 ? (m - 10) * 320 : 0);
+      const redGold = 2500 + m * 1820;
+      frames.push({ timeSec: t, positions, blueGold, redGold });
+    }
+
+    return {
+      mapUrl: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/map/map11.png`,
+      durationSec,
+      frames,
+      mapEvents: [
+        { timeSec: 215, type: 'CHAMPION_KILL', x: 0.50, y: 0.50, killerId: 3, victimId: 8 },
+        { timeSec: 462, type: 'CHAMPION_KILL', x: 0.54, y: 0.44, killerId: 7, victimId: 3 },
+        { timeSec: 690, type: 'ELITE_MONSTER_KILL', x: 0.66, y: 0.71, killerId: 2, monsterType: 'DRAGON' },
+        { timeSec: 945, type: 'CHAMPION_KILL', x: 0.82, y: 0.83, killerId: 3, victimId: 9 },
+        { timeSec: 1218, type: 'CHAMPION_KILL', x: 0.36, y: 0.32, killerId: 6, victimId: 3 },
+        { timeSec: 1410, type: 'ELITE_MONSTER_KILL', x: 0.33, y: 0.29, killerId: 2, monsterType: 'BARON_NASHOR' }
       ]
     };
   }
