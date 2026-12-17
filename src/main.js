@@ -9,7 +9,6 @@ let accountStore = null;
 let isClickThrough = true;
 let isVisible = true;
 let currentDisplayIndex = 0;
-let demoMode = process.env.DEMO_MODE === 'true' ? 'champSelect' : null;
 let forcePostGameView = false;
 let forceRoleStatsView = false;
 let selectedPostGameId = null;
@@ -233,8 +232,7 @@ function setClickThrough(enabled) {
     overlayWindow.setIgnoreMouseEvents(false);
   }
   overlayWindow.webContents.send('overlay-mode-changed', {
-    isClickThrough,
-    demoMode
+    isClickThrough
   });
 }
 
@@ -247,20 +245,6 @@ async function pollLeagueState() {
     assertOverlayOnTop();
   }
 
-  // If user enabled Demo Mode in UI, serve interactive demo data
-  if (demoMode) {
-    const data = connector.getDemoData(demoMode, pollTick);
-    overlayWindow.webContents.send('league-state-update', {
-      connected: true,
-      demoMode,
-      forcePostGameView,
-      forceRoleStatsView,
-      isClickThrough,
-      ...data
-    });
-    return;
-  }
-
   // If user explicitly opened Role Stats Overview, serve live LCU match history role distribution
   if (forceRoleStatsView) {
     try {
@@ -271,7 +255,6 @@ async function pollLeagueState() {
       }
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
-        demoMode: null,
         forcePostGameView: false,
         forceRoleStatsView: true,
         isClickThrough,
@@ -281,7 +264,6 @@ async function pollLeagueState() {
     } catch (err) {
       overlayWindow.webContents.send('league-state-update', {
         connected: false,
-        demoMode: null,
         forcePostGameView: false,
         forceRoleStatsView: true,
         isClickThrough,
@@ -298,7 +280,6 @@ async function pollLeagueState() {
       const postGameData = await getOrRefreshPostGame(selectedPostGameId);
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
-        demoMode: null,
         forcePostGameView: true,
         isClickThrough,
         ...postGameData
@@ -309,7 +290,6 @@ async function pollLeagueState() {
       const offlineData = await connector.getOfflineLocalReplaysState();
       overlayWindow.webContents.send('league-state-update', {
         connected: false,
-        demoMode: null,
         forcePostGameView: true,
         isClickThrough,
         ...offlineData
@@ -323,7 +303,6 @@ async function pollLeagueState() {
     const liveData = await connector.getLiveGameData();
     overlayWindow.webContents.send('league-state-update', {
       connected: true,
-      demoMode: null,
       forcePostGameView: false,
       isClickThrough,
       ...liveData
@@ -348,7 +327,6 @@ async function pollLeagueState() {
       const champSelectData = await connector.getChampSelectData();
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
-        demoMode: null,
         forcePostGameView: false,
         isClickThrough,
         ...champSelectData
@@ -366,7 +344,6 @@ async function pollLeagueState() {
         const postGameData = await getOrRefreshPostGame(selectedPostGameId);
         overlayWindow.webContents.send('league-state-update', {
           connected: true,
-          demoMode: null,
           forcePostGameView: false,
           isClickThrough,
           ...postGameData
@@ -383,7 +360,6 @@ async function pollLeagueState() {
       const fallbackData = await connector.getLcuInProgressFallback();
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
-        demoMode: null,
         forcePostGameView: false,
         isClickThrough,
         ...fallbackData
@@ -395,7 +371,6 @@ async function pollLeagueState() {
     const currentSummoner = await connector.lcuRequest('/lol-summoner/v1/current-summoner').catch(() => null);
     overlayWindow.webContents.send('league-state-update', {
       connected: true,
-      demoMode: null,
       forcePostGameView: false,
       isClickThrough,
       phase: phase || 'Lobby',
@@ -408,7 +383,6 @@ async function pollLeagueState() {
     hasSyncedOnLcuConnect = false;
     overlayWindow.webContents.send('league-state-update', {
       connected: false,
-      demoMode: null,
       forcePostGameView: false,
       isClickThrough,
       phase: 'Disconnected'
@@ -459,20 +433,10 @@ app.whenReady().then(() => {
   });
 
   // IPC handlers from Renderer UI
-  ipcMain.on('set-demo-mode', (_event, mode) => {
-    demoMode = mode; // 'champSelect' | 'inGame' | 'postGame' | 'roleStats' | null
-    if (mode !== null) {
-      forcePostGameView = false;
-      forceRoleStatsView = false;
-    }
-    pollLeagueState();
-  });
-
   ipcMain.on('open-post-game', (_event, open) => {
     forcePostGameView = Boolean(open);
     if (forcePostGameView) {
       forceRoleStatsView = false;
-      demoMode = null;
       cachedPostGame = null;
     }
     pollLeagueState();
@@ -482,7 +446,6 @@ app.whenReady().then(() => {
     forceRoleStatsView = Boolean(open);
     if (forceRoleStatsView) {
       forcePostGameView = false;
-      demoMode = null;
       cachedRoleStats = null; // Fresh fetch when user clicks Rollen %
     }
     pollLeagueState();
@@ -601,13 +564,9 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('accounts-fetch-profile', async (_event, { accountId, useDemo = false }) => {
+  ipcMain.handle('accounts-fetch-profile', async (_event, { accountId }) => {
     const state = accountStore.getState();
     const account = state.accounts.find((a) => a.id === accountId);
-
-    if (useDemo) {
-      return { ok: true, profile: connector.getDemoAccountProfile(account) };
-    }
 
     if (!account) {
       return { ok: false, error: 'Kein Account ausgewählt.' };

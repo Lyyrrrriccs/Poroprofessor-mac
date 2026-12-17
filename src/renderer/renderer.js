@@ -12,9 +12,6 @@ const pgReplayTheater = document.getElementById('pgReplayTheater');
 
 const btnRoleStats = document.getElementById('btnRoleStats');
 const btnPostGame = document.getElementById('btnPostGame');
-const btnDemoChamp = document.getElementById('btnDemoChamp');
-const btnDemoGame = document.getElementById('btnDemoGame');
-const btnDemoPost = document.getElementById('btnDemoPost');
 const btnLiveMode = document.getElementById('btnLiveMode');
 const btnQuit = document.getElementById('btnQuit');
 const btnClosePostGame = document.getElementById('btnClosePostGame');
@@ -145,11 +142,6 @@ btnRoleStats?.addEventListener('click', () => {
 
 btnCloseRoleStats?.addEventListener('click', () => {
   window.poromac.openRoleStats(false);
-  window.poromac.setDemoMode(null);
-});
-
-document.getElementById('btnRsDemo')?.addEventListener('click', () => {
-  window.poromac.setDemoMode('roleStats');
 });
 
 document.getElementById('btnRsRefresh')?.addEventListener('click', () => {
@@ -193,7 +185,6 @@ btnPostGame?.addEventListener('click', () => {
 btnClosePostGame?.addEventListener('click', () => {
   user2dMapPreference = null;
   window.poromac.openPostGame(false);
-  window.poromac.setDemoMode(null);
 });
 
 document.getElementById('btnToggle2dMap')?.addEventListener('click', () => {
@@ -202,34 +193,9 @@ document.getElementById('btnToggle2dMap')?.addEventListener('click', () => {
   pgReplayTheater.classList.toggle('hidden', !user2dMapPreference);
 });
 
-btnDemoChamp.addEventListener('click', () => {
-  // Seed demo camp timers so user immediately sees Jungle Tracking in action
-  const now = Date.now();
-  campTimers.allyBlue = now + 82 * 1000;
-  campTimers.enemyRed = now + 14 * 1000;
-  campTimers.topScuttle = now + 45 * 1000;
-  window.poromac.setDemoMode('champSelect');
-});
-
-btnDemoGame.addEventListener('click', () => {
-  const now = Date.now();
-  campTimers.allyBlue = now + 112 * 1000;
-  campTimers.enemyBlue = now + 48 * 1000;
-  campTimers.enemyRed = now + 12 * 1000;
-  campTimers.topScuttle = now + 64 * 1000;
-  campTimers.enemyRaptors = now + 29 * 1000;
-  updateJungleCampUI();
-  window.poromac.setDemoMode('inGame');
-});
-
-btnDemoPost?.addEventListener('click', () => {
-  window.poromac.setDemoMode('postGame');
-});
-
 btnLiveMode.addEventListener('click', () => {
   window.poromac.openPostGame(false);
   window.poromac.openRoleStats(false);
-  window.poromac.setDemoMode(null);
 });
 
 btnQuit.addEventListener('click', () => {
@@ -248,10 +214,6 @@ function showReplayFeedback(msg) {
 
 document.getElementById('btnReplayDownload')?.addEventListener('click', async () => {
   if (!currentPostGameState) return;
-  if (currentPostGameState.isDemo) {
-    showReplayFeedback('Demo-Modus: Im Live-Modus lädt dieser Button das echte Riot .rofl Replay direkt über LCU.');
-    return;
-  }
   showReplayFeedback('Starte .rofl Replay-Download über den League Client...');
   const res = await window.poromac.downloadReplay(currentPostGameState.gameId);
   if (res.ok) {
@@ -263,10 +225,6 @@ document.getElementById('btnReplayDownload')?.addEventListener('click', async ()
 
 document.getElementById('btnReplayWatch')?.addEventListener('click', async () => {
   if (!currentPostGameState) return;
-  if (currentPostGameState.isDemo) {
-    showReplayFeedback('Demo-Modus: Im Live-Modus startet dies direkt die 3D League-Engine (auch ohne League Client, sobald die .rofl lokal liegt).');
-    return;
-  }
   const localRofl = currentPostGameState.localRofls?.[0]?.fullPath || null;
   showReplayFeedback('Starte 3D League Replay-Engine...');
   const res = await window.poromac.watchReplay({
@@ -557,13 +515,10 @@ function formatSeconds(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function updateActiveButtons(demoMode, forcePostGameView, forceRoleStatsView) {
-  btnRoleStats?.classList.toggle('active', Boolean(forceRoleStatsView) || demoMode === 'roleStats');
-  btnPostGame?.classList.toggle('active', Boolean(forcePostGameView) && !demoMode);
-  btnDemoChamp.classList.toggle('active', demoMode === 'champSelect');
-  btnDemoGame.classList.toggle('active', demoMode === 'inGame');
-  btnDemoPost?.classList.toggle('active', demoMode === 'postGame');
-  btnLiveMode.classList.toggle('active', !demoMode && !forcePostGameView && !forceRoleStatsView);
+function updateActiveButtons(forcePostGameView, forceRoleStatsView) {
+  btnRoleStats?.classList.toggle('active', Boolean(forceRoleStatsView));
+  btnPostGame?.classList.toggle('active', Boolean(forcePostGameView));
+  btnLiveMode.classList.toggle('active', !forcePostGameView && !forceRoleStatsView);
 }
 
 function renderChampSelect(data) {
@@ -853,10 +808,6 @@ function renderPostGame(data) {
     recentEl.querySelectorAll('.pg-match-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const gid = Number(chip.dataset.gameid);
-        if (data.isDemo) {
-          showReplayFeedback('Demo-Modus: Im Live-Modus wechselt dies zwischen deinen letzten 8 Spielen.');
-          return;
-        }
         window.poromac.selectPostGameMatch(gid);
       });
     });
@@ -1009,7 +960,7 @@ function renderPostGame(data) {
           render2dReplayFrame();
 
           // 2. If 3D League Replay Engine is also running, jump + focus 3D camera on user's champion!
-          if (!data.isDemo && data.replayPlayback?.active) {
+          if (data.replayPlayback?.active) {
             const res = await window.poromac.controlReplay({ time: targetSec, paused: false });
             const myName = data.me?.name?.split('#')[0];
             if (myName) {
@@ -1238,19 +1189,10 @@ window.poromac.onOverlayModeChanged((mode) => {
 });
 
 window.poromac.onLeagueStateUpdate((state) => {
-  updateActiveButtons(state.demoMode, state.forcePostGameView, state.forceRoleStatsView);
+  updateActiveButtons(state.forcePostGameView, state.forceRoleStatsView);
   lockStatus.textContent = state.isClickThrough ? 'AN (Gesperrt)' : 'AUS';
 
-  if (state.demoMode) {
-    const labels = {
-      champSelect: 'DEMO: CHAMP SELECT',
-      inGame: 'DEMO: IN-GAME',
-      postGame: 'DEMO: POST-GAME',
-      roleStats: 'DEMO: ROLLEN %'
-    };
-    statusBadge.textContent = labels[state.demoMode] || 'DEMO';
-    statusBadge.className = 'status-badge demo';
-  } else if (state.connected) {
+  if (state.connected) {
     statusBadge.textContent = `Verbunden (${state.phase})`;
     statusBadge.className = 'status-badge connected';
   } else {
@@ -1285,7 +1227,7 @@ window.poromac.onLeagueStateUpdate((state) => {
     viewInGame.classList.add('hidden');
     viewPostGame.classList.add('hidden');
     viewRoleStats.classList.remove('hidden');
-    const isNewDataset = !currentRoleStatsState || currentRoleStatsState.matches?.length !== state.matches?.length || currentRoleStatsState.isDemo !== state.isDemo;
+    const isNewDataset = !currentRoleStatsState || currentRoleStatsState.matches?.length !== state.matches?.length;
     renderRoleStats(state, isNewDataset);
   } else {
     viewChampSelect.classList.add('hidden');
@@ -1298,16 +1240,16 @@ window.poromac.onLeagueStateUpdate((state) => {
     const subEl = document.getElementById('waitingSub');
     if (state.phase === 'RoleStatsError') {
       titleEl.textContent = 'Rollen-Übersicht: League Client nicht offen';
-      subEl.innerHTML = `${state.errorMessage || 'Starte den League Client für deine echten Match-Daten'} – oder klicke <button class="btn-chip" onclick="window.poromac.setDemoMode('roleStats')">Demo: Rollen % testen</button>`;
+      subEl.innerHTML = `${state.errorMessage || 'Starte den League Client für deine Match-Daten.'}`;
     } else if (state.phase === 'PostGameError') {
       titleEl.textContent = 'Post-Game Analyse nicht verfügbar';
-      subEl.innerHTML = `${state.errorMessage || 'Starte zuerst den League Client auf deinem Mac'} – oder teste das Feature sofort über <strong>Demo: Post-Game</strong> oben!`;
+      subEl.innerHTML = `${state.errorMessage || 'Starte zuerst den League Client auf deinem Mac.'}`;
     } else if (state.connected) {
       titleEl.textContent = `League Client erkannt (${state.summoner || 'Bereit'})`;
       subEl.innerHTML = `Aktuelle Phase: <strong>${state.phase}</strong>. Sobald du in die Champion-Auswahl, ins Match oder ins Post-Game gehst, schaltet das Overlay automatisch um!`;
     } else {
       titleEl.textContent = 'Warte auf League of Legends...';
-      subEl.innerHTML = 'Starte League of Legends oder klicke oben auf <strong>Rollen %</strong>, <strong>Demo: Champ</strong>, <strong>Demo: In-Game</strong> bzw. <strong>Demo: Post-Game</strong>!';
+      subEl.innerHTML = 'Starte League of Legends – PoroMac erkennt deinen Client automatisch und blendet Champ Select, In-Game HUD & Post-Game Analyse ein.';
     }
   }
 });

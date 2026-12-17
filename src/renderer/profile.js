@@ -103,22 +103,21 @@ function renderAccountsList() {
   });
 }
 
-async function loadProfileForSelected(useDemo = false) {
+async function loadProfileForSelected() {
   const sourcePill = document.getElementById('sourcePill');
   const warnEl = document.getElementById('profileWarning');
   warnEl.classList.add('hidden');
 
-  if (!useDemo && !appState.selectedAccountId) {
+  if (!appState.selectedAccountId) {
     document.getElementById('profileDashboard').classList.add('hidden');
     document.getElementById('emptyState').classList.remove('hidden');
     return;
   }
 
-  sourcePill.textContent = useDemo ? 'Lade Demo-Profil...' : 'Lade Live-Stats aus LoL Client...';
+  sourcePill.textContent = 'Lade Live-Stats aus League API...';
 
   const res = await window.poromac.fetchAccountProfile({
-    accountId: appState.selectedAccountId,
-    useDemo
+    accountId: appState.selectedAccountId
   });
 
   if (res.state) {
@@ -129,8 +128,7 @@ async function loadProfileForSelected(useDemo = false) {
   if (!res.ok) {
     sourcePill.textContent = 'Offline / Nicht gefunden';
     showSidebarMsg(res.error || 'Konnte Account-Daten nicht laden.');
-    // Show demo fallback hint in warning banner if dashboard is open
-    warnEl.textContent = `${res.error} — Tipp: Starte League of Legends oder klicke links auf "👀 Demo-Profil laden".`;
+    warnEl.textContent = `${res.error} — Starte League of Legends oder hinterlege links einen Riot API Key.`;
     warnEl.classList.remove('hidden');
     return;
   }
@@ -418,10 +416,7 @@ async function handleImportLcu() {
 
 document.getElementById('btnImportLcu').addEventListener('click', handleImportLcu);
 document.getElementById('btnEmptyImport').addEventListener('click', handleImportLcu);
-
-document.getElementById('btnDemoProfile').addEventListener('click', () => loadProfileForSelected(true));
-document.getElementById('btnEmptyDemo').addEventListener('click', () => loadProfileForSelected(true));
-document.getElementById('btnRefreshProfile').addEventListener('click', () => loadProfileForSelected(false));
+document.getElementById('btnRefreshProfile').addEventListener('click', () => loadProfileForSelected());
 
 document.getElementById('btnSyncAllAccounts')?.addEventListener('click', async () => {
   const pill = document.getElementById('sourcePill');
@@ -494,8 +489,8 @@ window.poromac.onAccountsSyncUpdate((update) => {
     pill.textContent = `Auto-Sync (${update.completed}/${update.total} Accounts)...`;
   } else if (update.status === 'done') {
     pill.textContent = `Auto-Sync fertig (${update.synced}/${update.total} • +${update.newMatchesTotal || 0} Spiele)`;
-    if (appState.selectedAccountId && (!currentProfile || currentProfile.source?.includes('Demo') === false)) {
-      loadProfileForSelected(false);
+    if (appState.selectedAccountId) {
+      loadProfileForSelected();
     }
   }
 });

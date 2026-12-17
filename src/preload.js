@@ -7,9 +7,6 @@ contextBridge.exposeInMainWorld('poromac', {
   onOverlayModeChanged: (callback) => {
     ipcRenderer.on('overlay-mode-changed', (_event, data) => callback(data));
   },
-  setDemoMode: (mode) => {
-    ipcRenderer.send('set-demo-mode', mode);
-  },
   openPostGame: (open) => {
     ipcRenderer.send('open-post-game', open);
   },
