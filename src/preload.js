@@ -13,6 +13,9 @@ contextBridge.exposeInMainWorld('poromac', {
   openPostGame: (open) => {
     ipcRenderer.send('open-post-game', open);
   },
+  openRoleStats: (open) => {
+    ipcRenderer.send('open-role-stats', open);
+  },
   selectPostGameMatch: (gameId) => {
     ipcRenderer.send('select-post-game-match', gameId);
   },

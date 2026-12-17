@@ -1,15 +1,77 @@
 {
   "name": "poromac-overlay",
-  "version": "0.1.0",
-  "description": "Porofessor-style macOS Overlay for League of Legends (LCU + Live Client API)",
+  "version": "0.2.0",
+  "description": "Porofessor-style Overlay for League of Legends on macOS & Windows (LCU + Live Client API)",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "demo": "DEMO_MODE=true electron .",
-    "build:mac": "node scripts/build_mac_app.js"
+    "build:mac": "node scripts/build_mac_app.js",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "com.tobias.poromac",
+    "productName": "PoroMac",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.games",
+      "identity": null,
+      "extendInfo": {
+        "LSUIElement": true
+      },
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "PoroMac-${version}-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "PoroMac-${version}-win-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "PoroMac"
+    }
   },
   "dependencies": {},
   "devDependencies": {
-    "electron": "^33.0.0"
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
   }
 }

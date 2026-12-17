@@ -102,41 +102,69 @@ class LcuConnector {
   }
 
   /**
-   * Discovers the LeagueClientUx process on macOS to extract port and remoting-auth-token
+   * Discovers the LeagueClientUx process on macOS or Windows to extract port and remoting-auth-token
    */
   discoverLcuCredentials() {
     return new Promise((resolve) => {
-      exec('ps -A -o args= | grep "LeagueClientUx" | grep -- "--app-port="', (err, stdout) => {
-        if (!err && stdout) {
-          const portMatch = stdout.match(/--app-port=([0-9]+)/);
-          const tokenMatch = stdout.match(/--remoting-auth-token=([\w-_]+)/);
-          if (portMatch && tokenMatch) {
-            this.credentials = {
-              port: portMatch[1],
-              token: tokenMatch[1],
-              authHeader: 'Basic ' + Buffer.from(`riot:${tokenMatch[1]}`).toString('base64')
-            };
-            return resolve(this.credentials);
+      const parseCommandLine = (stdout) => {
+        if (!stdout) return null;
+        const portMatch = stdout.match(/--app-port=([0-9]+)/);
+        const tokenMatch = stdout.match(/--remoting-auth-token=([\w-_]+)/);
+        if (portMatch && tokenMatch) {
+          return {
+            port: portMatch[1],
+            token: tokenMatch[1],
+            authHeader: 'Basic ' + Buffer.from(`riot:${tokenMatch[1]}`).toString('base64')
+          };
+        }
+        return null;
+      };
+
+      const checkLockfiles = () => {
+        const candidates =
+          process.platform === 'win32'
+            ? [
+                'C:\\Riot Games\\League of Legends\\lockfile',
+                'D:\\Riot Games\\League of Legends\\lockfile'
+              ]
+            : ['/Applications/League of Legends.app/Contents/LoL/lockfile'];
+
+        for (const lockfilePath of candidates) {
+          if (fs.existsSync(lockfilePath)) {
+            try {
+              const content = fs.readFileSync(lockfilePath, 'utf8');
+              const parts = content.split(':');
+              if (parts.length >= 4) {
+                return {
+                  port: parts[2],
+                  token: parts[3],
+                  authHeader: 'Basic ' + Buffer.from(`riot:${parts[3]}`).toString('base64')
+                };
+              }
+            } catch (e) {
+              // Ignore lockfile error
+            }
           }
         }
+        return null;
+      };
 
-        // Fallback: Check standard macOS lockfile path
-        const lockfilePath = '/Applications/League of Legends.app/Contents/LoL/lockfile';
-        if (fs.existsSync(lockfilePath)) {
-          try {
-            const content = fs.readFileSync(lockfilePath, 'utf8');
-            const parts = content.split(':');
-            if (parts.length >= 4) {
-              this.credentials = {
-                port: parts[2],
-                token: parts[3],
-                authHeader: 'Basic ' + Buffer.from(`riot:${parts[3]}`).toString('base64')
-              };
-              return resolve(this.credentials);
-            }
-          } catch (e) {
-            // Ignore lockfile error
-          }
+      const cmd =
+        process.platform === 'win32'
+          ? 'powershell -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \\"name=\'LeagueClientUx.exe\'\\").CommandLine"'
+          : 'ps -A -o args= | grep "LeagueClientUx" | grep -- "--app-port="';
+
+      exec(cmd, (err, stdout) => {
+        const parsed = !err ? parseCommandLine(stdout) : null;
+        if (parsed) {
+          this.credentials = parsed;
+          return resolve(this.credentials);
+        }
+
+        const fromLockfile = checkLockfiles();
+        if (fromLockfile) {
+          this.credentials = fromLockfile;
+          return resolve(this.credentials);
         }
 
         this.credentials = null;
@@ -694,9 +722,21 @@ class LcuConnector {
   }
 
   /**
-   * Finds the League of Legends 3D Game binary and Config paths on macOS
+   * Finds the League of Legends 3D Game binary and Config paths on macOS or Windows
    */
   getMacLoLPaths() {
+    if (process.platform === 'win32') {
+      const baseWin = fs.existsSync('C:\\Riot Games\\League of Legends')
+        ? 'C:\\Riot Games\\League of Legends'
+        : 'D:\\Riot Games\\League of Legends';
+      return {
+        gameDir: path.join(baseWin, 'Game'),
+        gameBinary: path.join(baseWin, 'Game', 'League of Legends.exe'),
+        gameCfg: path.join(baseWin, 'Config', 'game.cfg'),
+        replaysDir: path.join(os.homedir(), 'Documents', 'League of Legends', 'Replays')
+      };
+    }
+
     const baseApp = '/Applications/League of Legends.app/Contents/LoL';
     return {
       gameDir: path.join(baseApp, 'Game'),
@@ -765,12 +805,13 @@ class LcuConnector {
       throw new Error(`game.cfg nicht gefunden unter ${gameCfg}`);
     }
     let content = fs.readFileSync(gameCfg, 'utf8');
+    const eol = content.includes('\r\n') ? '\r\n' : '\n';
     if (/^\s*EnableReplayApi\s*=/m.test(content)) {
       content = content.replace(/^\s*EnableReplayApi\s*=.*$/m, 'EnableReplayApi=1');
-    } else if (/^\[General\]/m.test(content)) {
-      content = content.replace(/^\[General\]\s*$/m, '[General]\nEnableReplayApi=1');
+    } else if (/^\[General\]\r?$/m.test(content)) {
+      content = content.replace(/^\[General\]\r?$/m, `[General]${eol}EnableReplayApi=1`);
     } else {
-      content = `[General]\nEnableReplayApi=1\n\n${content}`;
+      content = `[General]${eol}EnableReplayApi=1${eol}${eol}${content}`;
     }
     fs.writeFileSync(gameCfg, content, 'utf8');
     return { ok: true, enabled: true, path: gameCfg };
@@ -1279,10 +1320,164 @@ class LcuConnector {
     return { grade, insights: insights.slice(0, 4) };
   }
 
+  // =========================================================================
+  // ROLE DISTRIBUTION & STATS OVERVIEW (Filterable Match History Analysis)
+  // =========================================================================
+
+  normalizeRole(part, gameMode, queueId) {
+    if (queueId === 450 || gameMode === 'ARAM') return 'ARAM';
+
+    const directPos = (part?.teamPosition || part?.individualPosition || '').toUpperCase();
+    if (['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(directPos)) {
+      return directPos;
+    }
+
+    const tl = part?.timeline || {};
+    const lane = (tl.lane || '').toUpperCase();
+    const role = (tl.role || '').toUpperCase();
+
+    if (lane === 'TOP') return 'TOP';
+    if (lane === 'JUNGLE') return 'JUNGLE';
+    if (lane === 'MIDDLE' || lane === 'MID') return 'MIDDLE';
+    if (lane === 'BOTTOM' || lane === 'BOT') {
+      if (role.includes('SUPPORT')) return 'UTILITY';
+      return 'BOTTOM';
+    }
+    if (role.includes('SUPPORT')) return 'UTILITY';
+
+    // Heuristic fallback if Riot timeline omitted lane (e.g. short remakes/early surrenders)
+    const stats = part?.stats || {};
+    const cs = (stats.totalMinionsKilled || 0) + (stats.neutralMinionsKilled || 0);
+    if ((stats.neutralMinionsKilled || 0) >= 25) return 'JUNGLE';
+    if ((stats.wardsPlaced || 0) >= 15 && cs < 60) return 'UTILITY';
+    return 'OTHER';
+  }
+
+  mapQueueCategory(queueId, gameMode) {
+    if (queueId === 420) return 'SOLO';
+    if (queueId === 440) return 'FLEX';
+    if (queueId === 450 || gameMode === 'ARAM') return 'ARAM';
+    if ([400, 430, 490].includes(queueId)) return 'NORMAL';
+    return 'OTHER';
+  }
+
+  /**
+   * Fetches up to 80 recent matches from LCU Match History for filterable Role % analysis
+   */
+  async getRoleStatsData(maxGames = 80) {
+    const currentSummoner = await this.lcuRequest('/lol-summoner/v1/current-summoner').catch(() => null);
+    const summonerName = currentSummoner
+      ? `${currentSummoner.gameName || currentSummoner.displayName}#${currentSummoner.tagLine || ''}`
+      : 'Summoner';
+
+    const allGames = [];
+    const batchSize = 20;
+    for (let beg = 0; beg < maxGames; beg += batchSize) {
+      try {
+        const res = await this.lcuRequest(
+          `/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=${beg}&endIndex=${beg + batchSize - 1}`
+        );
+        const batch = res?.games?.games || [];
+        if (batch.length === 0) break;
+        allGames.push(...batch);
+        if (batch.length < batchSize) break;
+      } catch (e) {
+        if (beg === 0) throw e;
+        break;
+      }
+    }
+
+    const matches = allGames.map((g) => {
+      const part = g.participants?.[0] || {};
+      const stats = part.stats || {};
+      const champ = this.getChampionInfo(part.championId);
+      const durationSec = g.gameDuration || 1;
+      const mins = Math.max(1, durationSec / 60);
+      const cs = (stats.totalMinionsKilled || 0) + (stats.neutralMinionsKilled || 0);
+      const role = this.normalizeRole(part, g.gameMode, g.queueId);
+      const queueCategory = this.mapQueueCategory(g.queueId, g.gameMode);
+
+      return {
+        gameId: g.gameId,
+        gameCreation: g.gameCreation || Date.now(),
+        gameDuration: durationSec,
+        queueId: g.queueId || 0,
+        queueCategory,
+        role,
+        championId: part.championId || 0,
+        championName: champ.name,
+        championIcon: champ.icon,
+        win: Boolean(stats.win),
+        kills: stats.kills || 0,
+        deaths: stats.deaths || 0,
+        assists: stats.assists || 0,
+        cs,
+        csPerMin: Number((cs / mins).toFixed(1))
+      };
+    });
+
+    return {
+      phase: 'RoleStats',
+      summonerName,
+      matches
+    };
+  }
+
+  getDemoRoleStatsData() {
+    const dd = this.latestDDragonVersion;
+    const icon = (id) => `https://ddragon.leagueoflegends.com/cdn/${dd}/img/champion/${id}.png`;
+    const templates = [
+      { role: 'MIDDLE', queueCategory: 'SOLO', championName: 'Ahri', championIcon: icon('Ahri'), win: true, kills: 9, deaths: 3, assists: 8, csPerMin: 7.8 },
+      { role: 'MIDDLE', queueCategory: 'SOLO', championName: 'Sylas', championIcon: icon('Sylas'), win: false, kills: 6, deaths: 6, assists: 5, csPerMin: 6.7 },
+      { role: 'MIDDLE', queueCategory: 'SOLO', championName: 'Orianna', championIcon: icon('Orianna'), win: true, kills: 7, deaths: 2, assists: 12, csPerMin: 8.2 },
+      { role: 'JUNGLE', queueCategory: 'SOLO', championName: 'Lee Sin', championIcon: icon('LeeSin'), win: true, kills: 8, deaths: 4, assists: 11, csPerMin: 6.1 },
+      { role: 'JUNGLE', queueCategory: 'FLEX', championName: 'Viego', championIcon: icon('Viego'), win: true, kills: 11, deaths: 3, assists: 7, csPerMin: 6.8 },
+      { role: 'TOP', queueCategory: 'FLEX', championName: 'Aatrox', championIcon: icon('Aatrox'), win: false, kills: 4, deaths: 5, assists: 4, csPerMin: 7.4 },
+      { role: 'BOTTOM', queueCategory: 'NORMAL', championName: 'Jinx', championIcon: icon('Jinx'), win: true, kills: 10, deaths: 3, assists: 6, csPerMin: 8.5 },
+      { role: 'UTILITY', queueCategory: 'NORMAL', championName: 'Thresh', championIcon: icon('Thresh'), win: true, kills: 1, deaths: 3, assists: 19, csPerMin: 1.3 },
+      { role: 'MIDDLE', queueCategory: 'FLEX', championName: 'Ahri', championIcon: icon('Ahri'), win: true, kills: 8, deaths: 2, assists: 10, csPerMin: 8.0 },
+      { role: 'JUNGLE', queueCategory: 'SOLO', championName: 'Kayn', championIcon: icon('Kayn'), win: false, kills: 5, deaths: 6, assists: 6, csPerMin: 6.4 },
+      { role: 'ARAM', queueCategory: 'ARAM', championName: 'Lux', championIcon: icon('Lux'), win: true, kills: 12, deaths: 5, assists: 18, csPerMin: 3.1 },
+      { role: 'TOP', queueCategory: 'SOLO', championName: 'Darius', championIcon: icon('Darius'), win: true, kills: 7, deaths: 3, assists: 3, csPerMin: 7.6 }
+    ];
+
+    const matches = [];
+    const now = Date.now();
+    for (let i = 0; i < 48; i++) {
+      const t = templates[i % templates.length];
+      matches.push({
+        gameId: 7300000000 - i * 137,
+        gameCreation: now - i * 3600 * 1000 * 5,
+        gameDuration: 1550 + (i % 7) * 90,
+        queueId: t.queueCategory === 'SOLO' ? 420 : t.queueCategory === 'FLEX' ? 440 : t.queueCategory === 'ARAM' ? 450 : 400,
+        queueCategory: t.queueCategory,
+        role: t.role,
+        championName: t.championName,
+        championIcon: t.championIcon,
+        win: i % 5 === 0 ? !t.win : t.win,
+        kills: t.kills,
+        deaths: t.deaths,
+        assists: t.assists,
+        cs: Math.round(t.csPerMin * 26),
+        csPerMin: t.csPerMin
+      });
+    }
+
+    return {
+      phase: 'RoleStats',
+      isDemo: true,
+      summonerName: 'Tobias#MAC (Demo)',
+      matches
+    };
+  }
+
   /**
    * Rich Demo State so the user can test & customize the Overlay even without League open
    */
   getDemoData(mode = 'champSelect', tick = 0) {
+    if (mode === 'roleStats') {
+      return this.getDemoRoleStatsData();
+    }
     if (mode === 'postGame') {
       const dd = this.latestDDragonVersion;
       const demoMe = {

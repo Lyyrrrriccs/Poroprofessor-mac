@@ -6,9 +6,11 @@ const viewWaiting = document.getElementById('viewWaiting');
 const viewChampSelect = document.getElementById('viewChampSelect');
 const viewInGame = document.getElementById('viewInGame');
 const viewPostGame = document.getElementById('viewPostGame');
+const viewRoleStats = document.getElementById('viewRoleStats');
 const pgAnalysisCard = document.getElementById('pgAnalysisCard');
 const pgReplayTheater = document.getElementById('pgReplayTheater');
 
+const btnRoleStats = document.getElementById('btnRoleStats');
 const btnPostGame = document.getElementById('btnPostGame');
 const btnDemoChamp = document.getElementById('btnDemoChamp');
 const btnDemoGame = document.getElementById('btnDemoGame');
@@ -16,8 +18,16 @@ const btnDemoPost = document.getElementById('btnDemoPost');
 const btnLiveMode = document.getElementById('btnLiveMode');
 const btnQuit = document.getElementById('btnQuit');
 const btnClosePostGame = document.getElementById('btnClosePostGame');
+const btnCloseRoleStats = document.getElementById('btnCloseRoleStats');
 
 let currentPostGameState = null;
+let currentRoleStatsState = null;
+const roleFilters = {
+  queue: 'ALL',
+  limit: 20,
+  outcome: 'ALL',
+  champion: 'ALL'
+};
 let currentReplaySpeed = 1.0;
 let user2dMapPreference = null; // null = auto (hide when 3D replay active), true = force show, false = force hide
 
@@ -53,6 +63,8 @@ enableInteractiveHover(topbar);
 enableInteractiveHover(jungleWidget);
 enableInteractiveHover(pgAnalysisCard);
 enableInteractiveHover(pgReplayTheater);
+enableInteractiveHover(viewRoleStats);
+enableInteractiveHover(viewWaiting);
 
 // Setup click handlers for Jungle Camp buttons
 document.querySelectorAll('.camp-btn').forEach((btn) => {
@@ -123,6 +135,53 @@ function updateJungleCampUI() {
 // Tick local camp countdowns every second
 setInterval(updateJungleCampUI, 1000);
 
+btnRoleStats?.addEventListener('click', () => {
+  window.poromac.openRoleStats(true);
+});
+
+btnCloseRoleStats?.addEventListener('click', () => {
+  window.poromac.openRoleStats(false);
+  window.poromac.setDemoMode(null);
+});
+
+document.getElementById('btnRsDemo')?.addEventListener('click', () => {
+  window.poromac.setDemoMode('roleStats');
+});
+
+document.getElementById('btnRsRefresh')?.addEventListener('click', () => {
+  window.poromac.openRoleStats(true);
+});
+
+// Role Stats Filter Click & Dropdown Handlers
+document.querySelectorAll('#rsQueueFilters .rs-chip').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    roleFilters.queue = btn.dataset.queue;
+    document.querySelectorAll('#rsQueueFilters .rs-chip').forEach((b) => b.classList.toggle('active', b === btn));
+    if (currentRoleStatsState) renderRoleStats(currentRoleStatsState, false);
+  });
+});
+
+document.querySelectorAll('#rsLimitFilters .rs-chip').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    roleFilters.limit = Number(btn.dataset.limit) || 999;
+    document.querySelectorAll('#rsLimitFilters .rs-chip').forEach((b) => b.classList.toggle('active', b === btn));
+    if (currentRoleStatsState) renderRoleStats(currentRoleStatsState, false);
+  });
+});
+
+document.querySelectorAll('#rsOutcomeFilters .rs-chip').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    roleFilters.outcome = btn.dataset.outcome;
+    document.querySelectorAll('#rsOutcomeFilters .rs-chip').forEach((b) => b.classList.toggle('active', b === btn));
+    if (currentRoleStatsState) renderRoleStats(currentRoleStatsState, false);
+  });
+});
+
+document.getElementById('rsChampionSelect')?.addEventListener('change', (e) => {
+  roleFilters.champion = e.target.value;
+  if (currentRoleStatsState) renderRoleStats(currentRoleStatsState, false);
+});
+
 btnPostGame?.addEventListener('click', () => {
   window.poromac.openPostGame(true);
 });
@@ -165,6 +224,7 @@ btnDemoPost?.addEventListener('click', () => {
 
 btnLiveMode.addEventListener('click', () => {
   window.poromac.openPostGame(false);
+  window.poromac.openRoleStats(false);
   window.poromac.setDemoMode(null);
 });
 
@@ -493,12 +553,13 @@ function formatSeconds(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function updateActiveButtons(demoMode, forcePostGameView) {
+function updateActiveButtons(demoMode, forcePostGameView, forceRoleStatsView) {
+  btnRoleStats?.classList.toggle('active', Boolean(forceRoleStatsView) || demoMode === 'roleStats');
   btnPostGame?.classList.toggle('active', Boolean(forcePostGameView) && !demoMode);
   btnDemoChamp.classList.toggle('active', demoMode === 'champSelect');
   btnDemoGame.classList.toggle('active', demoMode === 'inGame');
   btnDemoPost?.classList.toggle('active', demoMode === 'postGame');
-  btnLiveMode.classList.toggle('active', !demoMode && !forcePostGameView);
+  btnLiveMode.classList.toggle('active', !demoMode && !forcePostGameView && !forceRoleStatsView);
 }
 
 function renderChampSelect(data) {
@@ -996,20 +1057,192 @@ function renderPostGame(data) {
   }
 }
 
+const ROLE_META = {
+  TOP: { label: 'Top', icon: '🛡️', color: '#f97316' },
+  JUNGLE: { label: 'Jungle', icon: '🌿', color: '#22c55e' },
+  MIDDLE: { label: 'Mid', icon: '⚡', color: '#38bdf8' },
+  BOTTOM: { label: 'ADC / Bot', icon: '🏹', color: '#ef4444' },
+  UTILITY: { label: 'Support', icon: '💎', color: '#a855f7' },
+  ARAM: { label: 'ARAM', icon: '❄️', color: '#0ac8b9' },
+  OTHER: { label: 'Sonstige', icon: '🎮', color: '#94a3b8' }
+};
+
+function renderRoleStats(data, refreshChampDropdown = true) {
+  currentRoleStatsState = data;
+  const allMatches = Array.isArray(data.matches) ? data.matches : [];
+
+  // Populate Champion Filter Dropdown when match dataset updates
+  const champSelect = document.getElementById('rsChampionSelect');
+  if (champSelect && refreshChampDropdown) {
+    const champCounts = {};
+    for (const m of allMatches) {
+      if (m.championName) {
+        champCounts[m.championName] = (champCounts[m.championName] || 0) + 1;
+      }
+    }
+    const sortedChamps = Object.entries(champCounts).sort((a, b) => b[1] - a[1]);
+    const prevVal = roleFilters.champion;
+    champSelect.innerHTML =
+      `<option value="ALL">Alle Champions (${sortedChamps.length})</option>` +
+      sortedChamps.map(([name, cnt]) => `<option value="${name}">${name} (${cnt})</option>`).join('');
+    if (prevVal !== 'ALL' && champCounts[prevVal]) {
+      champSelect.value = prevVal;
+    } else {
+      roleFilters.champion = 'ALL';
+      champSelect.value = 'ALL';
+    }
+  }
+
+  // Apply Filters: Queue -> Champion -> Outcome -> Limit (most recent N matching)
+  let filtered = allMatches.filter((m) => {
+    if (roleFilters.queue !== 'ALL' && m.queueCategory !== roleFilters.queue) return false;
+    if (roleFilters.champion !== 'ALL' && m.championName !== roleFilters.champion) return false;
+    if (roleFilters.outcome === 'WIN' && !m.win) return false;
+    if (roleFilters.outcome === 'LOSS' && m.win) return false;
+    return true;
+  });
+
+  if (roleFilters.limit < 999) {
+    filtered = filtered.slice(0, roleFilters.limit);
+  }
+
+  const total = filtered.length;
+  const totalWins = filtered.filter((m) => m.win).length;
+  const overallWr = total > 0 ? Math.round((totalWins / total) * 100) : 0;
+
+  document.getElementById('rsTotalGamesBadge').textContent = `${total} Spiele`;
+  document.getElementById('rsSummonerMeta').textContent = `${data.summonerName || 'Summoner'} • ${allMatches.length} Spiele geladen`;
+  document.getElementById('rsOverallWr').textContent = total > 0 ? `Gesamt-WR: ${overallWr}% (${totalWins}W / ${total - totalWins}L)` : 'Gesamt-WR: —';
+
+  // Aggregate per Role
+  const roleBuckets = {};
+  for (const m of filtered) {
+    const r = ROLE_META[m.role] ? m.role : 'OTHER';
+    if (!roleBuckets[r]) {
+      roleBuckets[r] = {
+        role: r,
+        games: 0,
+        wins: 0,
+        kills: 0,
+        deaths: 0,
+        assists: 0,
+        csPerMinSum: 0,
+        champs: {}
+      };
+    }
+    const b = roleBuckets[r];
+    b.games++;
+    if (m.win) b.wins++;
+    b.kills += m.kills || 0;
+    b.deaths += m.deaths || 0;
+    b.assists += m.assists || 0;
+    b.csPerMinSum += m.csPerMin || 0;
+    if (m.championName) {
+      if (!b.champs[m.championName]) {
+        b.champs[m.championName] = { name: m.championName, icon: m.championIcon, count: 0 };
+      }
+      b.champs[m.championName].count++;
+    }
+  }
+
+  const sortedRoles = Object.values(roleBuckets).sort((a, b) => b.games - a.games);
+
+  // Main Role Summary
+  const mainRoleEl = document.getElementById('rsMainRoleSummary');
+  if (sortedRoles.length > 0 && total > 0) {
+    const top = sortedRoles[0];
+    const topPct = Math.round((top.games / total) * 100);
+    const meta = ROLE_META[top.role];
+    mainRoleEl.textContent = `Main Rolle: ${meta.icon} ${meta.label} (${topPct}%)`;
+  } else {
+    mainRoleEl.textContent = 'Main Rolle: Keine Treffer';
+  }
+
+  // Stacked Percentage Bar
+  const stackedEl = document.getElementById('rsStackedBar');
+  if (stackedEl) {
+    stackedEl.innerHTML = sortedRoles
+      .map((b) => {
+        const pct = total > 0 ? (b.games / total) * 100 : 0;
+        const meta = ROLE_META[b.role];
+        return `<div class="rs-stack-seg" style="width:${pct.toFixed(1)}%;background:${meta.color};" title="${meta.label}: ${Math.round(pct)}% (${b.games} Spiele)"></div>`;
+      })
+      .join('');
+  }
+
+  // Per-Role Breakdown Cards
+  const listEl = document.getElementById('rsRolesList');
+  if (listEl) {
+    if (sortedRoles.length === 0) {
+      listEl.innerHTML =
+        '<div style="text-align:center;padding:18px;font-size:11px;color:#94a3b8;">Keine Spiele für diese Filter-Kombination gefunden.</div>';
+      return;
+    }
+
+    listEl.innerHTML = sortedRoles
+      .map((b) => {
+        const meta = ROLE_META[b.role];
+        const pct = Math.round((b.games / total) * 100);
+        const wr = Math.round((b.wins / b.games) * 100);
+        const wrCls = wr >= 55 ? 'rs-wr-high' : wr <= 45 ? 'rs-wr-low' : '';
+        const kda = ((b.kills + b.assists) / Math.max(1, b.deaths)).toFixed(2);
+        const avgCs = (b.csPerMinSum / b.games).toFixed(1);
+        const topChamps = Object.values(b.champs)
+          .sort((a, c) => c.count - a.count)
+          .slice(0, 3)
+          .map(
+            (c) =>
+              `<span class="rs-mini-champ" title="${c.name}: ${c.count} Spiele"><img src="${c.icon || ''}" alt="${c.name}" />${c.count}</span>`
+          )
+          .join('');
+
+        return `
+        <div class="rs-role-card" style="border-left-color:${meta.color};">
+          <div class="rs-role-top">
+            <div class="rs-role-name-wrap">
+              <span class="rs-role-icon">${meta.icon}</span>
+              <div>
+                <div class="rs-role-title">${meta.label}</div>
+                <div class="rs-role-count">${b.games} von ${total} Spielen</div>
+              </div>
+            </div>
+            <div class="rs-role-pct" style="color:${meta.color};">${pct}%</div>
+          </div>
+
+          <div class="rs-role-bar-bg">
+            <div class="rs-role-bar-fill" style="width:${pct}%;background:${meta.color};"></div>
+          </div>
+
+          <div class="rs-role-bottom">
+            <div class="rs-role-metrics">
+              <span class="${wrCls}">${wr}% WR</span>
+              <span>${kda} KDA</span>
+              <span>${avgCs} CS/m</span>
+            </div>
+            <div class="rs-top-champs">${topChamps}</div>
+          </div>
+        </div>
+      `;
+      })
+      .join('');
+  }
+}
+
 window.poromac.onOverlayModeChanged((mode) => {
   lockStatus.textContent = mode.isClickThrough ? 'AN (Gesperrt)' : 'AUS';
   lockStatus.style.color = mode.isClickThrough ? '#34d399' : '#f0f4f8';
 });
 
 window.poromac.onLeagueStateUpdate((state) => {
-  updateActiveButtons(state.demoMode, state.forcePostGameView);
+  updateActiveButtons(state.demoMode, state.forcePostGameView, state.forceRoleStatsView);
   lockStatus.textContent = state.isClickThrough ? 'AN (Gesperrt)' : 'AUS';
 
   if (state.demoMode) {
     const labels = {
       champSelect: 'DEMO: CHAMP SELECT',
       inGame: 'DEMO: IN-GAME',
-      postGame: 'DEMO: POST-GAME'
+      postGame: 'DEMO: POST-GAME',
+      roleStats: 'DEMO: ROLLEN %'
     };
     statusBadge.textContent = labels[state.demoMode] || 'DEMO';
     statusBadge.className = 'status-badge demo';
@@ -1025,29 +1258,44 @@ window.poromac.onLeagueStateUpdate((state) => {
     viewWaiting.classList.add('hidden');
     viewInGame.classList.add('hidden');
     viewPostGame.classList.add('hidden');
+    viewRoleStats.classList.add('hidden');
     viewChampSelect.classList.remove('hidden');
     renderChampSelect(state);
   } else if (state.phase === 'InProgress') {
     viewWaiting.classList.add('hidden');
     viewChampSelect.classList.add('hidden');
     viewPostGame.classList.add('hidden');
+    viewRoleStats.classList.add('hidden');
     viewInGame.classList.remove('hidden');
     renderInGame(state);
   } else if (state.phase === 'PostGame') {
     viewWaiting.classList.add('hidden');
     viewChampSelect.classList.add('hidden');
     viewInGame.classList.add('hidden');
+    viewRoleStats.classList.add('hidden');
     viewPostGame.classList.remove('hidden');
     renderPostGame(state);
+  } else if (state.phase === 'RoleStats') {
+    viewWaiting.classList.add('hidden');
+    viewChampSelect.classList.add('hidden');
+    viewInGame.classList.add('hidden');
+    viewPostGame.classList.add('hidden');
+    viewRoleStats.classList.remove('hidden');
+    const isNewDataset = !currentRoleStatsState || currentRoleStatsState.matches?.length !== state.matches?.length || currentRoleStatsState.isDemo !== state.isDemo;
+    renderRoleStats(state, isNewDataset);
   } else {
     viewChampSelect.classList.add('hidden');
     viewInGame.classList.add('hidden');
     viewPostGame.classList.add('hidden');
+    viewRoleStats.classList.add('hidden');
     viewWaiting.classList.remove('hidden');
 
     const titleEl = document.getElementById('waitingTitle');
     const subEl = document.getElementById('waitingSub');
-    if (state.phase === 'PostGameError') {
+    if (state.phase === 'RoleStatsError') {
+      titleEl.textContent = 'Rollen-Übersicht: League Client nicht offen';
+      subEl.innerHTML = `${state.errorMessage || 'Starte den League Client für deine echten Match-Daten'} – oder klicke <button class="btn-chip" onclick="window.poromac.setDemoMode('roleStats')">Demo: Rollen % testen</button>`;
+    } else if (state.phase === 'PostGameError') {
       titleEl.textContent = 'Post-Game Analyse nicht verfügbar';
       subEl.innerHTML = `${state.errorMessage || 'Starte zuerst den League Client auf deinem Mac'} – oder teste das Feature sofort über <strong>Demo: Post-Game</strong> oben!`;
     } else if (state.connected) {
@@ -1055,7 +1303,7 @@ window.poromac.onLeagueStateUpdate((state) => {
       subEl.innerHTML = `Aktuelle Phase: <strong>${state.phase}</strong>. Sobald du in die Champion-Auswahl, ins Match oder ins Post-Game gehst, schaltet das Overlay automatisch um!`;
     } else {
       titleEl.textContent = 'Warte auf League of Legends...';
-      subEl.innerHTML = 'Starte League of Legends oder klicke oben auf <strong>Demo: Champ</strong>, <strong>Demo: In-Game</strong> bzw. <strong>Demo: Post-Game</strong>!';
+      subEl.innerHTML = 'Starte League of Legends oder klicke oben auf <strong>Rollen %</strong>, <strong>Demo: Champ</strong>, <strong>Demo: In-Game</strong> bzw. <strong>Demo: Post-Game</strong>!';
     }
   }
 });

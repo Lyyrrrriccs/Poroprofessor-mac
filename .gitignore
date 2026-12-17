@@ -1,10 +1,12 @@
 # Dependencies
 node_modules/
 
-# Build artifacts & macOS app bundles
+# Build artifacts & macOS/Windows app bundles
 dist/
 out/
+release/
 *.dmg
+*.exe
 *.app
 
 # macOS system files

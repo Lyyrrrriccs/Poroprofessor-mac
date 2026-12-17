@@ -5,29 +5,60 @@ const { LcuConnector } = require('./lcu_connector');
 let overlayWindow = null;
 let isClickThrough = true;
 let isVisible = true;
+let currentDisplayIndex = 0;
 let demoMode = process.env.DEMO_MODE === 'true' ? 'champSelect' : null;
 let forcePostGameView = false;
+let forceRoleStatsView = false;
 let selectedPostGameId = null;
 let cachedPostGame = null;
+let cachedRoleStats = null;
+let cachedRoleStatsTime = 0;
 let pollTick = 0;
 const connector = new LcuConnector();
 
+function moveOverlayToDisplay(index) {
+  if (!overlayWindow) return;
+  const displays = screen.getAllDisplays();
+  if (!displays.length) return;
+  currentDisplayIndex = ((index % displays.length) + displays.length) % displays.length;
+  const { x, y, width, height } = displays[currentDisplayIndex].bounds;
+  overlayWindow.setBounds({ x, y, width, height });
+  overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+  overlayWindow.moveTop();
+}
+
+function assertOverlayOnTop() {
+  if (!overlayWindow) return;
+  if (process.platform === 'darwin') {
+    overlayWindow.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true
+    });
+  }
+  overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+  overlayWindow.showInactive();
+  overlayWindow.moveTop();
+}
+
 function createOverlayWindow() {
-  // On macOS, hiding the Dock icon (NSApplicationActivationPolicyAccessory) combined with
-  // type: 'panel' allows the transparent overlay window to float over Fullscreen games & Spaces!
+  // On macOS, hiding the Dock icon (NSApplicationActivationPolicyAccessory via LSUIElement)
+  // allows a standard frameless transparent BrowserWindow to float over Fullscreen & Borderless games
+  // WITHOUT NSPanel's hidesOnDeactivate=YES bug!
   if (process.platform === 'darwin' && app.dock) {
     app.dock.hide();
   }
 
-  const primaryDisplay = screen.getPrimaryDisplay();
-  const { x, y, width, height } = primaryDisplay.bounds;
+  const cursorPoint = screen.getCursorScreenPoint();
+  const activeDisplay = screen.getDisplayNearestPoint(cursorPoint) || screen.getPrimaryDisplay();
+  const displays = screen.getAllDisplays();
+  currentDisplayIndex = Math.max(0, displays.findIndex((d) => d.id === activeDisplay.id));
+  const { x, y, width, height } = activeDisplay.bounds;
 
   overlayWindow = new BrowserWindow({
     width,
     height,
     x,
     y,
-    type: 'panel',
     transparent: true,
     frame: false,
     alwaysOnTop: true,
@@ -44,9 +75,8 @@ function createOverlayWindow() {
     }
   });
 
-  // Ensure it floats above Fullscreen & Borderless games on macOS across all Spaces
-  overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+  // Ensure it floats above Fullscreen & Borderless games on macOS & Windows
+  assertOverlayOnTop();
 
   // CRITICAL: Start in click-through mode so the rest of the screen is NEVER blocked!
   // forward: true still sends mousemove events to the renderer so hovering topbar buttons works!
@@ -66,8 +96,12 @@ function toggleOverlayVisibility() {
     isVisible = false;
   } else {
     overlayWindow.showInactive();
-    overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    overlayWindow.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true
+    });
     overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+    overlayWindow.moveTop();
     isVisible = true;
   }
 }
@@ -90,10 +124,9 @@ async function pollLeagueState() {
   if (!overlayWindow || !isVisible) return;
   pollTick++;
 
-  // Periodically re-assert macOS Fullscreen Space & Always-On-Top level so switching into LoL never hides the HUD
-  if (pollTick % 3 === 1) {
-    overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+  // Periodically re-assert Always-On-Top level so switching into LoL never hides the HUD
+  if (pollTick % 2 === 1) {
+    assertOverlayOnTop();
   }
 
   // If user enabled Demo Mode in UI, serve interactive demo data
@@ -103,10 +136,42 @@ async function pollLeagueState() {
       connected: true,
       demoMode,
       forcePostGameView,
+      forceRoleStatsView,
       isClickThrough,
       ...data
     });
     return;
+  }
+
+  // If user explicitly opened Role Stats Overview, serve live LCU match history role distribution
+  if (forceRoleStatsView) {
+    try {
+      const now = Date.now();
+      if (!cachedRoleStats || now - cachedRoleStatsTime > 60000) {
+        cachedRoleStats = await connector.getRoleStatsData(80);
+        cachedRoleStatsTime = now;
+      }
+      overlayWindow.webContents.send('league-state-update', {
+        connected: true,
+        demoMode: null,
+        forcePostGameView: false,
+        forceRoleStatsView: true,
+        isClickThrough,
+        ...cachedRoleStats
+      });
+      return;
+    } catch (err) {
+      overlayWindow.webContents.send('league-state-update', {
+        connected: false,
+        demoMode: null,
+        forcePostGameView: false,
+        forceRoleStatsView: true,
+        isClickThrough,
+        phase: 'RoleStatsError',
+        errorMessage: err.message
+      });
+      return;
+    }
   }
 
   // If user explicitly opened Post-Game & Replays view (or is watching a replay from it), keep Post-Game active
@@ -253,11 +318,17 @@ app.whenReady().then(() => {
     setClickThrough(!isClickThrough);
   });
 
+  // Command+Shift+M -> Move overlay to next monitor (Multi-Monitor support)
+  globalShortcut.register('CommandOrControl+Shift+M', () => {
+    moveOverlayToDisplay(currentDisplayIndex + 1);
+  });
+
   // IPC handlers from Renderer UI
   ipcMain.on('set-demo-mode', (_event, mode) => {
-    demoMode = mode; // 'champSelect' | 'inGame' | 'postGame' | null
+    demoMode = mode; // 'champSelect' | 'inGame' | 'postGame' | 'roleStats' | null
     if (mode !== null) {
       forcePostGameView = false;
+      forceRoleStatsView = false;
     }
     pollLeagueState();
   });
@@ -265,8 +336,19 @@ app.whenReady().then(() => {
   ipcMain.on('open-post-game', (_event, open) => {
     forcePostGameView = Boolean(open);
     if (forcePostGameView) {
+      forceRoleStatsView = false;
       demoMode = null;
       cachedPostGame = null;
+    }
+    pollLeagueState();
+  });
+
+  ipcMain.on('open-role-stats', (_event, open) => {
+    forceRoleStatsView = Boolean(open);
+    if (forceRoleStatsView) {
+      forcePostGameView = false;
+      demoMode = null;
+      cachedRoleStats = null; // Fresh fetch when user clicks Rollen %
     }
     pollLeagueState();
   });

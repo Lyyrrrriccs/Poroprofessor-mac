@@ -21,7 +21,8 @@
     </div>
 
     <div class="toolbar-actions">
-      <button class="btn-chip" id="btnPostGame" title="Post-Game Analyse & Replays aus deinem LoL Client laden">Post-Game / Replays</button>
+      <button class="btn-chip" id="btnRoleStats" title="Rollen-Verteilung (%) mit Filtern aus deiner Match-History">Rollen %</button>
+      <button class="btn-chip" id="btnPostGame" title="Post-Game Analyse & Replays aus deinem LoL Client laden">Post-Game</button>
       <button class="btn-chip" id="btnDemoChamp" title="Simuliere Champion Select Analyse">Demo: Champ</button>
       <button class="btn-chip" id="btnDemoGame" title="Simuliere Live In-Game HUD">Demo: In-Game</button>
       <button class="btn-chip" id="btnDemoPost" title="Simuliere Post-Game Analyse & Replay">Demo: Post-Game</button>
@@ -403,6 +404,74 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- VIEW 5: Filterable Role Distribution Overview (%) -->
+  <section id="viewRoleStats" class="overlay-panel role-stats-panel hidden">
+    <div class="pg-header">
+      <div>
+        <div class="pg-title-row">
+          <h2 style="color: var(--accent-gold);">📊 Rollen-Übersicht (%)</h2>
+          <span class="pg-grade-pill" id="rsTotalGamesBadge">0 Spiele</span>
+        </div>
+        <p class="sub-label" id="rsSummonerMeta">Filtere deine gespielten Rollen nach Modus, Zeitraum & Champion</p>
+      </div>
+      <div style="display:flex;gap:5px;flex-shrink:0;">
+        <button class="btn-chip" id="btnRsDemo" title="Demo-Daten für Rollen-Statistik anzeigen">Demo</button>
+        <button class="btn-chip" id="btnRsRefresh" title="Match-History neu laden">🔄</button>
+        <button class="btn-chip" id="btnCloseRoleStats" title="Zurück zum Auto-Modus">Schließen</button>
+      </div>
+    </div>
+
+    <!-- Filter Controls -->
+    <div class="rs-filters-box">
+      <div class="rs-filter-row">
+        <span class="rs-filter-label">MODUS</span>
+        <div class="rs-chip-group" id="rsQueueFilters">
+          <button class="rs-chip active" data-queue="ALL">Alle</button>
+          <button class="rs-chip" data-queue="SOLO">Solo/Duo</button>
+          <button class="rs-chip" data-queue="FLEX">Flex</button>
+          <button class="rs-chip" data-queue="NORMAL">Normal</button>
+          <button class="rs-chip" data-queue="ARAM">ARAM</button>
+        </div>
+      </div>
+
+      <div class="rs-filter-row">
+        <span class="rs-filter-label">SPIELE</span>
+        <div class="rs-chip-group" id="rsLimitFilters">
+          <button class="rs-chip" data-limit="10">Letzte 10</button>
+          <button class="rs-chip active" data-limit="20">Letzte 20</button>
+          <button class="rs-chip" data-limit="50">Letzte 50</button>
+          <button class="rs-chip" data-limit="999">Alle</button>
+        </div>
+      </div>
+
+      <div class="rs-filter-row rs-filter-split">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="rs-filter-label">ERGEBNIS</span>
+          <div class="rs-chip-group" id="rsOutcomeFilters">
+            <button class="rs-chip active" data-outcome="ALL">Alle</button>
+            <button class="rs-chip" data-outcome="WIN">Siege</button>
+            <button class="rs-chip" data-outcome="LOSS">Niederlagen</button>
+          </div>
+        </div>
+        <select id="rsChampionSelect" class="rs-select" title="Nach Champion filtern">
+          <option value="ALL">Alle Champions</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Summary Bar + Stacked Role Distribution Bar -->
+    <div class="rs-summary-box">
+      <div class="rs-summary-top">
+        <span id="rsMainRoleSummary">Main Rolle: —</span>
+        <span id="rsOverallWr">Gesamt-WR: —</span>
+      </div>
+      <div class="rs-stacked-bar" id="rsStackedBar"></div>
+    </div>
+
+    <!-- Per-Role Breakdown Cards -->
+    <div class="rs-roles-list" id="rsRolesList"></div>
   </section>
 
   <script src="renderer.js"></script>
