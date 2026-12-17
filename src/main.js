@@ -1,8 +1,11 @@
 const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 const path = require('path');
 const { LcuConnector } = require('./lcu_connector');
+const { AccountStore } = require('./account_store');
 
 let overlayWindow = null;
+let profileWindow = null;
+let accountStore = null;
 let isClickThrough = true;
 let isVisible = true;
 let currentDisplayIndex = 0;
@@ -86,6 +89,36 @@ function createOverlayWindow() {
 
   overlayWindow.on('closed', () => {
     overlayWindow = null;
+  });
+}
+
+function openProfileWindow() {
+  if (profileWindow && !profileWindow.isDestroyed()) {
+    if (profileWindow.isMinimized()) profileWindow.restore();
+    profileWindow.show();
+    profileWindow.focus();
+    return;
+  }
+
+  profileWindow = new BrowserWindow({
+    width: 1140,
+    height: 760,
+    minWidth: 900,
+    minHeight: 620,
+    title: 'PoroMac — Accounts, Stats & Match History',
+    backgroundColor: '#0b0f19',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 14 } : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  profileWindow.loadFile(path.join(__dirname, 'renderer', 'profile.html'));
+  profileWindow.on('closed', () => {
+    profileWindow = null;
   });
 }
 
@@ -305,12 +338,18 @@ async function getOrRefreshPostGame(gameId) {
 }
 
 app.whenReady().then(() => {
+  accountStore = new AccountStore(app.getPath('userData'));
   createOverlayWindow();
 
-  // Global Hotkeys for macOS
+  // Global Hotkeys for macOS / Windows
   // Command+Shift+O -> Show / Hide Overlay
   globalShortcut.register('CommandOrControl+Shift+O', () => {
     toggleOverlayVisibility();
+  });
+
+  // Command+Shift+P -> Open / Focus Accounts & Stats Profile Window
+  globalShortcut.register('CommandOrControl+Shift+P', () => {
+    openProfileWindow();
   });
 
   // Command+Shift+L -> Lock / Unlock Click-Through Mode (so clicks pass into LoL)
@@ -422,6 +461,83 @@ app.whenReady().then(() => {
       overlayWindow.setIgnoreMouseEvents(true, { forward: true });
     } else {
       overlayWindow.setIgnoreMouseEvents(false);
+    }
+  });
+
+  ipcMain.on('open-profile-window', () => {
+    openProfileWindow();
+  });
+
+  // Account Manager & Profile Stats IPC handlers
+  ipcMain.handle('accounts-get-state', () => {
+    return accountStore.getState();
+  });
+
+  ipcMain.handle('accounts-add', (_event, payload) => {
+    try {
+      const account = accountStore.addAccount(payload);
+      return { ok: true, account, state: accountStore.getState() };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('accounts-remove', (_event, accountId) => {
+    return { ok: true, state: accountStore.removeAccount(accountId) };
+  });
+
+  ipcMain.handle('accounts-select', (_event, accountId) => {
+    return { ok: true, state: accountStore.selectAccount(accountId) };
+  });
+
+  ipcMain.handle('accounts-import-lcu', async () => {
+    try {
+      const cur = await connector.getCurrentLcuAccount();
+      const account = accountStore.addAccount({
+        riotId: cur.riotId,
+        region: cur.region,
+        label: 'LoL Client',
+        puuid: cur.puuid
+      });
+      return { ok: true, account, state: accountStore.getState() };
+    } catch (err) {
+      return { ok: false, error: 'League Client nicht gefunden. Öffne zuerst League of Legends.' };
+    }
+  });
+
+  ipcMain.handle('accounts-fetch-profile', async (_event, { accountId, useDemo = false }) => {
+    const state = accountStore.getState();
+    const account = state.accounts.find((a) => a.id === accountId);
+
+    if (useDemo) {
+      return { ok: true, profile: connector.getDemoAccountProfile(account) };
+    }
+
+    if (!account) {
+      return { ok: false, error: 'Kein Account ausgewählt.' };
+    }
+
+    try {
+      const profile = await connector.fetchAccountProfile(account);
+      accountStore.updateAccountMeta(account.id, {
+        puuid: profile.puuid,
+        rankText: profile.soloQueue?.rankText || 'Unranked',
+        profileIcon: profile.profileIcon
+      });
+      accountStore.cacheProfile(account.id, profile);
+      return { ok: true, profile, state: accountStore.getState() };
+    } catch (err) {
+      const cached = accountStore.getCachedProfile(account.id);
+      if (cached) {
+        return {
+          ok: true,
+          fromCache: true,
+          warning: `${err.message} — zeige zuletzt gespeicherte Daten.`,
+          profile: cached,
+          state: accountStore.getState()
+        };
+      }
+      return { ok: false, error: err.message };
     }
   });
 

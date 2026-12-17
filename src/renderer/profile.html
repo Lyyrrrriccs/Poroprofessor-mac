@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoroMac — Accounts, Stats & Match History</title>
+  <link rel="stylesheet" href="profile.css" />
+</head>
+<body>
+  <div class="hub-shell">
+    <!-- Left Sidebar: Account Manager -->
+    <aside class="sidebar">
+      <div class="titlebar-drag">
+        <div class="brand-row">
+          <span class="brand-icon">❄️</span>
+          <div>
+            <div class="brand-name">PoroMac Hub</div>
+            <div class="brand-sub">Accounts &amp; Match-Historie</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-label">GESPEICHERTE ACCOUNTS</div>
+        <div class="accounts-list" id="accountsList"></div>
+      </div>
+
+      <div class="sidebar-section add-form-box">
+        <div class="sidebar-label">ACCOUNT HINZUFÜGEN</div>
+        <form id="addAccountForm" class="add-form">
+          <input type="text" id="inputRiotId" placeholder="Riot ID (z.B. Tobias#EUW)" required />
+          <div class="form-row-2">
+            <select id="inputRegion">
+              <option value="EUW1" selected>EUW</option>
+              <option value="EUN1">EUNE</option>
+              <option value="NA1">NA</option>
+              <option value="KR">KR</option>
+              <option value="TR1">TR</option>
+              <option value="BR1">BR</option>
+              <option value="OC1">OCE</option>
+            </select>
+            <input type="text" id="inputLabel" placeholder="Label (Main / Smurf)" value="Main" />
+          </div>
+          <button type="submit" class="btn primary full">+ Account speichern</button>
+        </form>
+        <button class="btn secondary full" id="btnImportLcu" title="Liest deinen aktuell eingeloggten Account aus dem League Client">
+          ⚡ Aus LoL Client importieren
+        </button>
+        <button class="btn ghost full" id="btnDemoProfile">
+          👀 Demo-Profil laden
+        </button>
+        <div class="sidebar-msg hidden" id="sidebarMsg"></div>
+      </div>
+    </aside>
+
+    <!-- Main Dashboard Content -->
+    <main class="main-content">
+      <div class="main-topbar-drag">
+        <div class="source-pill" id="sourcePill">Bereit</div>
+        <div class="topbar-right">
+          <button class="btn secondary" id="btnRefreshProfile">🔄 Stats aktualisieren</button>
+        </div>
+      </div>
+
+      <!-- Empty / Welcome State -->
+      <div class="empty-state" id="emptyState">
+        <div class="empty-card">
+          <div class="empty-icon">👤</div>
+          <h2>Trage deine League-Accounts ein</h2>
+          <p>
+            Füge links deine <strong>Riot ID</strong> (z. B. <code>Name#EUW</code>) hinzu oder importiere deinen Account mit einem Klick direkt aus dem geöffneten League Client.
+          </p>
+          <div class="empty-actions">
+            <button class="btn primary" id="btnEmptyImport">⚡ Aus LoL Client importieren</button>
+            <button class="btn secondary" id="btnEmptyDemo">👀 Demo-Profil ansehen</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Profile Dashboard -->
+      <div class="dashboard hidden" id="profileDashboard">
+        <div class="warning-banner hidden" id="profileWarning"></div>
+
+        <!-- Hero Profile Card -->
+        <section class="hero-card">
+          <div class="hero-left">
+            <div class="avatar-wrap">
+              <img id="heroAvatar" src="" alt="Profile Icon" />
+              <span class="level-pill" id="heroLevel">Lv. 1</span>
+            </div>
+            <div>
+              <div class="hero-title-row">
+                <h1 id="heroRiotId">Summoner#EUW</h1>
+                <span class="region-badge" id="heroRegion">EUW1</span>
+                <span class="label-badge" id="heroLabel">Main</span>
+              </div>
+              <div class="hero-tags" id="heroTags"></div>
+            </div>
+          </div>
+          <div class="hero-right">
+            <div class="big-wr-box">
+              <span class="metric-caption">RECENT WINRATE</span>
+              <strong class="big-wr" id="heroWr">58%</strong>
+              <span class="metric-sub" id="heroWl">14W / 10L</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Ranked & Performance Overview Grid -->
+        <section class="overview-grid">
+          <!-- Ranked Solo/Duo -->
+          <div class="stat-panel rank-panel">
+            <div class="panel-label">RANKED SOLO / DUO</div>
+            <div class="rank-main">
+              <div>
+                <div class="rank-tier" id="soloRank">UNRANKED</div>
+                <div class="rank-lp" id="soloLp">0 LP • 0W / 0L</div>
+              </div>
+              <div class="rank-wr" id="soloWr">—</div>
+            </div>
+            <div class="progress-bg"><div class="progress-fill" id="soloBar" style="width:0%"></div></div>
+          </div>
+
+          <!-- Ranked Flex -->
+          <div class="stat-panel rank-panel">
+            <div class="panel-label">RANKED FLEX 5v5</div>
+            <div class="rank-main">
+              <div>
+                <div class="rank-tier" id="flexRank">UNRANKED</div>
+                <div class="rank-lp" id="flexLp">0 LP • 0W / 0L</div>
+              </div>
+              <div class="rank-wr" id="flexWr">—</div>
+            </div>
+            <div class="progress-bg"><div class="progress-fill flex" id="flexBar" style="width:0%"></div></div>
+          </div>
+
+          <!-- Key Averages -->
+          <div class="stat-panel metrics-panel">
+            <div class="panel-label">DURCHSCHNITT (LETZTE SPIELE)</div>
+            <div class="mini-metrics-grid">
+              <div class="mini-metric">
+                <span>Ø KDA</span>
+                <strong id="avgKdaRatio">3.45</strong>
+                <small id="avgKdaSplit">7.2 / 3.4 / 8.1</small>
+              </div>
+              <div class="mini-metric">
+                <span>Ø CS / MIN</span>
+                <strong id="avgCsMin">7.6</strong>
+                <small>Farm-Pace</small>
+              </div>
+              <div class="mini-metric">
+                <span>Ø VISION</span>
+                <strong id="avgVision">24.2</strong>
+                <small>Vision Score</small>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Role Distribution % + Top Champions -->
+        <section class="mid-grid">
+          <div class="stat-panel">
+            <div class="panel-label">ROLLEN-VERTEILUNG (%)</div>
+            <div class="role-stacked-bar" id="profileRoleBar"></div>
+            <div class="role-legend-grid" id="profileRoleLegend"></div>
+          </div>
+
+          <div class="stat-panel">
+            <div class="panel-label">TOP CHAMPIONS (KLICK = FILTER)</div>
+            <div class="top-champs-grid" id="topChampsGrid"></div>
+          </div>
+        </section>
+
+        <!-- Match History -->
+        <section class="stat-panel history-panel">
+          <div class="history-header">
+            <div class="panel-label" style="margin-bottom:0;">MATCH HISTORIE</div>
+            <div class="history-filters">
+              <div class="chip-row" id="mhQueueFilters">
+                <button class="chip active" data-q="ALL">Alle</button>
+                <button class="chip" data-q="SOLO">Solo/Duo</button>
+                <button class="chip" data-q="FLEX">Flex</button>
+                <button class="chip" data-q="NORMAL">Normal</button>
+                <button class="chip" data-q="ARAM">ARAM</button>
+              </div>
+              <select id="mhRoleFilter" class="filter-select">
+                <option value="ALL">Alle Rollen</option>
+                <option value="TOP">Top</option>
+                <option value="JUNGLE">Jungle</option>
+                <option value="MIDDLE">Mid</option>
+                <option value="BOTTOM">ADC</option>
+                <option value="UTILITY">Support</option>
+                <option value="ARAM">ARAM</option>
+              </select>
+              <input type="text" id="mhSearchInput" class="search-input" placeholder="Champion suchen..." />
+            </div>
+          </div>
+
+          <div class="match-list" id="matchHistoryList"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="profile.js"></script>
+</body>
+</html>

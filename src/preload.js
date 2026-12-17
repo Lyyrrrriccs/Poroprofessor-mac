@@ -16,6 +16,9 @@ contextBridge.exposeInMainWorld('poromac', {
   openRoleStats: (open) => {
     ipcRenderer.send('open-role-stats', open);
   },
+  openProfileWindow: () => {
+    ipcRenderer.send('open-profile-window');
+  },
   selectPostGameMatch: (gameId) => {
     ipcRenderer.send('select-post-game-match', gameId);
   },
@@ -24,6 +27,13 @@ contextBridge.exposeInMainWorld('poromac', {
   controlReplay: (patch) => ipcRenderer.invoke('replay-control', patch),
   focusReplayCamera: (selectionName) => ipcRenderer.invoke('replay-focus-camera', selectionName),
   enableReplayApi: () => ipcRenderer.invoke('replay-enable-api'),
+  // Accounts & Profile Window APIs
+  getAccountsState: () => ipcRenderer.invoke('accounts-get-state'),
+  addAccount: (payload) => ipcRenderer.invoke('accounts-add', payload),
+  removeAccount: (accountId) => ipcRenderer.invoke('accounts-remove', accountId),
+  selectAccount: (accountId) => ipcRenderer.invoke('accounts-select', accountId),
+  importLcuAccount: () => ipcRenderer.invoke('accounts-import-lcu'),
+  fetchAccountProfile: (payload) => ipcRenderer.invoke('accounts-fetch-profile', payload),
   toggleClickThrough: () => {
     ipcRenderer.send('toggle-click-through');
   },

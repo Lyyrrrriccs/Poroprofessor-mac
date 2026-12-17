@@ -135,6 +135,10 @@ function updateJungleCampUI() {
 // Tick local camp countdowns every second
 setInterval(updateJungleCampUI, 1000);
 
+document.getElementById('btnAccountsHub')?.addEventListener('click', () => {
+  window.poromac.openProfileWindow();
+});
+
 btnRoleStats?.addEventListener('click', () => {
   window.poromac.openRoleStats(true);
 });

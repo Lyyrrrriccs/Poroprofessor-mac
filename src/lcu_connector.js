@@ -1471,6 +1471,299 @@ class LcuConnector {
     };
   }
 
+  // =========================================================================
+  // ACCOUNT PROFILE, RANKED STATS & FULL MATCH HISTORY (LCU + Riot API)
+  // =========================================================================
+
+  getProfileIconUrl(iconId) {
+    return `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/img/profileicon/${iconId || 29}.png`;
+  }
+
+  async getCurrentLcuAccount() {
+    const sum = await this.lcuRequest('/lol-summoner/v1/current-summoner');
+    let region = 'EUW1';
+    try {
+      const env = await this.lcuRequest('/riotclient/region-locale');
+      if (env?.region) {
+        const map = { EUW: 'EUW1', EUNE: 'EUN1', NA: 'NA1', KR: 'KR', JP: 'JP1', BR: 'BR1', TR: 'TR1', RU: 'RU', OC: 'OC1' };
+        region = map[env.region.toUpperCase()] || env.region.toUpperCase();
+      }
+    } catch (e) {
+      // default EUW1
+    }
+    return {
+      gameName: sum.gameName || sum.displayName || 'Summoner',
+      tagLine: sum.tagLine || 'EUW',
+      riotId: `${sum.gameName || sum.displayName}#${sum.tagLine || 'EUW'}`,
+      puuid: sum.puuid,
+      summonerLevel: sum.summonerLevel || 1,
+      profileIconId: sum.profileIconId || 29,
+      region
+    };
+  }
+
+  /**
+   * Resolves any Riot ID (GameName#TagLine) via local LCU and fetches Ranked Stats + 30 Match History
+   */
+  async fetchAccountProfile(account) {
+    let summoner = null;
+
+    // 1. Try lookup via PUUID if we already know it
+    if (account.puuid) {
+      summoner = await this.lcuRequest(`/lol-summoner/v2/summoners/puuid/${account.puuid}`).catch(() => null);
+    }
+
+    // 2. Try lookup via Riot ID (GameName#TagLine) on LCU
+    if (!summoner) {
+      const encodedName = encodeURIComponent(account.gameName);
+      const encodedTag = encodeURIComponent(account.tagLine);
+      summoner = await this.lcuRequest(`/lol-summoner/v1/alias/lookup?gameName=${encodedName}&tagLine=${encodedTag}`).catch(() => null);
+    }
+
+    if (!summoner) {
+      const fullEncoded = encodeURIComponent(`${account.gameName}#${account.tagLine}`);
+      summoner = await this.lcuRequest(`/lol-summoner/v1/summoners?name=${fullEncoded}`).catch(() => null);
+    }
+
+    // 3. Fallback: if user matches currently logged-in LCU summoner
+    if (!summoner) {
+      const cur = await this.lcuRequest('/lol-summoner/v1/current-summoner').catch(() => null);
+      if (cur && cur.gameName?.toLowerCase() === account.gameName.toLowerCase()) {
+        summoner = cur;
+      }
+    }
+
+    if (!summoner || !summoner.puuid) {
+      throw new Error(`Account "${account.riotId}" konnte über den lokalen League Client nicht gefunden werden (ist LoL geöffnet?).`);
+    }
+
+    const puuid = summoner.puuid;
+    const [rankedData, historyBatch1, historyBatch2] = await Promise.all([
+      this.lcuRequest(`/lol-ranked/v1/ranked-stats/${puuid}`).catch(() => null),
+      this.lcuRequest(`/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=19`).catch(() => null),
+      this.lcuRequest(`/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=20&endIndex=39`).catch(() => null)
+    ]);
+
+    const formatQueue = (q) => {
+      if (!q || !q.tier || q.tier === 'NONE' || q.tier === 'UNRANKED') {
+        return { tier: 'UNRANKED', division: '', rankText: 'Unranked', lp: 0, wins: 0, losses: 0, winrate: 0 };
+      }
+      const wins = q.wins || 0;
+      const losses = q.losses || 0;
+      const total = wins + losses;
+      return {
+        tier: q.tier,
+        division: q.division || '',
+        rankText: `${q.tier} ${q.division || ''}`.trim(),
+        lp: q.leaguePoints || 0,
+        wins,
+        losses,
+        winrate: total > 0 ? Math.round((wins / total) * 100) : 0
+      };
+    };
+
+    const soloQueue = formatQueue(rankedData?.queueMap?.RANKED_SOLO_5x5);
+    const flexQueue = formatQueue(rankedData?.queueMap?.RANKED_FLEX_SR);
+
+    const rawGames = [
+      ...(historyBatch1?.games?.games || []),
+      ...(historyBatch2?.games?.games || [])
+    ];
+
+    const matches = rawGames.map((g) => {
+      const part = g.participants?.[0] || {};
+      const stats = part.stats || {};
+      const champ = this.getChampionInfo(part.championId);
+      const durationSec = g.gameDuration || 1;
+      const mins = Math.max(1, durationSec / 60);
+      const cs = (stats.totalMinionsKilled || 0) + (stats.neutralMinionsKilled || 0);
+      const kills = stats.kills || 0;
+      const deaths = stats.deaths || 0;
+      const assists = stats.assists || 0;
+      const items = [stats.item0, stats.item1, stats.item2, stats.item3, stats.item4, stats.item5]
+        .filter((id) => id && id > 0)
+        .map((id) => ({ id, icon: this.getItemIcon(id) }));
+
+      return {
+        gameId: g.gameId,
+        gameCreation: g.gameCreation || Date.now(),
+        gameDuration: durationSec,
+        queueId: g.queueId || 0,
+        queueCategory: this.mapQueueCategory(g.queueId, g.gameMode),
+        role: this.normalizeRole(part, g.gameMode, g.queueId),
+        championName: champ.name,
+        championIcon: champ.icon,
+        champLevel: stats.champLevel || 1,
+        win: Boolean(stats.win),
+        kills,
+        deaths,
+        assists,
+        kdaRatio: Number(((kills + assists) / Math.max(1, deaths)).toFixed(2)),
+        cs,
+        csPerMin: Number((cs / mins).toFixed(1)),
+        goldEarned: stats.goldEarned || 0,
+        damageDealt: stats.totalDamageDealtToChampions || 0,
+        visionScore: stats.visionScore || 0,
+        items
+      };
+    });
+
+    return this.buildAccountProfileSummary({
+      accountId: account.id,
+      riotId: `${summoner.gameName || account.gameName}#${summoner.tagLine || account.tagLine}`,
+      region: account.region,
+      label: account.label,
+      puuid,
+      summonerLevel: summoner.summonerLevel || 1,
+      profileIcon: this.getProfileIconUrl(summoner.profileIconId),
+      soloQueue,
+      flexQueue,
+      matches,
+      source: 'LCU Live'
+    });
+  }
+
+  buildAccountProfileSummary(base) {
+    const matches = base.matches || [];
+    const total = matches.length;
+    let wins = 0, kills = 0, deaths = 0, assists = 0, csPerMinSum = 0, visionSum = 0;
+    let streak = 0;
+    let streakWin = null;
+    const champMap = {};
+    const roleCounts = {};
+
+    for (const m of matches) {
+      if (m.win) wins++;
+      kills += m.kills;
+      deaths += m.deaths;
+      assists += m.assists;
+      csPerMinSum += m.csPerMin;
+      visionSum += m.visionScore;
+
+      if (streakWin === null) {
+        streakWin = m.win;
+        streak = 1;
+      } else if (m.win === streakWin && streak > 0) {
+        streak++;
+      } else {
+        streak = -1;
+      }
+
+      const r = m.role || 'OTHER';
+      roleCounts[r] = (roleCounts[r] || 0) + 1;
+
+      if (!champMap[m.championName]) {
+        champMap[m.championName] = {
+          name: m.championName,
+          icon: m.championIcon,
+          games: 0,
+          wins: 0,
+          kills: 0,
+          deaths: 0,
+          assists: 0,
+          csPerMinSum: 0
+        };
+      }
+      const c = champMap[m.championName];
+      c.games++;
+      if (m.win) c.wins++;
+      c.kills += m.kills;
+      c.deaths += m.deaths;
+      c.assists += m.assists;
+      c.csPerMinSum += m.csPerMin;
+    }
+
+    const topChampions = Object.values(champMap)
+      .sort((a, b) => b.games - a.games)
+      .slice(0, 6)
+      .map((c) => ({
+        name: c.name,
+        icon: c.icon,
+        games: c.games,
+        winrate: Math.round((c.wins / c.games) * 100),
+        avgKda: `${(c.kills / c.games).toFixed(1)}/${(c.deaths / c.games).toFixed(1)}/${(c.assists / c.games).toFixed(1)}`,
+        kdaRatio: Number(((c.kills + c.assists) / Math.max(1, c.deaths)).toFixed(2)),
+        csPerMin: Number((c.csPerMinSum / c.games).toFixed(1))
+      }));
+
+    const roleDistribution = Object.entries(roleCounts)
+      .map(([role, count]) => ({
+        role,
+        count,
+        pct: total > 0 ? Math.round((count / total) * 100) : 0
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    const avgKdaRatio = Number(((kills + assists) / Math.max(1, deaths)).toFixed(2));
+    const avgCsPerMin = total > 0 ? Number((csPerMinSum / total).toFixed(1)) : 0;
+    const avgVision = total > 0 ? Number((visionSum / total).toFixed(1)) : 0;
+    const recentWinrate = total > 0 ? Math.round((wins / total) * 100) : 0;
+
+    const tags = [];
+    if (streak >= 3 && streakWin === true) tags.push({ label: `Hot Streak (${streak}W)`, type: 'positive' });
+    if (streak >= 3 && streakWin === false) tags.push({ label: `Cold Streak (${streak}L)`, type: 'negative' });
+    if (avgKdaRatio >= 3.5) tags.push({ label: 'KDA Player', type: 'positive' });
+    if (avgCsPerMin >= 7.5) tags.push({ label: 'High CS/Min', type: 'positive' });
+    if (recentWinrate >= 58 && total >= 10) tags.push({ label: 'Climbing 🔥', type: 'positive' });
+    if (topChampions[0] && total >= 8 && topChampions[0].games / total >= 0.45) {
+      tags.push({ label: `${topChampions[0].name} Main`, type: 'neutral' });
+    }
+
+    return {
+      ...base,
+      updatedAt: Date.now(),
+      summary: {
+        totalGames: total,
+        wins,
+        losses: total - wins,
+        winrate: recentWinrate,
+        avgKda: total > 0 ? `${(kills / total).toFixed(1)} / ${(deaths / total).toFixed(1)} / ${(assists / total).toFixed(1)}` : '0 / 0 / 0',
+        avgKdaRatio,
+        avgCsPerMin,
+        avgVision
+      },
+      tags,
+      topChampions,
+      roleDistribution
+    };
+  }
+
+  getDemoAccountProfile(account) {
+    const dd = this.latestDDragonVersion;
+    const demoRoles = this.getDemoRoleStatsData();
+    const itemSets = [
+      [3118, 3020, 4645, 3157, 3089],
+      [6610, 3111, 3071, 3053],
+      [6692, 3047, 3071, 3053],
+      [6672, 3006, 3031, 3085],
+      [3190, 3111, 3109]
+    ];
+
+    const matches = demoRoles.matches.slice(0, 24).map((m, idx) => ({
+      ...m,
+      champLevel: 14 + (idx % 5),
+      kdaRatio: Number(((m.kills + m.assists) / Math.max(1, m.deaths)).toFixed(2)),
+      goldEarned: 11200 + (idx % 6) * 1150,
+      damageDealt: 18400 + (idx % 7) * 2850,
+      visionScore: m.role === 'UTILITY' ? 54 : 18 + (idx % 12),
+      items: itemSets[idx % itemSets.length].map((id) => ({ id, icon: this.getItemIcon(id) }))
+    }));
+
+    return this.buildAccountProfileSummary({
+      accountId: account?.id || 'demo',
+      riotId: account?.riotId || 'Tobias#EUW',
+      region: account?.region || 'EUW1',
+      label: account?.label || 'Demo',
+      puuid: null,
+      summonerLevel: 248,
+      profileIcon: `https://ddragon.leagueoflegends.com/cdn/${dd}/img/profileicon/4568.png`,
+      soloQueue: { tier: 'DIAMOND', division: 'IV', rankText: 'DIAMOND IV', lp: 42, wins: 64, losses: 46, winrate: 58 },
+      flexQueue: { tier: 'EMERALD', division: 'II', rankText: 'EMERALD II', lp: 78, wins: 28, losses: 21, winrate: 57 },
+      matches,
+      source: 'Demo Vorschau (LoL Client nicht verbunden)'
+    });
+  }
+
   /**
    * Rich Demo State so the user can test & customize the Overlay even without League open
    */
