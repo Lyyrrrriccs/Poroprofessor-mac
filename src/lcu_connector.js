@@ -1354,11 +1354,42 @@ class LcuConnector {
   }
 
   mapQueueCategory(queueId, gameMode) {
-    if (queueId === 420) return 'SOLO';
-    if (queueId === 440) return 'FLEX';
-    if (queueId === 450 || gameMode === 'ARAM') return 'ARAM';
-    if ([400, 430, 490].includes(queueId)) return 'NORMAL';
-    return 'OTHER';
+    return this.getQueueMeta(queueId, gameMode).category;
+  }
+
+  getQueueMeta(queueId, gameMode) {
+    const q = Number(queueId) || 0;
+    if (q === 420) return { category: 'SOLO', label: 'Ranked Solo/Duo', isRanked: true };
+    if (q === 440) return { category: 'FLEX', label: 'Ranked Flex 5v5', isRanked: true };
+    if (q === 450 || gameMode === 'ARAM') return { category: 'ARAM', label: 'ARAM', isRanked: false };
+    if (q === 400) return { category: 'NORMAL', label: 'Normal Draft', isRanked: false };
+    if (q === 430 || q === 490) return { category: 'NORMAL', label: 'Quickplay / Normal', isRanked: false };
+    if (q === 700) return { category: 'FLEX', label: 'Clash', isRanked: true };
+    if (q === 1700 || gameMode === 'CHERRY') return { category: 'OTHER', label: 'Arena', isRanked: false };
+    return { category: 'OTHER', label: gameMode || 'Custom', isRanked: false };
+  }
+
+  deriveSeasonYearMonth(gameCreation, gameVersion) {
+    const d = new Date(gameCreation || Date.now());
+    const year = d.getFullYear();
+    const month = d.getMonth() + 1; // 1..12
+
+    let seasonNum = Math.max(1, year - 2010); // 2024->S14, 2025->S15, 2026->S16
+    if (typeof gameVersion === 'string') {
+      const m = gameVersion.match(/^(\d+)\./);
+      if (m) {
+        const major = parseInt(m[1], 10);
+        if (major >= 10 && major <= 40) {
+          seasonNum = major;
+        }
+      }
+    }
+
+    return {
+      year,
+      month,
+      season: `Season ${seasonNum}`
+    };
   }
 
   /**
@@ -1503,9 +1534,142 @@ class LcuConnector {
   }
 
   /**
-   * Resolves any Riot ID (GameName#TagLine) via local LCU and fetches Ranked Stats + 30 Match History
+   * Resolves any Riot ID (GameName#TagLine) via local LCU (or optional Riot API Key)
+   * and fetches Ranked Solo/Flex Stats + full Match History with Season/Year/Month tags.
    */
-  async fetchAccountProfile(account) {
+  async fetchAccountProfile(account, riotApiKey = '') {
+    try {
+      return await this.fetchAccountProfileViaLcu(account);
+    } catch (lcuErr) {
+      if (riotApiKey) {
+        return await this.fetchAccountProfileViaRiotApi(account, riotApiKey);
+      }
+      throw lcuErr;
+    }
+  }
+
+  getRegionalRouting(platformRegion) {
+    const r = (platformRegion || 'EUW1').toUpperCase();
+    if (['EUW1', 'EUN1', 'TR1', 'RU'].includes(r)) return 'europe';
+    if (['NA1', 'BR1', 'LA1', 'LA2'].includes(r)) return 'americas';
+    if (['KR', 'JP1'].includes(r)) return 'asia';
+    return 'sea';
+  }
+
+  async fetchAccountProfileViaRiotApi(account, riotApiKey) {
+    const headers = { 'X-Riot-Token': riotApiKey };
+    const platform = (account.region || 'EUW1').toLowerCase();
+    const regional = this.getRegionalRouting(account.region);
+
+    // 1. Account-V1 -> PUUID
+    let puuid = account.puuid;
+    let gameName = account.gameName;
+    let tagLine = account.tagLine;
+    if (!puuid) {
+      const acc = await this.fetchJson(
+        `https://${regional}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
+        { headers }
+      );
+      puuid = acc.puuid;
+      gameName = acc.gameName || gameName;
+      tagLine = acc.tagLine || tagLine;
+    }
+
+    // 2. Summoner-V4 + League-V4 + Match-V5 IDs
+    const [sum, leagueEntries, matchIds] = await Promise.all([
+      this.fetchJson(`https://${platform}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${puuid}`, { headers }),
+      this.fetchJson(`https://${platform}.api.riotgames.com/lol/league/v4/entries/by-puuid/${puuid}`, { headers }).catch(() => []),
+      this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/by-puuid/${puuid}/ids?start=0&count=20`, { headers }).catch(() => [])
+    ]);
+
+    const formatRiotEntry = (entry) => {
+      if (!entry) return { tier: 'UNRANKED', division: '', rankText: 'Unranked', lp: 0, wins: 0, losses: 0, winrate: 0 };
+      const wins = entry.wins || 0;
+      const losses = entry.losses || 0;
+      const total = wins + losses;
+      return {
+        tier: entry.tier,
+        division: entry.rank || '',
+        rankText: `${entry.tier} ${entry.rank || ''}`.trim(),
+        lp: entry.leaguePoints || 0,
+        wins,
+        losses,
+        winrate: total > 0 ? Math.round((wins / total) * 100) : 0
+      };
+    };
+
+    const soloEntry = (leagueEntries || []).find((e) => e.queueType === 'RANKED_SOLO_5x5');
+    const flexEntry = (leagueEntries || []).find((e) => e.queueType === 'RANKED_FLEX_SR');
+
+    // Fetch up to 15 recent match details cleanly (respecting dev key rate limits)
+    const detailPromises = (matchIds || []).slice(0, 15).map((mid) =>
+      this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${mid}`, { headers }).catch(() => null)
+    );
+    const matchDocs = (await Promise.all(detailPromises)).filter(Boolean);
+
+    const matches = matchDocs
+      .map((doc) => {
+        const info = doc.info || {};
+        const part = (info.participants || []).find((p) => p.puuid === puuid);
+        if (!part) return null;
+        const durationSec = info.gameDuration || 1;
+        const mins = Math.max(1, durationSec / 60);
+        const cs = (part.totalMinionsKilled || 0) + (part.neutralMinionsKilled || 0);
+        const kills = part.kills || 0;
+        const deaths = part.deaths || 0;
+        const assists = part.assists || 0;
+        const champ = this.getChampionInfo(part.championId);
+        const qMeta = this.getQueueMeta(info.queueId, info.gameMode);
+        const dateMeta = this.deriveSeasonYearMonth(info.gameCreation, info.gameVersion);
+        const items = [part.item0, part.item1, part.item2, part.item3, part.item4, part.item5]
+          .filter((id) => id && id > 0)
+          .map((id) => ({ id, icon: this.getItemIcon(id) }));
+
+        return {
+          gameId: info.gameId || doc.metadata?.matchId,
+          gameCreation: info.gameCreation || Date.now(),
+          gameDuration: durationSec,
+          gameVersion: info.gameVersion || '',
+          queueId: info.queueId || 0,
+          queueCategory: qMeta.category,
+          queueLabel: qMeta.label,
+          isRanked: qMeta.isRanked,
+          ...dateMeta,
+          role: this.normalizeRole(part, info.gameMode, info.queueId),
+          championName: part.championName || champ.name,
+          championIcon: champ.icon,
+          champLevel: part.champLevel || 1,
+          win: Boolean(part.win),
+          kills,
+          deaths,
+          assists,
+          kdaRatio: Number(((kills + assists) / Math.max(1, deaths)).toFixed(2)),
+          cs,
+          csPerMin: Number((cs / mins).toFixed(1)),
+          goldEarned: part.goldEarned || 0,
+          damageDealt: part.totalDamageDealtToChampions || 0,
+          visionScore: part.visionScore || 0,
+          items
+        };
+      })
+      .filter(Boolean);
+
+    return this.buildAccountProfileSummary({
+      accountId: account.id,
+      riotId: `${gameName}#${tagLine}`,
+      region: account.region,
+      label: account.label,
+      puuid,
+      summonerLevel: sum?.summonerLevel || 1,
+      profileIcon: this.getProfileIconUrl(sum?.profileIconId),
+      soloQueue: formatRiotEntry(soloEntry),
+      flexQueue: formatRiotEntry(flexEntry),
+      matches,
+      source: 'Riot API Live'
+    });
+  }
+
+  async fetchAccountProfileViaLcu(account) {
     let summoner = null;
 
     // 1. Try lookup via PUUID if we already know it
@@ -1538,10 +1702,11 @@ class LcuConnector {
     }
 
     const puuid = summoner.puuid;
-    const [rankedData, historyBatch1, historyBatch2] = await Promise.all([
+    const [rankedData, historyBatch1, historyBatch2, historyBatch3] = await Promise.all([
       this.lcuRequest(`/lol-ranked/v1/ranked-stats/${puuid}`).catch(() => null),
       this.lcuRequest(`/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=0&endIndex=19`).catch(() => null),
-      this.lcuRequest(`/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=20&endIndex=39`).catch(() => null)
+      this.lcuRequest(`/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=20&endIndex=39`).catch(() => null),
+      this.lcuRequest(`/lol-match-history/v1/products/lol/${puuid}/matches?begIndex=40&endIndex=59`).catch(() => null)
     ]);
 
     const formatQueue = (q) => {
@@ -1567,7 +1732,8 @@ class LcuConnector {
 
     const rawGames = [
       ...(historyBatch1?.games?.games || []),
-      ...(historyBatch2?.games?.games || [])
+      ...(historyBatch2?.games?.games || []),
+      ...(historyBatch3?.games?.games || [])
     ];
 
     const matches = rawGames.map((g) => {
@@ -1580,6 +1746,8 @@ class LcuConnector {
       const kills = stats.kills || 0;
       const deaths = stats.deaths || 0;
       const assists = stats.assists || 0;
+      const qMeta = this.getQueueMeta(g.queueId, g.gameMode);
+      const dateMeta = this.deriveSeasonYearMonth(g.gameCreation, g.gameVersion);
       const items = [stats.item0, stats.item1, stats.item2, stats.item3, stats.item4, stats.item5]
         .filter((id) => id && id > 0)
         .map((id) => ({ id, icon: this.getItemIcon(id) }));
@@ -1588,8 +1756,12 @@ class LcuConnector {
         gameId: g.gameId,
         gameCreation: g.gameCreation || Date.now(),
         gameDuration: durationSec,
+        gameVersion: g.gameVersion || '',
         queueId: g.queueId || 0,
-        queueCategory: this.mapQueueCategory(g.queueId, g.gameMode),
+        queueCategory: qMeta.category,
+        queueLabel: qMeta.label,
+        isRanked: qMeta.isRanked,
+        ...dateMeta,
         role: this.normalizeRole(part, g.gameMode, g.queueId),
         championName: champ.name,
         championIcon: champ.icon,
@@ -1739,15 +1911,31 @@ class LcuConnector {
       [3190, 3111, 3109]
     ];
 
-    const matches = demoRoles.matches.slice(0, 24).map((m, idx) => ({
-      ...m,
-      champLevel: 14 + (idx % 5),
-      kdaRatio: Number(((m.kills + m.assists) / Math.max(1, m.deaths)).toFixed(2)),
-      goldEarned: 11200 + (idx % 6) * 1150,
-      damageDealt: 18400 + (idx % 7) * 2850,
-      visionScore: m.role === 'UTILITY' ? 54 : 18 + (idx % 12),
-      items: itemSets[idx % itemSets.length].map((id) => ({ id, icon: this.getItemIcon(id) }))
-    }));
+    const matches = demoRoles.matches.slice(0, 32).map((m, idx) => {
+      // Spread demo matches across multiple months & seasons (Dec 2026, Nov 2026, Oct 2026, Dec 2025)
+      const now = new Date();
+      let gameDate = new Date(now.getTime() - idx * 1000 * 3600 * 18);
+      if (idx >= 10 && idx < 18) gameDate = new Date(now.getFullYear(), now.getMonth() - 1, 25 - (idx - 10));
+      else if (idx >= 18 && idx < 25) gameDate = new Date(now.getFullYear(), now.getMonth() - 2, 22 - (idx - 18));
+      else if (idx >= 25) gameDate = new Date(now.getFullYear() - 1, 10, 20 - (idx - 25));
+
+      const qMeta = this.getQueueMeta(m.queueId, m.queueCategory === 'ARAM' ? 'ARAM' : 'CLASSIC');
+      const dateMeta = this.deriveSeasonYearMonth(gameDate.getTime(), null);
+
+      return {
+        ...m,
+        gameCreation: gameDate.getTime(),
+        queueLabel: qMeta.label,
+        isRanked: qMeta.isRanked,
+        ...dateMeta,
+        champLevel: 14 + (idx % 5),
+        kdaRatio: Number(((m.kills + m.assists) / Math.max(1, m.deaths)).toFixed(2)),
+        goldEarned: 11200 + (idx % 6) * 1150,
+        damageDealt: 18400 + (idx % 7) * 2850,
+        visionScore: m.role === 'UTILITY' ? 54 : 18 + (idx % 12),
+        items: itemSets[idx % itemSets.length].map((id) => ({ id, icon: this.getItemIcon(id) }))
+      };
+    });
 
     return this.buildAccountProfileSummary({
       accountId: account?.id || 'demo',

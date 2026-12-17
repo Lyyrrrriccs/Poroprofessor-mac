@@ -797,3 +797,83 @@ input:focus, select:focus {
   background: rgba(10, 200, 185, 0.28);
   color: #fff;
 }
+
+/* Optional Riot API Key Collapsible */
+.api-key-details {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+.api-key-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 10.5px;
+}
+
+.api-key-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.filtered-summary-line {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* Queue & Season Badges in Match History */
+.mr-badges-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.queue-badge {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+.queue-badge.solo {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.queue-badge.flex {
+  background: rgba(139, 92, 246, 0.22);
+  color: #ddd6fe;
+  border: 1px solid rgba(139, 92, 246, 0.45);
+}
+
+.queue-badge.aram {
+  background: rgba(10, 200, 185, 0.18);
+  color: #67e8f9;
+  border: 1px solid rgba(10, 200, 185, 0.35);
+}
+
+.season-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+}
+
+.match-row {
+  grid-template-columns: 235px 115px 125px 1fr 86px;
+}

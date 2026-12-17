@@ -15,7 +15,8 @@ class AccountStore {
           accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
           selectedAccountId: parsed.selectedAccountId || null,
           riotApiKey: parsed.riotApiKey || '',
-          profileCache: parsed.profileCache || {}
+          profileCache: parsed.profileCache || {},
+          matchArchives: parsed.matchArchives || {} // { [accountId]: { [gameId]: matchObj } }
         };
       }
     } catch (e) {
@@ -25,7 +26,8 @@ class AccountStore {
       accounts: [],
       selectedAccountId: null,
       riotApiKey: '',
-      profileCache: {}
+      profileCache: {},
+      matchArchives: {}
     };
   }
 
@@ -43,7 +45,9 @@ class AccountStore {
       accounts: this.data.accounts,
       selectedAccountId: this.data.selectedAccountId,
       hasRiotApiKey: Boolean(this.data.riotApiKey),
-      profileCache: this.data.profileCache
+      archiveCounts: Object.fromEntries(
+        Object.entries(this.data.matchArchives).map(([id, map]) => [id, Object.keys(map || {}).length])
+      )
     };
   }
 
@@ -59,7 +63,9 @@ class AccountStore {
 
   addAccount({ riotId, region = 'EUW1', label = 'Main', puuid = null }) {
     const clean = (riotId || '').trim();
-    const [rawName, rawTag] = clean.includes('#') ? clean.split('#') : [clean, region.replace(/\d+$/, '') || 'EUW'];
+    const [rawName, rawTag] = clean.includes('#')
+      ? clean.split('#')
+      : [clean, region.replace(/\d+$/, '') || 'EUW'];
     const gameName = (rawName || '').trim();
     const tagLine = (rawTag || 'EUW').trim();
 
@@ -97,6 +103,7 @@ class AccountStore {
   removeAccount(accountId) {
     this.data.accounts = this.data.accounts.filter((a) => a.id !== accountId);
     delete this.data.profileCache[accountId];
+    delete this.data.matchArchives[accountId];
     if (this.data.selectedAccountId === accountId) {
       this.data.selectedAccountId = this.data.accounts[0]?.id || null;
     }
@@ -118,6 +125,38 @@ class AccountStore {
     }
   }
 
+  /**
+   * Permanently merges new matches into the account's archive (keyed by gameId)
+   * so historical matches across Seasons, Years & Months are never lost!
+   */
+  mergeMatches(accountId, incomingMatches = []) {
+    if (!this.data.matchArchives[accountId]) {
+      this.data.matchArchives[accountId] = {};
+    }
+    const archive = this.data.matchArchives[accountId];
+    let addedCount = 0;
+
+    for (const m of incomingMatches) {
+      if (!m || !m.gameId) continue;
+      const key = String(m.gameId);
+      if (!archive[key]) {
+        addedCount++;
+      }
+      archive[key] = { ...archive[key], ...m };
+    }
+
+    this.save();
+    return {
+      addedCount,
+      allMatches: this.getArchivedMatches(accountId)
+    };
+  }
+
+  getArchivedMatches(accountId) {
+    const archive = this.data.matchArchives[accountId] || {};
+    return Object.values(archive).sort((a, b) => (b.gameCreation || 0) - (a.gameCreation || 0));
+  }
+
   cacheProfile(accountId, profile) {
     this.data.profileCache[accountId] = {
       ...profile,
@@ -127,7 +166,13 @@ class AccountStore {
   }
 
   getCachedProfile(accountId) {
-    return this.data.profileCache[accountId] || null;
+    const cached = this.data.profileCache[accountId] || null;
+    if (!cached) return null;
+    const archived = this.getArchivedMatches(accountId);
+    if (archived.length > (cached.matches?.length || 0)) {
+      return { ...cached, matches: archived };
+    }
+    return cached;
   }
 }
 

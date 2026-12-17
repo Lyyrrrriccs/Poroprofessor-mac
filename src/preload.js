@@ -34,6 +34,11 @@ contextBridge.exposeInMainWorld('poromac', {
   selectAccount: (accountId) => ipcRenderer.invoke('accounts-select', accountId),
   importLcuAccount: () => ipcRenderer.invoke('accounts-import-lcu'),
   fetchAccountProfile: (payload) => ipcRenderer.invoke('accounts-fetch-profile', payload),
+  syncAllAccounts: () => ipcRenderer.invoke('accounts-sync-all'),
+  setRiotApiKey: (apiKey) => ipcRenderer.invoke('accounts-set-riot-key', apiKey),
+  onAccountsSyncUpdate: (callback) => {
+    ipcRenderer.on('accounts-sync-update', (_event, data) => callback(data));
+  },
   toggleClickThrough: () => {
     ipcRenderer.send('toggle-click-through');
   },

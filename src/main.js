@@ -16,8 +16,93 @@ let selectedPostGameId = null;
 let cachedPostGame = null;
 let cachedRoleStats = null;
 let cachedRoleStatsTime = 0;
+let isSyncingAllAccounts = false;
+let hasSyncedOnLcuConnect = false;
 let pollTick = 0;
 const connector = new LcuConnector();
+
+async function syncSingleAccount(account) {
+  const riotApiKey = accountStore.getRiotApiKey();
+  const freshProfile = await connector.fetchAccountProfile(account, riotApiKey);
+
+  // Permanently merge fetched matches into local archive (never loses older seasons/years/months!)
+  const { addedCount, allMatches } = accountStore.mergeMatches(account.id, freshProfile.matches || []);
+  const mergedProfile = connector.buildAccountProfileSummary({
+    ...freshProfile,
+    matches: allMatches
+  });
+
+  accountStore.updateAccountMeta(account.id, {
+    puuid: mergedProfile.puuid,
+    rankText: mergedProfile.soloQueue?.rankText || 'Unranked',
+    flexRankText: mergedProfile.flexQueue?.rankText || 'Unranked',
+    profileIcon: mergedProfile.profileIcon,
+    lastSyncedAt: Date.now()
+  });
+  accountStore.cacheProfile(account.id, mergedProfile);
+
+  return { profile: mergedProfile, addedCount };
+}
+
+async function syncAllAccountsInBackground(reason = 'startup') {
+  if (!accountStore || isSyncingAllAccounts) return { ok: false, reason: 'busy' };
+  const { accounts } = accountStore.getState();
+  if (!accounts || accounts.length === 0) return { ok: true, synced: 0, total: 0 };
+
+  isSyncingAllAccounts = true;
+  if (profileWindow && !profileWindow.isDestroyed()) {
+    profileWindow.webContents.send('accounts-sync-update', {
+      status: 'syncing',
+      reason,
+      total: accounts.length,
+      completed: 0
+    });
+  }
+
+  let synced = 0;
+  let newMatchesTotal = 0;
+  const errors = [];
+
+  for (let i = 0; i < accounts.length; i++) {
+    const acc = accounts[i];
+    try {
+      const { addedCount } = await syncSingleAccount(acc);
+      synced++;
+      newMatchesTotal += addedCount;
+    } catch (err) {
+      errors.push({ riotId: acc.riotId, error: err.message });
+    }
+
+    if (profileWindow && !profileWindow.isDestroyed()) {
+      profileWindow.webContents.send('accounts-sync-update', {
+        status: 'syncing',
+        reason,
+        total: accounts.length,
+        completed: i + 1,
+        synced,
+        newMatchesTotal,
+        state: accountStore.getState()
+      });
+    }
+  }
+
+  isSyncingAllAccounts = false;
+  const summary = {
+    ok: true,
+    status: 'done',
+    reason,
+    total: accounts.length,
+    synced,
+    newMatchesTotal,
+    errors,
+    state: accountStore.getState()
+  };
+
+  if (profileWindow && !profileWindow.isDestroyed()) {
+    profileWindow.webContents.send('accounts-sync-update', summary);
+  }
+  return summary;
+}
 
 function moveOverlayToDisplay(index) {
   if (!overlayWindow) return;
@@ -252,6 +337,12 @@ async function pollLeagueState() {
   try {
     const phase = await connector.lcuRequest('/lol-gameflow/v1/gameflow-phase');
 
+    // Auto-sync all saved accounts once the League Client connects!
+    if (!hasSyncedOnLcuConnect) {
+      hasSyncedOnLcuConnect = true;
+      syncAllAccountsInBackground('lcu-connected').catch(() => {});
+    }
+
     if (phase === 'ChampSelect') {
       cachedPostGame = null; // Invalidate cache for next match
       const champSelectData = await connector.getChampSelectData();
@@ -267,6 +358,10 @@ async function pollLeagueState() {
 
     // Automatic Post-Game Analysis right when a match finishes!
     if (phase === 'EndOfGame' || phase === 'PreEndOfGame' || phase === 'WaitingForStats') {
+      // Also archive the freshly finished match for all saved accounts
+      if (pollTick % 6 === 0) {
+        syncAllAccountsInBackground('post-game').catch(() => {});
+      }
       try {
         const postGameData = await getOrRefreshPostGame(selectedPostGameId);
         overlayWindow.webContents.send('league-state-update', {
@@ -310,6 +405,7 @@ async function pollLeagueState() {
     });
   } catch (err) {
     // Neither Live Game nor LCU running
+    hasSyncedOnLcuConnect = false;
     overlayWindow.webContents.send('league-state-update', {
       connected: false,
       demoMode: null,
@@ -518,27 +614,33 @@ app.whenReady().then(() => {
     }
 
     try {
-      const profile = await connector.fetchAccountProfile(account);
-      accountStore.updateAccountMeta(account.id, {
-        puuid: profile.puuid,
-        rankText: profile.soloQueue?.rankText || 'Unranked',
-        profileIcon: profile.profileIcon
-      });
-      accountStore.cacheProfile(account.id, profile);
-      return { ok: true, profile, state: accountStore.getState() };
+      const { profile, addedCount } = await syncSingleAccount(account);
+      return { ok: true, profile, addedCount, state: accountStore.getState() };
     } catch (err) {
       const cached = accountStore.getCachedProfile(account.id);
       if (cached) {
         return {
           ok: true,
           fromCache: true,
-          warning: `${err.message} — zeige zuletzt gespeicherte Daten.`,
+          warning: `${err.message} — zeige dauerhaft gespeichertes Match-Archiv (${cached.matches?.length || 0} Spiele).`,
           profile: cached,
           state: accountStore.getState()
         };
       }
       return { ok: false, error: err.message };
     }
+  });
+
+  ipcMain.handle('accounts-sync-all', async () => {
+    return syncAllAccountsInBackground('manual');
+  });
+
+  ipcMain.handle('accounts-set-riot-key', (_event, apiKey) => {
+    const res = accountStore.setRiotApiKey(apiKey);
+    if (res.hasRiotApiKey) {
+      syncAllAccountsInBackground('api-key-updated').catch(() => {});
+    }
+    return { ...res, state: accountStore.getState() };
   });
 
   ipcMain.on('quit-app', () => {
@@ -548,6 +650,11 @@ app.whenReady().then(() => {
   // Start polling loop every 2 seconds
   setInterval(pollLeagueState, 2000);
   setTimeout(pollLeagueState, 600);
+
+  // Automatically sync ALL saved accounts on app startup!
+  setTimeout(() => {
+    syncAllAccountsInBackground('startup').catch(() => {});
+  }, 2000);
 });
 
 app.on('will-quit', () => {

@@ -49,6 +49,13 @@
         <button class="btn ghost full" id="btnDemoProfile">
           👀 Demo-Profil laden
         </button>
+        <details class="api-key-details">
+          <summary>🔑 Riot API Key (optional für Offline-Sync)</summary>
+          <div class="api-key-form">
+            <input type="password" id="inputRiotApiKey" placeholder="RGAPI-..." />
+            <button type="button" class="btn secondary full" id="btnSaveApiKey">API Key speichern</button>
+          </div>
+        </details>
         <div class="sidebar-msg hidden" id="sidebarMsg"></div>
       </div>
     </aside>
@@ -57,8 +64,9 @@
     <main class="main-content">
       <div class="main-topbar-drag">
         <div class="source-pill" id="sourcePill">Bereit</div>
-        <div class="topbar-right">
-          <button class="btn secondary" id="btnRefreshProfile">🔄 Stats aktualisieren</button>
+        <div class="topbar-right" style="display:flex;gap:8px;">
+          <button class="btn ghost" id="btnSyncAllAccounts" title="Alle gespeicherten Accounts über die League API synchronisieren">🔄 Alle Accounts syncen</button>
+          <button class="btn secondary" id="btnRefreshProfile">↻ Aktueller Account</button>
         </div>
       </div>
 
@@ -174,16 +182,40 @@
         <!-- Match History -->
         <section class="stat-panel history-panel">
           <div class="history-header">
-            <div class="panel-label" style="margin-bottom:0;">MATCH HISTORIE</div>
+            <div>
+              <div class="panel-label" style="margin-bottom:2px;">DAUERHAFTES MATCH-ARCHIV &amp; HISTORIE</div>
+              <div class="filtered-summary-line" id="mhFilteredSummary">Lade Spiele...</div>
+            </div>
             <div class="history-filters">
               <div class="chip-row" id="mhQueueFilters">
                 <button class="chip active" data-q="ALL">Alle</button>
-                <button class="chip" data-q="SOLO">Solo/Duo</button>
-                <button class="chip" data-q="FLEX">Flex</button>
+                <button class="chip" data-q="SOLO">Ranked Solo/Duo</button>
+                <button class="chip" data-q="FLEX">Ranked Flex</button>
                 <button class="chip" data-q="NORMAL">Normal</button>
                 <button class="chip" data-q="ARAM">ARAM</button>
               </div>
-              <select id="mhRoleFilter" class="filter-select">
+              <select id="mhSeasonFilter" class="filter-select" title="Nach Season filtern">
+                <option value="ALL">Alle Seasons</option>
+              </select>
+              <select id="mhYearFilter" class="filter-select" title="Nach Jahr filtern">
+                <option value="ALL">Alle Jahre</option>
+              </select>
+              <select id="mhMonthFilter" class="filter-select" title="Nach Monat filtern">
+                <option value="ALL">Alle Monate</option>
+                <option value="1">Januar</option>
+                <option value="2">Februar</option>
+                <option value="3">März</option>
+                <option value="4">April</option>
+                <option value="5">Mai</option>
+                <option value="6">Juni</option>
+                <option value="7">Juli</option>
+                <option value="8">August</option>
+                <option value="9">September</option>
+                <option value="10">Oktober</option>
+                <option value="11">November</option>
+                <option value="12">Dezember</option>
+              </select>
+              <select id="mhRoleFilter" class="filter-select" title="Nach Rolle filtern">
                 <option value="ALL">Alle Rollen</option>
                 <option value="TOP">Top</option>
                 <option value="JUNGLE">Jungle</option>

@@ -8,9 +8,14 @@ const ROLE_INFO = {
   OTHER: { label: 'Other', icon: '🎮', color: '#94a3b8' }
 };
 
-let appState = { accounts: [], selectedAccountId: null };
+let appState = { accounts: [], selectedAccountId: null, archiveCounts: {} };
 let currentProfile = null;
-const mhFilters = { queue: 'ALL', role: 'ALL', search: '' };
+const mhFilters = { queue: 'ALL', season: 'ALL', year: 'ALL', month: 'ALL', role: 'ALL', search: '' };
+
+const MONTH_NAMES = [
+  '', 'Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'
+];
 
 function showSidebarMsg(msg) {
   const el = document.getElementById('sidebarMsg');
@@ -47,20 +52,22 @@ function renderAccountsList() {
   }
 
   container.innerHTML = appState.accounts
-    .map(
-      (acc) => `
+    .map((acc) => {
+      const archived = appState.archiveCounts?.[acc.id] || 0;
+      const archTag = archived > 0 ? ` • ${archived}G Archiv` : '';
+      return `
     <div class="account-item ${acc.id === appState.selectedAccountId ? 'active' : ''}" data-id="${acc.id}">
       <div class="acc-left">
         <img class="acc-avatar" src="${acc.profileIcon || 'https://ddragon.leagueoflegends.com/cdn/16.22.1/img/profileicon/29.png'}" alt="" />
         <div style="min-width:0;">
           <div class="acc-name">${acc.riotId}</div>
-          <div class="acc-meta">${acc.label || 'Main'} • ${acc.region} ${acc.rankText ? `• ${acc.rankText}` : ''}</div>
+          <div class="acc-meta">${acc.label || 'Main'} • ${acc.region}${acc.rankText ? ` • ${acc.rankText}` : ''}${archTag}</div>
         </div>
       </div>
       <button class="acc-del" data-del="${acc.id}" title="Account entfernen">✕</button>
     </div>
-  `
-    )
+  `;
+    })
     .join('');
 
   container.querySelectorAll('.account-item').forEach((item) => {
@@ -226,19 +233,81 @@ function renderDashboard(profile) {
     });
   });
 
+  populateSeasonAndYearFilters(profile.matches || []);
   renderMatchHistory();
+}
+
+function populateSeasonAndYearFilters(matches) {
+  const seasons = new Set();
+  const years = new Set();
+  for (const m of matches) {
+    if (m.season) seasons.add(m.season);
+    if (m.year) years.add(String(m.year));
+    else if (m.gameCreation) years.add(String(new Date(m.gameCreation).getFullYear()));
+  }
+
+  const seasonSel = document.getElementById('mhSeasonFilter');
+  if (seasonSel) {
+    const sortedSeasons = Array.from(seasons).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    seasonSel.innerHTML =
+      `<option value="ALL">Alle Seasons</option>` +
+      sortedSeasons.map((s) => `<option value="${s}">${s}</option>`).join('');
+    seasonSel.value = sortedSeasons.includes(mhFilters.season) ? mhFilters.season : 'ALL';
+    mhFilters.season = seasonSel.value;
+  }
+
+  const yearSel = document.getElementById('mhYearFilter');
+  if (yearSel) {
+    const sortedYears = Array.from(years).sort((a, b) => Number(b) - Number(a));
+    yearSel.innerHTML =
+      `<option value="ALL">Alle Jahre</option>` +
+      sortedYears.map((y) => `<option value="${y}">${y}</option>`).join('');
+    yearSel.value = sortedYears.includes(mhFilters.year) ? mhFilters.year : 'ALL';
+    mhFilters.year = yearSel.value;
+  }
+}
+
+function formatDateShort(ms) {
+  if (!ms) return '';
+  const d = new Date(ms);
+  return `${String(d.getDate()).padStart(2, '0')}.${MONTH_NAMES[d.getMonth() + 1] || ''} ${d.getFullYear()}`;
 }
 
 function renderMatchHistory() {
   const listEl = document.getElementById('matchHistoryList');
+  const summaryEl = document.getElementById('mhFilteredSummary');
   if (!listEl || !currentProfile) return;
 
   const matches = (currentProfile.matches || []).filter((m) => {
+    const mDate = new Date(m.gameCreation || Date.now());
+    const mYear = String(m.year || mDate.getFullYear());
+    const mMonth = String(m.month || mDate.getMonth() + 1);
+    const mSeason = m.season || `Season ${Math.max(1, Number(mYear) - 2010)}`;
+
     if (mhFilters.queue !== 'ALL' && m.queueCategory !== mhFilters.queue) return false;
+    if (mhFilters.season !== 'ALL' && mSeason !== mhFilters.season) return false;
+    if (mhFilters.year !== 'ALL' && mYear !== mhFilters.year) return false;
+    if (mhFilters.month !== 'ALL' && mMonth !== mhFilters.month) return false;
     if (mhFilters.role !== 'ALL' && m.role !== mhFilters.role) return false;
     if (mhFilters.search && !m.championName.toLowerCase().includes(mhFilters.search.toLowerCase())) return false;
     return true;
   });
+
+  if (summaryEl) {
+    const total = matches.length;
+    if (total === 0) {
+      summaryEl.textContent = '0 Spiele für diese Filter-Auswahl';
+    } else {
+      const wins = matches.filter((m) => m.win).length;
+      const wr = Math.round((wins / total) * 100);
+      const k = matches.reduce((s, m) => s + (m.kills || 0), 0);
+      const d = matches.reduce((s, m) => s + (m.deaths || 0), 0);
+      const a = matches.reduce((s, m) => s + (m.assists || 0), 0);
+      const kda = ((k + a) / Math.max(1, d)).toFixed(2);
+      const avgCs = (matches.reduce((s, m) => s + (m.csPerMin || 0), 0) / total).toFixed(1);
+      summaryEl.textContent = `${total} Spiele gefiltert • ${wr}% WR (${wins}W/${total - wins}L) • ${kda} KDA • ${avgCs} CS/m`;
+    }
+  }
 
   if (matches.length === 0) {
     listEl.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">Keine Spiele für diese Filter gefunden.</div>';
@@ -248,6 +317,25 @@ function renderMatchHistory() {
   listEl.innerHTML = matches
     .map((m) => {
       const rMeta = ROLE_INFO[m.role] || ROLE_INFO.OTHER;
+      const qClass =
+        m.queueCategory === 'SOLO'
+          ? 'solo'
+          : m.queueCategory === 'FLEX'
+          ? 'flex'
+          : m.queueCategory === 'ARAM'
+          ? 'aram'
+          : '';
+      const qLabel =
+        m.queueLabel ||
+        (m.queueCategory === 'SOLO'
+          ? 'Ranked Solo/Duo'
+          : m.queueCategory === 'FLEX'
+          ? 'Ranked Flex 5v5'
+          : m.queueCategory);
+      const qPrefix = m.queueCategory === 'SOLO' ? '🏆 ' : m.queueCategory === 'FLEX' ? '🛡️ ' : '';
+      const mYear = m.year || new Date(m.gameCreation || Date.now()).getFullYear();
+      const seasonLabel = m.season || `Season ${Math.max(1, mYear - 2010)}`;
+
       const itemsHtml = Array.from({ length: 6 }, (_, i) => {
         const it = m.items?.[i];
         return it ? `<img class="mr-item-icon" src="${it.icon}" alt="" />` : `<span class="mr-item-empty"></span>`;
@@ -259,8 +347,11 @@ function renderMatchHistory() {
           <img src="${m.championIcon || ''}" alt="${m.championName}" />
           <div>
             <div class="mr-outcome">${m.win ? 'VICTORY' : 'DEFEAT'} • ${m.championName}</div>
-            <div class="mr-sub">${m.queueCategory} • ${rMeta.icon} ${rMeta.label} • ${formatDuration(m.gameDuration)}</div>
-            <div class="mr-sub">${timeAgo(m.gameCreation)}</div>
+            <div class="mr-badges-row">
+              <span class="queue-badge ${qClass}">${qPrefix}${qLabel}</span>
+              <span class="season-tag">${seasonLabel}</span>
+            </div>
+            <div class="mr-sub">${rMeta.icon} ${rMeta.label} • ${formatDuration(m.gameDuration)} • ${formatDateShort(m.gameCreation)}</div>
           </div>
         </div>
 
@@ -332,12 +423,54 @@ document.getElementById('btnDemoProfile').addEventListener('click', () => loadPr
 document.getElementById('btnEmptyDemo').addEventListener('click', () => loadProfileForSelected(true));
 document.getElementById('btnRefreshProfile').addEventListener('click', () => loadProfileForSelected(false));
 
+document.getElementById('btnSyncAllAccounts')?.addEventListener('click', async () => {
+  const pill = document.getElementById('sourcePill');
+  pill.textContent = 'Synchronisiere alle Accounts...';
+  const res = await window.poromac.syncAllAccounts();
+  if (res.state) {
+    appState = res.state;
+    renderAccountsList();
+  }
+  if (res.ok) {
+    pill.textContent = `Sync fertig: ${res.synced}/${res.total} Accounts (+${res.newMatchesTotal || 0} neue Spiele)`;
+    if (appState.selectedAccountId) {
+      await loadProfileForSelected(false);
+    }
+  } else {
+    pill.textContent = 'Sync läuft bereits...';
+  }
+});
+
+document.getElementById('btnSaveApiKey')?.addEventListener('click', async () => {
+  const key = document.getElementById('inputRiotApiKey').value;
+  const res = await window.poromac.setRiotApiKey(key);
+  if (res.ok) {
+    showSidebarMsg(res.hasRiotApiKey ? 'Riot API Key gespeichert! Starte Auto-Sync...' : 'Riot API Key entfernt.');
+    document.getElementById('inputRiotApiKey').value = '';
+  }
+});
+
 document.querySelectorAll('#mhQueueFilters .chip').forEach((btn) => {
   btn.addEventListener('click', () => {
     mhFilters.queue = btn.dataset.q;
     document.querySelectorAll('#mhQueueFilters .chip').forEach((b) => b.classList.toggle('active', b === btn));
     renderMatchHistory();
   });
+});
+
+document.getElementById('mhSeasonFilter')?.addEventListener('change', (e) => {
+  mhFilters.season = e.target.value;
+  renderMatchHistory();
+});
+
+document.getElementById('mhYearFilter')?.addEventListener('change', (e) => {
+  mhFilters.year = e.target.value;
+  renderMatchHistory();
+});
+
+document.getElementById('mhMonthFilter')?.addEventListener('change', (e) => {
+  mhFilters.month = e.target.value;
+  renderMatchHistory();
 });
 
 document.getElementById('mhRoleFilter').addEventListener('change', (e) => {
@@ -348,6 +481,23 @@ document.getElementById('mhRoleFilter').addEventListener('change', (e) => {
 document.getElementById('mhSearchInput').addEventListener('input', (e) => {
   mhFilters.search = e.target.value;
   renderMatchHistory();
+});
+
+// Listen for background startup/LCU auto-sync updates
+window.poromac.onAccountsSyncUpdate((update) => {
+  const pill = document.getElementById('sourcePill');
+  if (update.state) {
+    appState = update.state;
+    renderAccountsList();
+  }
+  if (update.status === 'syncing') {
+    pill.textContent = `Auto-Sync (${update.completed}/${update.total} Accounts)...`;
+  } else if (update.status === 'done') {
+    pill.textContent = `Auto-Sync fertig (${update.synced}/${update.total} • +${update.newMatchesTotal || 0} Spiele)`;
+    if (appState.selectedAccountId && (!currentProfile || currentProfile.source?.includes('Demo') === false)) {
+      loadProfileForSelected(false);
+    }
+  }
 });
 
 // Initial Boot
