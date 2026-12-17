@@ -1,6 +1,7 @@
 {
   "name": "poromac-overlay",
   "version": "0.2.0",
+  "author": "Tobias Vogele",
   "description": "Porofessor-style Overlay for League of Legends on macOS & Windows (LCU + Live Client API)",
   "main": "src/main.js",
   "scripts": {
@@ -57,15 +58,18 @@
             "x64"
           ]
         }
-      ],
-      "artifactName": "PoroMac-${version}-win-${arch}-${target}.${ext}"
+      ]
     },
     "nsis": {
+      "artifactName": "PoroMac-${version}-win-${arch}-setup.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "PoroMac"
+    },
+    "portable": {
+      "artifactName": "PoroMac-${version}-win-${arch}-portable.${ext}"
     }
   },
   "dependencies": {},
