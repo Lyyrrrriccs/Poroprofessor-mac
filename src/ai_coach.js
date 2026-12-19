@@ -258,44 +258,67 @@ class AiCoach {
     throw new Error(`Unbekannter AI-Anbieter: ${cfg.provider}`);
   }
 
+  async fetchWithTimeout(url, options = {}, timeoutMs = 20000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error(`Zeitüberschreitung nach ${Math.round(timeoutMs / 1000)}s – AI-Server antwortet gerade nicht. Bitte erneut versuchen.`);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async callGemini(cfg, systemPrompt, userPrompt) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.geminiApiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: { temperature: 0.5, maxOutputTokens: 720 }
-      })
-    });
+    const res = await this.fetchWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: { temperature: 0.5, maxOutputTokens: 1024 }
+        })
+      },
+      25000
+    );
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
     }
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
-    if (!text) throw new Error('Leere Antwort von Gemini erhalten.');
+    if (!text) throw new Error('Leere Antwort von Gemini erhalten (ggf. Rate-Limit oder Filter).');
     return { provider: 'Gemini', model: cfg.model, text };
   }
 
   async callOpenAI(cfg, systemPrompt, userPrompt) {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${cfg.openaiApiKey}`
+    const res = await this.fetchWithTimeout(
+      'https://api.openai.com/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cfg.openaiApiKey}`
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          temperature: 0.5,
+          max_tokens: 1024,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ]
+        })
       },
-      body: JSON.stringify({
-        model: cfg.model,
-        temperature: 0.5,
-        max_tokens: 720,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt }
-        ]
-      })
-    });
+      25000
+    );
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -309,20 +332,24 @@ class AiCoach {
   async callOllama(cfg, systemPrompt, userPrompt) {
     let res;
     try {
-      res = await fetch(`${cfg.ollamaUrl}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: cfg.model,
-          stream: false,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt }
-          ]
-        })
-      });
+      res = await this.fetchWithTimeout(
+        `${cfg.ollamaUrl}/api/chat`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: cfg.model,
+            stream: false,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt }
+            ]
+          })
+        },
+        45000
+      );
     } catch (err) {
-      throw new Error(`Lokales Ollama unter ${cfg.ollamaUrl} nicht erreichbar. Ist Ollama gestartet?`);
+      throw new Error(err.message || `Lokales Ollama unter ${cfg.ollamaUrl} nicht erreichbar. Ist Ollama gestartet?`);
     }
 
     const data = await res.json().catch(() => ({}));

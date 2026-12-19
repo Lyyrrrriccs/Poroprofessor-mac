@@ -2445,19 +2445,24 @@ document.getElementById('btnHubAiProfile')?.addEventListener('click', async () =
   resBox.classList.remove('hidden');
   resBox.innerHTML = `<div class="ai-hub-result-head"><span>🤖 AI PROFIL-COACH ANALYSIERT ${filteredMatches.length} SPIELE...</span></div><div style="color:#94a3b8;">Erstelle individuelle Stärken-/Schwächen- &amp; Climb-Analyse...</div>`;
 
-  const res = await window.poromac.runAiAnalysis({
-    type: 'profile',
-    payload: {
-      riotId: currentProfile.riotId,
-      soloRank: currentProfile.soloQueue?.rankText || 'Unranked',
-      flexRank: currentProfile.flexQueue?.rankText || 'Unranked',
-      filterDesc: filterParts.length ? filterParts.join(' • ') : 'Alle Spiele',
-      matches: filteredMatches
-    }
-  });
-
-  btn.disabled = false;
-  btn.textContent = '✨ AI Analyse starten';
+  let res;
+  try {
+    res = await window.poromac.runAiAnalysis({
+      type: 'profile',
+      payload: {
+        riotId: currentProfile.riotId,
+        soloRank: currentProfile.soloQueue?.rankText || 'Unranked',
+        flexRank: currentProfile.flexQueue?.rankText || 'Unranked',
+        filterDesc: filterParts.length ? filterParts.join(' • ') : 'Alle Spiele',
+        matches: filteredMatches
+      }
+    });
+  } catch (err) {
+    res = { ok: false, error: err?.message || 'Verbindungsfehler zur AI.' };
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ AI Analyse starten';
+  }
 
   if (!res?.ok) {
     resBox.innerHTML = `<div class="ai-hub-result-head"><span>⚠️ AI COACH NICHT KONFIGURIERT / FEHLER</span></div><div class="ai-hub-result-err">${formatHubAiMarkdown(res?.error || 'Unbekannter Fehler')}</div>`;

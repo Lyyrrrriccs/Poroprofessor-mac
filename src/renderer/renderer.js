@@ -539,17 +539,23 @@ async function triggerOverlayAiCoach(type, payload, btnEl, resultEl) {
   resultEl.classList.remove('hidden');
   resultEl.innerHTML = `<div class="ai-coach-head"><span>🤖 AI COACH DENKT NACH...</span></div><div class="ai-coach-body" style="color:#94a3b8;">Lade Coaching-Analyse...</div>`;
 
-  const res = await window.poromac.runAiAnalysis({ type, payload });
-  btnEl.disabled = false;
-  btnEl.textContent = origText;
+  let res;
+  try {
+    res = await window.poromac.runAiAnalysis({ type, payload });
+  } catch (err) {
+    res = { ok: false, error: err?.message || 'Verbindungsfehler zur AI.' };
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = origText;
+  }
 
-  if (!res.ok) {
+  if (!res?.ok) {
     resultEl.innerHTML = `
       <div class="ai-coach-head">
         <span>⚠️ AI COACH HINWEIS</span>
         <button class="ai-coach-close" title="Ausblenden">✕</button>
       </div>
-      <div class="ai-coach-error">${formatAiMarkdown(res.error)}</div>
+      <div class="ai-coach-error">${formatAiMarkdown(res?.error || 'Unbekannter Fehler')}</div>
     `;
   } else {
     resultEl.innerHTML = `
