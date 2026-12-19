@@ -22,6 +22,26 @@ class AiCoach {
     };
   }
 
+  hasSupportItemInMatch(m) {
+    const items = Array.isArray(m?.items) ? m.items : [];
+    return items.some((it) => {
+      const id = Number(typeof it === 'object' ? it?.id || it?.itemID : it) || 0;
+      return id >= 3850 && id <= 3877;
+    });
+  }
+
+  isSupportMatchObj(m) {
+    if (!m) return false;
+    if (this.hasSupportItemInMatch(m)) return true;
+    const r = String(m.role || m.position || '').toUpperCase();
+    if (r === 'UTILITY' || r === 'SUPPORT') return true;
+    const csPerMin = Number(m.csPerMin || 0);
+    const vision = Number(m.visionScore || 0);
+    if (vision >= 38 && csPerMin <= 3.8) return true;
+    if (vision >= 22 && csPerMin <= 2.8) return true;
+    return false;
+  }
+
   buildPrompt(type, payload) {
     const systemPrompt =
       'Du bist ein präziser, analytischer Challenger League of Legends Coach auf Deutsch. ' +
@@ -90,10 +110,7 @@ class AiCoach {
     if (type === 'postGame') {
       const me = payload.me || {};
       const rawRole = String(me.role || me.position || '').toUpperCase();
-      const isSupport =
-        rawRole === 'UTILITY' ||
-        rawRole === 'SUPPORT' ||
-        (Number(me.csPerMin || 0) <= 2.6 && Number(me.visionScore || 0) >= 22);
+      const isSupport = this.isSupportMatchObj(me);
       const roleLabel = isSupport ? 'SUPPORT (UTILITY — CS ist hier NICHT relevant!)' : rawRole || 'Unbekannt';
       const csLine = isSupport
         ? `Vision Score: ${me.visionScore} (Wards: ${me.wardsPlaced || 0} platziert / ${me.wardsKilled || 0} zerstört)`
@@ -139,10 +156,7 @@ class AiCoach {
       const kda = ((kills + assists) / Math.max(1, deaths)).toFixed(2);
       const avgVis = total > 0 ? (matches.reduce((s, m) => s + (m.visionScore || 0), 0) / total).toFixed(1) : '0';
 
-      const isSupportMatch = (m) => {
-        const r = String(m.role || '').toUpperCase();
-        return r === 'UTILITY' || r === 'SUPPORT' || (Number(m.csPerMin || 0) <= 2.5 && Number(m.visionScore || 0) >= 20);
-      };
+      const isSupportMatch = (m) => this.isSupportMatchObj(m);
 
       const supportMatches = matches.filter(isSupportMatch);
       const carryMatches = matches.filter((m) => !isSupportMatch(m) && String(m.role || '').toUpperCase() !== 'ARAM');

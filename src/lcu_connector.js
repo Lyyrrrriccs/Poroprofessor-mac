@@ -1631,8 +1631,28 @@ class LcuConnector {
   // ROLE DISTRIBUTION & STATS OVERVIEW (Filterable Match History Analysis)
   // =========================================================================
 
-  normalizeRole(part, gameMode, queueId) {
+  hasSupportQuestItem(statsOrPart) {
+    if (!statsOrPart) return false;
+    const itemIds = [
+      statsOrPart.item0,
+      statsOrPart.item1,
+      statsOrPart.item2,
+      statsOrPart.item3,
+      statsOrPart.item4,
+      statsOrPart.item5
+    ].map((id) => Number(id) || 0);
+    // Support quest items: World Atlas (3865), Runic Compass (3866), Bounty of Worlds (3867),
+    // Celestial Opposition (3869), Dream Maker (3870), Zaz'Zak (3871), Solstice Sleigh (3876), Bloodsong (3877) + legacy (3850-3864)
+    return itemIds.some((id) => id >= 3850 && id <= 3877);
+  }
+
+  normalizeRole(part, gameMode, queueId, durationSec = 0) {
     if (queueId === 450 || gameMode === 'ARAM') return 'ARAM';
+
+    const stats = part?.stats || part || {};
+    if (this.hasSupportQuestItem(stats)) {
+      return 'UTILITY';
+    }
 
     const directPos = (part?.teamPosition || part?.individualPosition || '').toUpperCase();
     if (['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(directPos)) {
@@ -1642,21 +1662,31 @@ class LcuConnector {
     const tl = part?.timeline || {};
     const lane = (tl.lane || '').toUpperCase();
     const role = (tl.role || '').toUpperCase();
+    const cs = (stats.totalMinionsKilled || 0) + (stats.neutralMinionsKilled || 0);
+    const mins = durationSec > 60 ? durationSec / 60 : 25;
+    const csPerMin = cs / mins;
+    const vision = Number(stats.visionScore || 0);
+    const looksLikeSupport =
+      (vision >= 38 && csPerMin <= 3.8) ||
+      (vision >= 22 && csPerMin <= 2.8) ||
+      ((stats.wardsPlaced || 0) >= 16 && csPerMin <= 3.5);
+
+    if (looksLikeSupport && (lane === 'BOTTOM' || lane === 'BOT' || lane === 'NONE' || !lane)) {
+      return 'UTILITY';
+    }
 
     if (lane === 'TOP') return 'TOP';
     if (lane === 'JUNGLE') return 'JUNGLE';
     if (lane === 'MIDDLE' || lane === 'MID') return 'MIDDLE';
     if (lane === 'BOTTOM' || lane === 'BOT') {
-      if (role.includes('SUPPORT')) return 'UTILITY';
+      if (role.includes('SUPPORT') || looksLikeSupport) return 'UTILITY';
       return 'BOTTOM';
     }
     if (role.includes('SUPPORT')) return 'UTILITY';
 
     // Heuristic fallback if Riot timeline omitted lane (e.g. short remakes/early surrenders)
-    const stats = part?.stats || {};
-    const cs = (stats.totalMinionsKilled || 0) + (stats.neutralMinionsKilled || 0);
     if ((stats.neutralMinionsKilled || 0) >= 25) return 'JUNGLE';
-    if ((stats.wardsPlaced || 0) >= 15 && cs < 60) return 'UTILITY';
+    if (looksLikeSupport) return 'UTILITY';
     return 'OTHER';
   }
 
