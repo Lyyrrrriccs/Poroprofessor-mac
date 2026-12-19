@@ -28,6 +28,7 @@ const drawerNoteTimers = {};
 const drawerStackTimers = {};
 const drawerDraftStacks = {};
 const autoHydratedOnce = new Set();
+const singleMatchAiCache = {}; // { [gameId]: { loading, ok, provider, model, text, error } }
 
 function formatNumDE(n) {
   return (Number(n) || 0).toLocaleString('de-DE');
@@ -626,6 +627,108 @@ function renderOpggMiscTab(m) {
   `;
 }
 
+function renderOpggAiTab(m) {
+  const gid = String(m.gameId);
+  const state = singleMatchAiCache[gid];
+
+  if (!state) {
+    return `
+      <div class="opgg-ai-box">
+        <div class="opgg-ai-intro">
+          <div>
+            <strong>🤖 Einzelspiel AI-Coaching (${escapeHtml(m.championName || 'Champion')})</strong>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Analysiert exakt dieses Spiel: ✅ Was du gut gemacht hast &amp; ❌ was schlecht lief.</div>
+          </div>
+          <button type="button" class="btn ai-btn opgg-run-ai-btn" data-gid="${gid}">✨ Einzelspiel analysieren</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (state.loading) {
+    return `
+      <div class="opgg-ai-box">
+        <div class="ai-hub-result-head"><span>🤖 AI ANALYSIERT DEIN ${escapeHtml(m.championName || '')}-MATCH...</span></div>
+        <div style="font-size:12px;color:#94a3b8;">Lade Match-Details &amp; erstelle Stärken-/Fehler-Analyse...</div>
+      </div>
+    `;
+  }
+
+  if (!state.ok) {
+    return `
+      <div class="opgg-ai-box">
+        <div class="ai-hub-result-head">
+          <span>⚠️ AI ANALYSE FEHLER</span>
+          <button type="button" class="btn ai-btn opgg-run-ai-btn" data-gid="${gid}" style="padding:4px 10px;font-size:11px;">↻ Erneut versuchen</button>
+        </div>
+        <div class="ai-hub-result-err">${formatHubAiMarkdown(state.error || 'Unbekannter Fehler')}</div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="opgg-ai-box">
+      <div class="ai-hub-result-head">
+        <span>✨ AI EINZELSPIEL-COACH (${escapeHtml(state.provider || 'AI')} • ${escapeHtml(state.model || '')})</span>
+        <button type="button" class="btn ghost opgg-run-ai-btn" data-gid="${gid}" style="padding:3px 9px;font-size:10px;">↻ Neu analysieren</button>
+      </div>
+      <div class="opgg-ai-body">${formatHubAiMarkdown(state.text)}</div>
+    </div>
+  `;
+}
+
+async function runSingleMatchAiAnalysis(gameId) {
+  const gid = String(gameId);
+  if (!currentProfile) return;
+  let matchObj = (currentProfile.matches || []).find((x) => String(x.gameId) === gid);
+  if (!matchObj) return;
+
+  expandedMatchIds.add(gid);
+  activeMatchTabByGameId[gid] = 'ai';
+  singleMatchAiCache[gid] = { loading: true };
+  renderMatchHistory();
+
+  // Ensure deep match details (scoreboard, KP, wards, lanePhase) are hydrated first if missing
+  if (!matchObj.detailsFetchedAt && appState.selectedAccountId) {
+    try {
+      const detRes = await window.poromac.getMatchDetails({
+        accountId: appState.selectedAccountId,
+        gameId: Number(gid),
+        forceRefresh: false
+      });
+      if (detRes?.ok && detRes.match) {
+        const idx = (currentProfile.matches || []).findIndex((x) => String(x.gameId) === gid);
+        if (idx >= 0) {
+          currentProfile.matches[idx] = { ...currentProfile.matches[idx], ...detRes.match };
+          matchObj = currentProfile.matches[idx];
+        }
+      }
+    } catch (e) {
+      // Proceed with available match stats
+    }
+  }
+
+  let res;
+  try {
+    res = await window.poromac.runAiAnalysis({
+      type: 'singleMatch',
+      payload: { match: matchObj }
+    });
+  } catch (err) {
+    res = { ok: false, error: err?.message || 'Verbindungsfehler zur AI.' };
+  }
+
+  singleMatchAiCache[gid] = {
+    loading: false,
+    ok: Boolean(res?.ok),
+    provider: res?.provider,
+    model: res?.model,
+    text: res?.text,
+    error: res?.error
+  };
+  renderMatchHistory();
+}
+
 function renderOpggDrawer(m) {
   const gid = String(m.gameId);
   const tab = activeMatchTabByGameId[gid] || 'overview';
@@ -634,6 +737,7 @@ function renderOpggDrawer(m) {
   else if (tab === 'opscore') contentHtml = renderOpggOpScoreTab(m);
   else if (tab === 'team') contentHtml = renderOpggTeamAnalysisTab(m);
   else if (tab === 'build') contentHtml = renderOpggBuildTab(m);
+  else if (tab === 'ai') contentHtml = renderOpggAiTab(m);
   else contentHtml = renderOpggMiscTab(m);
 
   return `
@@ -644,6 +748,7 @@ function renderOpggDrawer(m) {
         <button type="button" class="opgg-tab ${tab === 'team' ? 'active' : ''}" data-gid="${gid}" data-tab="team">Team-Analyse</button>
         <button type="button" class="opgg-tab ${tab === 'build' ? 'active' : ''}" data-gid="${gid}" data-tab="build">Build</button>
         <button type="button" class="opgg-tab ${tab === 'misc' ? 'active' : ''}" data-gid="${gid}" data-tab="misc">Sonstiges</button>
+        <button type="button" class="opgg-tab opgg-tab-ai ${tab === 'ai' ? 'active' : ''}" data-gid="${gid}" data-tab="ai">✨ AI Analyse</button>
       </div>
       <div class="opgg-note-bar">
         <span class="opgg-note-ico">📝</span>
@@ -1369,7 +1474,10 @@ function renderMatchHistory() {
             <div class="opgg-lane-line">Lane-Phase <span class="lp-me">${laneP.me}</span> : <span class="lp-opp">${laneP.opp}</span></div>
             <div>C/Kill ${kpVal !== null && kpVal !== undefined ? `${kpVal}%` : '—'}</div>
             <div>CS ${m.cs} (${m.csPerMin})</div>
-            <button type="button" class="mr-replay-btn opgg-replay-sm" data-gid="${gid}">▶ Replay</button>
+            <div style="display:flex;gap:4px;margin-top:2px;">
+              <button type="button" class="mr-replay-btn opgg-replay-sm" data-gid="${gid}">▶ Replay</button>
+              <button type="button" class="opgg-ai-quick-btn" data-gid="${gid}" title="Einzelspiel AI-Analyse starten (Gut &amp; Schlecht)">✨ AI</button>
+            </div>
           </div>
 
           <div class="opgg-col-roster">${rosterHtml}</div>
@@ -1387,7 +1495,7 @@ function renderMatchHistory() {
   // Toggle inline expand/collapse
   listEl.querySelectorAll('.opgg-card-header').forEach((hdr) => {
     hdr.addEventListener('click', (e) => {
-      if (e.target.closest('.mr-replay-btn')) return;
+      if (e.target.closest('.mr-replay-btn') || e.target.closest('.opgg-ai-quick-btn')) return;
       const gid = hdr.dataset.gid;
       if (expandedMatchIds.has(gid)) {
         expandedMatchIds.delete(gid);
@@ -1409,12 +1517,21 @@ function renderMatchHistory() {
     });
   });
 
-  // 5-Tab switches
+  // 6-Tab switches (including ✨ AI Analyse)
   listEl.querySelectorAll('.opgg-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       const gid = btn.dataset.gid;
       activeMatchTabByGameId[gid] = btn.dataset.tab;
       renderMatchHistory();
+    });
+  });
+
+  // Quick ✨ AI button on match header + Run AI button inside AI tab
+  listEl.querySelectorAll('.opgg-ai-quick-btn, .opgg-run-ai-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const gid = btn.dataset.gid;
+      if (gid) runSingleMatchAiAnalysis(gid);
     });
   });
 

@@ -107,6 +107,53 @@ class AiCoach {
       };
     }
 
+    if (type === 'singleMatch') {
+      const m = payload.match || {};
+      const isSupport = this.isSupportMatchObj(m);
+      const roleLabel = isSupport ? 'SUPPORT (UTILITY — CS ist NICHT relevant!)' : String(m.role || 'Unbekannt').toUpperCase();
+      const durMin = Math.round((m.gameDuration || 0) / 60);
+      const det = m.details || {};
+      const meSb = m.scoreboard
+        ? [...(m.scoreboard.BLUE || []), ...(m.scoreboard.RED || [])].find((p) => p.isMe)
+        : null;
+      const kp = det.kp ?? meSb?.kp ?? 'unbekannt';
+      const dmgShare = det.dmgShare ?? meSb?.dmgShare ?? 'unbekannt';
+      const wardsPlaced = det.wardsPlaced ?? meSb?.wardsPlaced ?? m.wardsPlaced ?? 'unbekannt';
+      const wardsKilled = det.wardsKilled ?? meSb?.wardsKilled ?? m.wardsKilled ?? 'unbekannt';
+      const controlWards = det.controlWards ?? meSb?.controlWards ?? m.controlWards ?? 'unbekannt';
+      const lanePhase = m.lanePhase ? `${m.lanePhase.me}:${m.lanePhase.opp}` : 'unbekannt';
+      const opTag = m.opTag || (m.opRank ? `Platz ${m.opRank}/10` : 'unbekannt');
+
+      const blueStr = (m.scoreboard?.BLUE || [])
+        .map((p) => `${p.isMe ? '[ICH] ' : ''}${p.championName} ${p.kills}/${p.deaths}/${p.assists} (${Math.round((p.dmg || 0) / 1000)}k DMG)`)
+        .join(', ');
+      const redStr = (m.scoreboard?.RED || [])
+        .map((p) => `${p.isMe ? '[ICH] ' : ''}${p.championName} ${p.kills}/${p.deaths}/${p.assists} (${Math.round((p.dmg || 0) / 1000)}k DMG)`)
+        .join(', ');
+
+      const farmOrVisionLine = isSupport
+        ? `Vision Score: ${m.visionScore || 0} | Wards platziert: ${wardsPlaced} | Wards zerstört: ${wardsKilled} | Control Wards: ${controlWards}`
+        : `CS: ${m.cs || 0} (${m.csPerMin || 0}/m) | Vision Score: ${m.visionScore || 0} (Control Wards: ${controlWards})`;
+
+      return {
+        systemPrompt,
+        userPrompt:
+          `Erstelle eine ehrliche, konkrete EINZELSPIEL-ANALYSE für dieses eine League of Legends Match:\n` +
+          `Ergebnis: ${m.win ? 'SIEG' : 'NIEDERLAGE'} | Modus: ${m.queueLabel || m.queueCategory || 'Normal'} | Dauer: ${durMin} Min.\n` +
+          `Champion: ${m.championName} (Lv. ${m.champLevel || '?'}) | Rolle: ${roleLabel}\n` +
+          `KDA: ${m.kills}/${m.deaths}/${m.assists} (${m.kdaRatio} KDA) | OP-Rang: ${opTag} | Lane-Phase: ${lanePhase}\n` +
+          `${farmOrVisionLine}\n` +
+          `Schaden: ${m.damageDealt || 0} (${dmgShare}% Team) | Kill Participation (KP): ${kp}% | Gold: ${m.goldEarned || 0}\n` +
+          (blueStr ? `Blue Team: ${blueStr}\n` : '') +
+          (redStr ? `Red Team: ${redStr}\n` : '') +
+          (m.matchNote ? `Eigene Notiz des Spielers: "${m.matchNote}"\n` : '') +
+          `\nAntworte in genau diesen 3 klaren Blöcken (max. 240 Wörter):\n` +
+          `1. ✅ **Was du in diesem Spiel GUT gemacht hast** (2–3 konkrete Stärken mit deinen echten Zahlen aus dem Match)\n` +
+          `2. ❌ **Was SCHLECHT lief / Deine konkreten Fehler** (2–3 ehrliche, direkte Kritikpunkte anhand der Stats${isSupport ? ' — KEIN CS kritisieren, Spieler war Support!' : ''})\n` +
+          `3. 🎯 **Fazit & 1 konkreter Tipp** für genau dieses Matchup beim nächsten Mal`
+      };
+    }
+
     if (type === 'postGame') {
       const me = payload.me || {};
       const rawRole = String(me.role || me.position || '').toUpperCase();
