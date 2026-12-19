@@ -2292,7 +2292,7 @@ window.poromac.onAccountsSyncUpdate((update) => {
 // ON-DEMAND AI COACH SETTINGS & PROFILE TREND ANALYZER
 // =========================================================================
 const AI_MODEL_DEFAULTS = {
-  gemini: 'gemini-2.5-flash',
+  gemini: 'gemini-3.5-flash-lite',
   openai: 'gpt-4o-mini',
   ollama: 'llama3.2'
 };

@@ -644,14 +644,18 @@ class AccountStore {
   }
 
   getAiConfig() {
-    return {
+    const merged = {
       provider: 'gemini',
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash-lite',
       geminiApiKey: '',
       openaiApiKey: '',
       ollamaUrl: 'http://127.0.0.1:11434',
       ...(this.data.aiConfig || {})
     };
+    if (merged.provider === 'gemini' && (!merged.model || merged.model === 'gemini-2.5-flash')) {
+      merged.model = 'gemini-3.5-flash-lite';
+    }
+    return merged;
   }
 
   getPublicAiConfig() {

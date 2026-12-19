@@ -1,7 +1,7 @@
 class AiCoach {
   constructor() {
     this.defaultModels = {
-      gemini: 'gemini-2.5-flash',
+      gemini: 'gemini-3.5-flash-lite',
       openai: 'gpt-4o-mini',
       ollama: 'llama3.2'
     };
@@ -9,9 +9,13 @@ class AiCoach {
 
   normalizeConfig(raw = {}) {
     const provider = ['gemini', 'openai', 'ollama'].includes(raw.provider) ? raw.provider : 'gemini';
+    let model = (raw.model || '').trim().replace(/^models\//, '') || this.defaultModels[provider];
+    if (provider === 'gemini' && model === 'gemini-2.5-flash') {
+      model = this.defaultModels.gemini;
+    }
     return {
       provider,
-      model: (raw.model || '').trim() || this.defaultModels[provider],
+      model,
       geminiApiKey: (raw.geminiApiKey || '').trim(),
       openaiApiKey: (raw.openaiApiKey || '').trim(),
       ollamaUrl: (raw.ollamaUrl || 'http://127.0.0.1:11434').trim().replace(/\/+$/, '')
