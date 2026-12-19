@@ -218,6 +218,7 @@ enableInteractiveHover(document.getElementById('hudConfigPopover'));
 enableInteractiveHover(document.getElementById('champRuneBar'));
 enableInteractiveHover(document.getElementById('champDraftAdvisor'));
 enableInteractiveHover(document.getElementById('btnAiChampCoach'));
+enableInteractiveHover(document.getElementById('btnAiChampRunes'));
 enableInteractiveHover(document.getElementById('aiChampResult'));
 initHudDragging();
 
@@ -567,10 +568,22 @@ async function triggerOverlayAiCoach(type, payload, btnEl, resultEl) {
 
 document.getElementById('btnAiChampCoach')?.addEventListener('click', () => {
   if (!lastChampSelectData) return;
+  const selectedRole = selectedDraftRole && selectedDraftRole !== 'AUTO' ? selectedDraftRole : lastChampSelectData.myPosition;
   triggerOverlayAiCoach(
     'champSelect',
-    lastChampSelectData,
+    { ...lastChampSelectData, selectedRole },
     document.getElementById('btnAiChampCoach'),
+    document.getElementById('aiChampResult')
+  );
+});
+
+document.getElementById('btnAiChampRunes')?.addEventListener('click', () => {
+  if (!lastChampSelectData) return;
+  const selectedRole = selectedDraftRole && selectedDraftRole !== 'AUTO' ? selectedDraftRole : lastChampSelectData.myPosition;
+  triggerOverlayAiCoach(
+    'champSelectRunes',
+    { ...lastChampSelectData, selectedRole },
+    document.getElementById('btnAiChampRunes'),
     document.getElementById('aiChampResult')
   );
 });

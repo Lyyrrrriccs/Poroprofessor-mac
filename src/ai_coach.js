@@ -30,23 +30,60 @@ class AiCoach {
       'Kritisiere bei Support-Spielen oder Support-Mains NIEMALS zu wenig CS/Farm – bewerte bei Supports stattdessen Vision Score, Kill Participation (KP), Warding, Peel/Engage, Roaming und Tode. ' +
       'Auch bei gemischtem Rollen-Pool (z.B. wenn Support-Spiele dabei sind) ziehe das CS/Min aus Support-Spielen niemals als Farm-Schwäche heran.';
 
-    if (type === 'champSelect') {
+    if (type === 'champSelect' || type === 'champSelectRunes') {
+      const ROLE_MAP = {
+        TOP: 'Top',
+        JUNGLE: 'Jungle',
+        MIDDLE: 'Mid',
+        BOTTOM: 'ADC',
+        UTILITY: 'Support'
+      };
+      const myRoleRaw = String(payload.selectedRole || payload.myPosition || 'MIDDLE').toUpperCase();
+      const myRole = ROLE_MAP[myRoleRaw] || myRoleRaw;
+      const myChamp = payload.myChampion?.name || 'Noch nicht gepickt';
+      const allies = (payload.allyLobbyChamps || []).join(', ') || 'Noch keine sichtbar';
+      const enemies = (payload.enemyTeamChamps || []).join(', ') || 'Noch keine sichtbar';
+      const bans = (payload.bannedChamps || []).join(', ') || 'Keine';
+
       const teamLines = (payload.myTeam || [])
         .map(
           (p) =>
-            `- ${p.position}: ${p.champion?.name || 'Offen'} (${p.summonerName}, ${p.rank}, ${p.winrate}% WR, KDA ${p.recentKda}, Tags: ${(p.tags || []).map((t) => t.label).join(', ')})`
+            `- ${p.isMe ? '[ICH] ' : ''}${ROLE_MAP[String(p.position || '').toUpperCase()] || p.position}: ${p.champion?.name || 'Offen'} (${p.rank}, ${p.winrate}% WR, Tags: ${(p.tags || []).map((t) => t.label).join(', ')})`
         )
         .join('\n');
+
+      if (type === 'champSelectRunes') {
+        return {
+          systemPrompt,
+          userPrompt:
+            `Ich wurde in der League of Legends Champ Select ggf. gecountert und brauche die OPTIMALEN ANTI-COUNTER RUNEN & LANE-ANPASSUNGEN!\n` +
+            `Meine Rolle: ${myRole}\n` +
+            `Mein Champion: ${myChamp}\n` +
+            `Gegner-Team: ${enemies}\n` +
+            `Mein Team: ${allies}\n\n` +
+            `Gib mir eine präzise Anti-Counter-Runen- & Setup-Empfehlung (max. 220 Wörter):\n` +
+            `1. ⚠️ **Matchup-Einschätzung**: Welcher Gegner countert ${myChamp} am härtesten und warum?\n` +
+            `2. 🛡️ **Optimale Anti-Counter Runen** (exakter Primary-Tree + Keystone + Secondary-Tree, z.B. Bone Plating vs Burst / Second Wind vs Poke / Unflinching vs CC + exakte 3 Stat-Shards)\n` +
+            `3. ✨ **Summoner Spells & Start-Item** (z.B. Exhaust/Cleanse/Barrier/TP, Doran's Shield, frühe Boots)\n` +
+            `4. 🧠 **Lane-Plan (Lv. 1–6)**: Wie überlebe/drehe ich das Matchup?`
+        };
+      }
 
       return {
         systemPrompt,
         userPrompt:
-          `Analysiere diese League of Legends Champ-Select-Lobby:\n${teamLines}\n\n` +
-          `Gib eine kompakte Analyse in 4 kurzen Punkten (max. 160 Wörter insgesamt):\n` +
-          `1. 🎯 **Win-Condition** unserer Team-Komposition\n` +
-          `2. ⚡ **Early-Game Plan** (worauf in den ersten 10 Min. achten)\n` +
-          `3. ⚠️ **Schwäche / Risiko** im eigenen Team (z.B. Cold Streak, First Time, Comp-Lücke)\n` +
-          `4. 💡 **Konkreter Tipp** für dieses Spiel`
+          `Analysiere diese League of Legends Champ Select Lobby für mich:\n` +
+          `Meine Rolle: ${myRole}\n` +
+          `Mein aktueller Pick/Hover: ${myChamp}\n` +
+          `Verbündete Picks: ${allies}\n` +
+          `Gegner-Picks: ${enemies}\n` +
+          `GEBANNTE Champions (NIEMALS vorschlagen!): ${bans}\n` +
+          `Mein Team-Scouting:\n${teamLines || 'Keine Daten'}\n\n` +
+          `Gib mir eine kompakte, glasklare Lobby-Empfehlung (max. 240 Wörter) in 4 Punkten:\n` +
+          `1. ⚔️ **Top 3 Counter-Picks** für ${myRole} gegen die Gegner (keine gebannten/gepickten Champs! Kurz begründen)\n` +
+          `2. 🤝 **Top 2 Team-Synergy Picks** für ${myRole} passend zu meinem Team (Engage, Peel, AP/AD-Balance)\n` +
+          `3. 🛡️ **Falls ich mit ${myChamp} gecountert wurde – Optimale Runen & Spells** (Keystone, Secondary-Tree, Stat-Shards & Start-Item)\n` +
+          `4. 🎯 **Win-Condition & Early-Game Plan**`
       };
     }
 
@@ -215,7 +252,7 @@ class AiCoach {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: { temperature: 0.5, maxOutputTokens: 550 }
+        generationConfig: { temperature: 0.5, maxOutputTokens: 720 }
       })
     });
 
@@ -238,7 +275,7 @@ class AiCoach {
       body: JSON.stringify({
         model: cfg.model,
         temperature: 0.5,
-        max_tokens: 550,
+        max_tokens: 720,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
