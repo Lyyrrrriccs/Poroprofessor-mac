@@ -2369,7 +2369,7 @@ document.getElementById('selectAiProvider')?.addEventListener('change', (e) => {
   updateAiSettingsFieldsVisibility(provider, cachedPublicAiCfg);
 });
 
-document.getElementById('btnSaveAiConfig')?.addEventListener('click', async () => {
+async function saveAiSettingsFromInputs() {
   const provider = document.getElementById('selectAiProvider')?.value || 'gemini';
   const model = document.getElementById('inputAiModel')?.value || AI_MODEL_DEFAULTS[provider];
   const keyVal = document.getElementById('inputAiKey')?.value || '';
@@ -2385,13 +2385,21 @@ document.getElementById('btnSaveAiConfig')?.addEventListener('click', async () =
     const keyIn = document.getElementById('inputAiKey');
     if (keyIn) keyIn.value = '';
     updateAiSettingsFieldsVisibility(provider, cachedPublicAiCfg);
-    showSidebarMsg(`AI Coach gespeichert (${provider.toUpperCase()} • ${res.config.model})`);
+  }
+  return res;
+}
+
+document.getElementById('btnSaveAiConfig')?.addEventListener('click', async () => {
+  const res = await saveAiSettingsFromInputs();
+  if (res?.ok) {
+    showSidebarMsg(`AI Coach gespeichert (${res.config.provider.toUpperCase()} • ${res.config.model})`);
   }
 });
 
 document.getElementById('btnTestAiConfig')?.addEventListener('click', async () => {
   const statusEl = document.getElementById('aiConfigStatus');
-  if (statusEl) statusEl.textContent = '⏳ Teste AI-Verbindung...';
+  if (statusEl) statusEl.textContent = '⏳ Speichere & teste AI-Verbindung...';
+  await saveAiSettingsFromInputs();
   const res = await window.poromac.runAiAnalysis({ type: 'ping', payload: {} });
   if (res?.ok) {
     if (statusEl) statusEl.textContent = `✅ Verbunden (${res.provider} • ${res.model})`;

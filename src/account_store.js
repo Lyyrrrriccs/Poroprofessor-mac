@@ -100,6 +100,7 @@ class AccountStore {
           accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
           selectedAccountId: parsed.selectedAccountId || null,
           riotApiKey: parsed.riotApiKey || '',
+          aiConfig: parsed.aiConfig && typeof parsed.aiConfig === 'object' ? parsed.aiConfig : {},
           profileCache: parsed.profileCache || {},
           matchArchives: parsed.matchArchives || {}, // { [accountId]: { [gameId]: matchObj } }
           liveTelemetryQueue: Array.isArray(parsed.liveTelemetryQueue) ? parsed.liveTelemetryQueue : [],
@@ -115,6 +116,7 @@ class AccountStore {
       accounts: [],
       selectedAccountId: null,
       riotApiKey: '',
+      aiConfig: {},
       profileCache: {},
       matchArchives: {},
       liveTelemetryQueue: [],
