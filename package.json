@@ -1,11 +1,13 @@
 {
   "name": "poromac-overlay",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Tobias Vogele",
   "description": "Porofessor-style Overlay for League of Legends on macOS & Windows (LCU + Live Client API)",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node test/poromac.test.js",
+    "icons": "node scripts/generate_icons.js",
     "build:mac": "node scripts/build_mac_app.js",
     "dist:mac": "electron-builder --mac --publish never",
     "dist:win": "electron-builder --win --publish never"
@@ -18,10 +20,12 @@
     },
     "files": [
       "src/**/*",
+      "assets/**/*",
       "package.json"
     ],
     "mac": {
       "category": "public.app-category.games",
+      "icon": "assets/icon.icns",
       "identity": null,
       "extendInfo": {
         "LSUIElement": true
@@ -45,6 +49,7 @@
       "artifactName": "PoroMac-${version}-mac-${arch}.${ext}"
     },
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         {
           "target": "nsis",

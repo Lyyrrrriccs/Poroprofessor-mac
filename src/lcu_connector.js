@@ -4,6 +4,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { BuildAdvisor } = require('./build_advisor');
+const stackTracker = require('./stack_tracker');
+const runeRecommender = require('./rune_recommender');
+const draftAdvisor = require('./draft_advisor');
 
 const httpsAgent = new https.Agent({
   rejectUnauthorized: false
@@ -15,6 +18,7 @@ class LcuConnector {
     this.championMap = {};
     this.latestDDragonVersion = '16.22.1';
     this.buildAdvisor = new BuildAdvisor(this.latestDDragonVersion);
+    this._liveScoutingCache = null; // { key, ts, byName: { [normName]: { rank, winrate, tags } }, running }
     this.initDDragon();
   }
 
@@ -25,9 +29,17 @@ class LcuConnector {
         this.latestDDragonVersion = versions[0];
         this.buildAdvisor.setVersion(this.latestDDragonVersion);
       }
-      const champData = await this.fetchJson(
-        `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/champion.json`
-      );
+      const [champData, itemData] = await Promise.all([
+        this.fetchJson(
+          `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/champion.json`
+        ).catch(() => null),
+        this.fetchJson(
+          `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/item.json`
+        ).catch(() => null)
+      ]);
+      if (itemData && itemData.data) {
+        this.buildAdvisor.loadLiveItemData(itemData);
+      }
       if (champData && champData.data) {
         for (const key of Object.keys(champData.data)) {
           const champ = champData.data[key];
@@ -324,11 +336,178 @@ class LcuConnector {
   }
 
   /**
-   * Polls Champ Select session and builds team analysis
+   * Imports a rune page into the local League Client (replaces existing PoroMac page if needed)
+   */
+  async importRunePage(runePage) {
+    if (!runePage || !Array.isArray(runePage.selectedPerkIds) || runePage.selectedPerkIds.length < 9) {
+      throw new Error('Ungültige Runen-Seite.');
+    }
+    const [pagesRaw, inventory] = await Promise.all([
+      this.lcuRequest('/lol-perks/v1/pages'),
+      this.lcuRequest('/lol-perks/v1/inventory').catch(() => ({ ownedPageCount: 2 }))
+    ]);
+    const pages = Array.isArray(pagesRaw) ? pagesRaw : [];
+    const maxPages = Math.max(2, Number(inventory?.ownedPageCount) || 2);
+
+    // Delete previous PoroMac page(s) first so we never clutter the user's rune list
+    const existingPoro = pages.filter((p) => p && p.isDeletable && String(p.name || '').startsWith('PoroMac:'));
+    for (const p of existingPoro) {
+      await this.lcuRequest(`/lol-perks/v1/pages/${p.id}`, 'DELETE').catch(() => {});
+    }
+
+    const remainingEditable = pages.filter((p) => p && p.isDeletable && !existingPoro.some((e) => e.id === p.id));
+    if (remainingEditable.length >= maxPages && remainingEditable[0]) {
+      await this.lcuRequest(`/lol-perks/v1/pages/${remainingEditable[0].id}`, 'DELETE').catch(() => {});
+    }
+
+    const created = await this.lcuRequest('/lol-perks/v1/pages', 'POST', {
+      name: String(runePage.name || 'PoroMac Runes').slice(0, 25),
+      primaryStyleId: Number(runePage.primaryStyleId),
+      subStyleId: Number(runePage.subStyleId),
+      selectedPerkIds: runePage.selectedPerkIds.map((id) => Number(id)),
+      current: true
+    });
+    return { ok: true, page: created };
+  }
+
+  /**
+   * Sets recommended Summoner Spells in Champ Select
+   */
+  async setChampSelectSummonerSpells(spell1Id, spell2Id) {
+    await this.lcuRequest('/lol-champ-select/v1/session/my-selection', 'PATCH', {
+      spell1Id: Number(spell1Id),
+      spell2Id: Number(spell2Id)
+    });
+    return { ok: true, spell1Id: Number(spell1Id), spell2Id: Number(spell2Id) };
+  }
+
+  /**
+   * Auto-accepts Ready Check when enabled in settings
+   */
+  async checkAndAutoAcceptReadyCheck() {
+    try {
+      const rc = await this.lcuRequest('/lol-matchmaking/v1/ready-check');
+      if (rc && rc.state === 'InProgress' && rc.playerResponse === 'None') {
+        await this.lcuRequest('/lol-matchmaking/v1/ready-check/accept', 'POST');
+        return { accepted: true };
+      }
+      return { accepted: false };
+    } catch (e) {
+      return { accepted: false };
+    }
+  }
+
+  getSummonerSpellIcon(spellKey) {
+    if (!spellKey) return '';
+    return `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/img/spell/${spellKey}.png`;
+  }
+
+  extractSummonerSpells(rawSpells = {}, ownedItems = [], runes = null) {
+    const hasLucidity = (Array.isArray(ownedItems) ? ownedItems : []).some(
+      (it) => Number(it?.itemID || it?.id) === 3158
+    );
+    const hasCosmicInsight = Boolean(
+      runes &&
+        Array.isArray(runes.generalRunes) &&
+        runes.generalRunes.some((r) => Number(r?.id) === 8347)
+    );
+    const haste = (hasLucidity ? 10 : 0) + (hasCosmicInsight ? 18 : 0);
+    const cdMult = 100 / (100 + haste);
+
+    const mapOne = (sp) => {
+      const rawName = sp?.displayName || sp?.rawDisplayName || '';
+      const meta = runeRecommender.getSpellByRawName(rawName);
+      if (!meta) return null;
+      return {
+        id: meta.id,
+        key: meta.key,
+        name: meta.name,
+        baseCooldown: meta.cooldown,
+        effectiveCdSec: Math.round(meta.cooldown * cdMult),
+        icon: this.getSummonerSpellIcon(meta.key),
+        hasHaste: haste > 0
+      };
+    };
+
+    return [mapOne(rawSpells.summonerSpellOne), mapOne(rawSpells.summonerSpellTwo)].filter(Boolean);
+  }
+
+  /**
+   * Non-blocking cached scouting of all 10 players (Allies & Enemies) during InProgress
+   */
+  ensureLiveScouting(allPlayers = []) {
+    if (!Array.isArray(allPlayers) || allPlayers.length === 0) return;
+    const key = allPlayers
+      .map((p) => String(p.riotId || p.summonerName || p.championName || '').toLowerCase())
+      .sort()
+      .join('|');
+    const now = Date.now();
+    if (
+      this._liveScoutingCache &&
+      this._liveScoutingCache.key === key &&
+      (this._liveScoutingCache.running || now - this._liveScoutingCache.ts < 45 * 60 * 1000)
+    ) {
+      return;
+    }
+
+    this._liveScoutingCache = { key, ts: now, byName: {}, running: true };
+    (async () => {
+      try {
+        const session = await this.lcuRequest('/lol-gameflow/v1/session').catch(() => null);
+        const rawTeam = [
+          ...(session?.gameData?.teamOne || []),
+          ...(session?.gameData?.teamTwo || [])
+        ];
+        const byName = {};
+        const targets = rawTeam.slice(0, 10);
+        for (const member of targets) {
+          const puuid = member.puuid;
+          const sName = member.riotId || member.summonerName || '';
+          const champId = member.championId || 0;
+          if (!puuid) continue;
+          try {
+            const analysis = await this.analyzePlayerByPuuid(puuid, sName, member.selectedPosition, champId);
+            const normKeys = [
+              String(sName).toLowerCase(),
+              String(sName).toLowerCase().split('#')[0],
+              String(analysis.champion?.name || '').toLowerCase()
+            ].filter(Boolean);
+            const compact = {
+              rank: analysis.rank,
+              tier: analysis.tier,
+              lp: analysis.lp,
+              winrate: analysis.winrate,
+              wins: analysis.wins,
+              losses: analysis.losses,
+              kdaRatio: analysis.kdaRatio,
+              tags: analysis.tags.slice(0, 2)
+            };
+            for (const nk of normKeys) {
+              if (!byName[nk]) byName[nk] = compact;
+            }
+          } catch (_e) {}
+        }
+        if (this._liveScoutingCache && this._liveScoutingCache.key === key) {
+          this._liveScoutingCache.byName = byName;
+          this._liveScoutingCache.ts = Date.now();
+          this._liveScoutingCache.running = false;
+        }
+      } catch (_err) {
+        if (this._liveScoutingCache && this._liveScoutingCache.key === key) {
+          this._liveScoutingCache.running = false;
+        }
+      }
+    })();
+  }
+
+  /**
+   * Polls Champ Select session and builds team analysis + Rune/Spell/Counter presets
    */
   async getChampSelectData() {
     const session = await this.lcuRequest('/lol-champ-select/v1/session');
     const myTeam = session.myTeam || [];
+    const theirTeam = session.theirTeam || [];
+    const localCellId = session.localPlayerCellId;
 
     const teamAnalysis = await Promise.all(
       myTeam.map(async (member) => {
@@ -346,17 +525,91 @@ class LcuConnector {
         }
 
         const champId = member.championId || member.championPickIntent || 0;
-        return this.analyzePlayerByPuuid(
+        const analysis = await this.analyzePlayerByPuuid(
           member.puuid,
           summonerName,
           member.assignedPosition,
           champId
         );
+        return { ...analysis, isMe: member.cellId === localCellId, championId: champId };
       })
     );
 
+    const localMember = myTeam.find((m) => m.cellId === localCellId) || null;
+    const myChampId = localMember ? (localMember.championId || localMember.championPickIntent || 0) : 0;
+    const myChampInfo = this.getChampionInfo(myChampId);
+    const myPosition = draftAdvisor.normalizeRole(localMember?.assignedPosition || 'MIDDLE');
+    const myChampName = myChampId > 0 && myChampInfo.name !== 'Selecting...' ? myChampInfo.name : '';
+
+    const validChampName = (cid) => {
+      const n = cid > 0 ? this.getChampionInfo(cid).name : '';
+      return n && n !== 'Selecting...' && !n.startsWith('Champion #') ? n : '';
+    };
+
+    const allyLobbyChamps = Array.from(
+      new Set(
+        myTeam
+          .filter((m) => m.cellId !== localCellId)
+          .map((m) => validChampName(m.championId || m.championPickIntent || 0))
+          .filter(Boolean)
+      )
+    );
+
+    const enemyTeamChamps = Array.from(
+      new Set(
+        theirTeam
+          .map((m) => validChampName(m.championId || m.championPickIntent || 0))
+          .filter(Boolean)
+      )
+    );
+
+    const banIds = new Set();
+    for (const id of [...(session.bans?.myTeamBans || []), ...(session.bans?.theirTeamBans || [])]) {
+      if (id && id > 0) banIds.add(Number(id));
+    }
+    for (const actionGroup of session.actions || []) {
+      if (!Array.isArray(actionGroup)) continue;
+      for (const act of actionGroup) {
+        if (act && act.type === 'ban' && act.completed && act.championId > 0) {
+          banIds.add(Number(act.championId));
+        }
+      }
+    }
+    const bannedChamps = Array.from(
+      new Set(Array.from(banIds).map(validChampName).filter(Boolean))
+    );
+
+    const draftByRole = draftAdvisor.recommendDraftPicksForAllRoles({
+      allyChamps: allyLobbyChamps,
+      enemyChamps: enemyTeamChamps,
+      bannedChamps,
+      ddragonVersion: this.latestDDragonVersion
+    });
+    const draftRecommendations = draftByRole[myPosition] || draftByRole.MIDDLE;
+
+    const myBuildPreset = myChampName
+      ? runeRecommender.getChampionBuildPreset(myChampName, myPosition)
+      : null;
+    const counterAdvice = myChampName
+      ? runeRecommender.getCounterAndBanAdvice({
+          myChampName,
+          myRole: myPosition,
+          enemyTeamChamps
+        })
+      : null;
+
     return {
       phase: 'ChampSelect',
+      sessionKey: `${session.gameId || 'cs'}_${myChampId}_${localCellId ?? 0}`,
+      myPosition,
+      allyLobbyChamps,
+      bannedChamps,
+      draftRecommendations,
+      draftByRole,
+      myChampion: myChampName ? { ...myChampInfo, position: myPosition } : null,
+      myBuildPreset,
+      counterAdvice,
+      enemyTeamChamps,
       timer: session.timer?.adjustedTimeLeftInPhase
         ? Math.ceil(session.timer.adjustedTimeLeftInPhase / 1000)
         : 0,
@@ -394,9 +647,13 @@ class LcuConnector {
     // Calculate Objective Timers from Live Events
     const objectives = this.calculateObjectiveTimers(events, gameTime);
 
-    // Format both teams for Live Scoreboard / Scouting
-    const orderTeam = allPlayers.filter((p) => p.team === 'ORDER').map((p) => this.formatLivePlayer(p, minutes));
-    const chaosTeam = allPlayers.filter((p) => p.team === 'CHAOS').map((p) => this.formatLivePlayer(p, minutes));
+    // Trigger non-blocking cached scouting for all 10 players (allies + enemies)
+    this.ensureLiveScouting(allPlayers);
+    const scoutMap = this._liveScoutingCache?.byName || {};
+
+    // Format both teams for Live Scoreboard / Scouting + Summoner Spells
+    const orderTeam = allPlayers.filter((p) => p.team === 'ORDER').map((p) => this.formatLivePlayer(p, minutes, scoutMap));
+    const chaosTeam = allPlayers.filter((p) => p.team === 'CHAOS').map((p) => this.formatLivePlayer(p, minutes, scoutMap));
 
     const myTeamKey = me.team === 'CHAOS' ? 'CHAOS' : 'ORDER';
     const enemyTeam = myTeamKey === 'ORDER' ? chaosTeam : orderTeam;
@@ -411,10 +668,49 @@ class LcuConnector {
       enemyTeam
     });
 
+    const champStatsClean = activePlayer.championStats
+      ? {
+          abilityPower: Math.round(activePlayer.championStats.abilityPower || 0),
+          attackDamage: Math.round(activePlayer.championStats.attackDamage || 0),
+          attackRange: Math.round(activePlayer.championStats.attackRange || 0),
+          critChance: Number((activePlayer.championStats.critChance || 0).toFixed(2)),
+          maxHealth: Math.round(activePlayer.championStats.maxHealth || 0),
+          armor: Math.round(activePlayer.championStats.armor || 0),
+          attackSpeed: Number((activePlayer.championStats.attackSpeed || 0).toFixed(2)),
+          abilityHaste: Math.round(activePlayer.championStats.abilityHaste || 0)
+        }
+      : null;
+
+    const liveStackPace = stackTracker.computeLiveStackPace({
+      championName: me.championName || '',
+      gameTimeSec: gameTime,
+      cs: scores.creepScore || 0,
+      kills: scores.kills || 0,
+      assists: scores.assists || 0,
+      gold: currentGold,
+      championStats: champStatsClean
+    });
+
+    const myPos = String(me.position || '').toUpperCase();
+    const laneOpponent = myPos && myPos !== 'NONE'
+      ? enemyTeam.find((e) => String(e.position || '').toUpperCase() === myPos) || null
+      : null;
+    const laneDiff = laneOpponent
+      ? {
+          opponentChamp: laneOpponent.championName,
+          csDiff: (scores.creepScore || 0) - (laneOpponent.cs || 0),
+          levelDiff: (activePlayer.level || me.level || 1) - (laneOpponent.level || 1),
+          killDiff: (scores.kills || 0) - (laneOpponent.kills || 0)
+        }
+      : null;
+
     return {
       phase: 'InProgress',
       gameTime,
       gameMode: allData?.gameData?.gameMode || 'CLASSIC',
+      myTeamKey,
+      liveStackPace,
+      laneDiff,
       activePlayer: {
         name: me.riotId || me.summonerName || activeName || 'Summoner',
         championName: me.championName || 'Champion',
@@ -427,7 +723,8 @@ class LcuConnector {
         kdaRatio,
         creepScore: scores.creepScore,
         csPerMin,
-        wardScore: Number((scores.wardScore || 0).toFixed(1))
+        wardScore: Number((scores.wardScore || 0).toFixed(1)),
+        championStats: champStatsClean
       },
       buildAnalysis,
       objectives,
@@ -438,11 +735,19 @@ class LcuConnector {
     };
   }
 
-  formatLivePlayer(p, minutes) {
+  formatLivePlayer(p, minutes, scoutMap = {}) {
     const s = p.scores || {};
-    const inv = this.buildAdvisor.normalizePlayerInventory(Array.isArray(p.items) ? p.items : []);
+    const rawItems = Array.isArray(p.items) ? p.items : [];
+    const inv = this.buildAdvisor.normalizePlayerInventory(rawItems);
+    const nameStr = p.riotId || p.summonerName || '';
+    const scout =
+      scoutMap[nameStr.toLowerCase()] ||
+      scoutMap[nameStr.toLowerCase().split('#')[0]] ||
+      scoutMap[String(p.championName || '').toLowerCase()] ||
+      null;
+    const summonerSpells = this.extractSummonerSpells(p.summonerSpells || {}, rawItems, p.runes || null);
     return {
-      name: p.riotId || p.summonerName,
+      name: nameStr,
       championName: p.championName,
       position: p.position || 'NONE',
       level: p.level || 1,
@@ -455,7 +760,9 @@ class LcuConnector {
       respawnTimer: Math.ceil(p.respawnTimer || 0),
       items: inv.ownedList,
       inventorySlots: inv.slots,
-      trinket: inv.trinket
+      trinket: inv.trinket,
+      summonerSpells,
+      scouting: scout
     };
   }
 
@@ -1577,9 +1884,13 @@ class LcuConnector {
         const items = [part.item0, part.item1, part.item2, part.item3, part.item4, part.item5]
           .filter((id) => id && id > 0)
           .map((id) => ({ id, icon: this.getItemIcon(id) }));
+        const trinket = part.item6 > 0 ? { id: part.item6, icon: this.getItemIcon(part.item6) } : null;
+        const spells = this.extractParticipantSpells(part);
+        const runes = this.extractParticipantRunes(part);
 
         return {
           gameId: info.gameId || doc.metadata?.matchId,
+          matchId: doc.metadata?.matchId || null,
           gameCreation: info.gameCreation || Date.now(),
           gameDuration: durationSec,
           gameVersion: info.gameVersion || '',
@@ -1602,7 +1913,11 @@ class LcuConnector {
           goldEarned: part.goldEarned || 0,
           damageDealt: part.totalDamageDealtToChampions || 0,
           visionScore: part.visionScore || 0,
-          items
+          items,
+          trinket,
+          spells,
+          runes,
+          ...this.extractExtendedStats(part, durationSec, part.championName || champ.name)
         };
       })
       .filter(Boolean);
@@ -1704,6 +2019,9 @@ class LcuConnector {
       const items = [stats.item0, stats.item1, stats.item2, stats.item3, stats.item4, stats.item5]
         .filter((id) => id && id > 0)
         .map((id) => ({ id, icon: this.getItemIcon(id) }));
+      const trinket = stats.item6 > 0 ? { id: stats.item6, icon: this.getItemIcon(stats.item6) } : null;
+      const spells = this.extractParticipantSpells(part);
+      const runes = this.extractParticipantRunes(part);
 
       return {
         gameId: g.gameId,
@@ -1729,7 +2047,11 @@ class LcuConnector {
         goldEarned: stats.goldEarned || 0,
         damageDealt: stats.totalDamageDealtToChampions || 0,
         visionScore: stats.visionScore || 0,
-        items
+        items,
+        trinket,
+        spells,
+        runes,
+        ...this.extractExtendedStats(stats, durationSec, champ.name)
       };
     });
 
@@ -1850,6 +2172,520 @@ class LcuConnector {
       tags,
       topChampions,
       roleDistribution
+    };
+  }
+
+  extractExtendedStats(s = {}, durationSec = 1, championName = '') {
+    const mins = Math.max(1, (Number(durationSec) || 1) / 60);
+    const minionCs = Number(s.totalMinionsKilled) || 0;
+    const jungleCs = Number(s.neutralMinionsKilled) || 0;
+    const cs = minionCs + jungleCs;
+    const dmg = Number(s.totalDamageDealtToChampions) || 0;
+    const gold = Number(s.goldEarned) || 0;
+    const isStackChamp = stackTracker.isStackChampion(championName);
+    const extra = {
+      minionCs,
+      jungleCs,
+      physicalDamageDealtToChampions: Number(s.physicalDamageDealtToChampions) || 0,
+      magicDamageDealtToChampions: Number(s.magicDamageDealtToChampions) || 0,
+      trueDamageDealtToChampions: Number(s.trueDamageDealtToChampions) || 0,
+      totalDamageTaken: Number(s.totalDamageTaken) || 0,
+      damageSelfMitigated: Number(s.damageSelfMitigated) || 0,
+      totalHeal: Number(s.totalHeal) || 0,
+      totalDamageShieldedOnTeammates: Number(s.totalDamageShieldedOnTeammates) || 0,
+      damageDealtToTurrets: Number(s.damageDealtToTurrets) || 0,
+      damageDealtToObjectives: Number(s.damageDealtToObjectives) || 0,
+      largestCriticalStrike: Number(s.largestCriticalStrike) || 0,
+      largestMultiKill: Number(s.largestMultiKill) || 0,
+      largestKillingSpree: Number(s.largestKillingSpree) || 0,
+      wardsPlaced: Number(s.wardsPlaced) || 0,
+      wardsKilled: Number(s.wardsKilled) || 0,
+      visionWardsBoughtInGame: Number(s.visionWardsBoughtInGame) || 0,
+      timeCCingOthers: Number(s.timeCCingOthers) || 0,
+      totalTimeSpentDead: Number(s.totalTimeSpentDead) || 0,
+      turretKills: Number(s.turretKills) || 0,
+      inhibitorKills: Number(s.inhibitorKills) || 0,
+      firstBloodKill: Boolean(s.firstBloodKill),
+      doubleKills: Number(s.doubleKills) || 0,
+      tripleKills: Number(s.tripleKills) || 0,
+      quadraKills: Number(s.quadraKills) || 0,
+      pentaKills: Number(s.pentaKills) || 0,
+      dpm: Math.round(dmg / mins),
+      gpm: Math.round(gold / mins),
+      dmgPerGold: gold > 0 ? Number((dmg / gold).toFixed(2)) : 0,
+      isStackChampion: isStackChamp
+    };
+    if (isStackChamp) {
+      extra.stackSummary = stackTracker.computeStackTimeline({
+        championName,
+        durationSec,
+        fallbackStats: {
+          cs,
+          minionCs,
+          jungleCs,
+          kills: Number(s.kills) || 0,
+          assists: Number(s.assists) || 0,
+          goldEarned: gold
+        }
+      });
+    }
+    return extra;
+  }
+
+  extractParticipantRunes(p = {}) {
+    if (!p || typeof p !== 'object') return null;
+    const s = p.stats || p;
+    // Match-V5 shape
+    if (p.perks && Array.isArray(p.perks.styles)) {
+      const primary = p.perks.styles.find((st) => st.description === 'primaryStyle') || p.perks.styles[0];
+      const sub = p.perks.styles.find((st) => st.description === 'subStyle') || p.perks.styles[1];
+      const pIds = (primary?.selections || []).map((sel) => Number(sel.perk)).filter(Boolean);
+      const sIds = (sub?.selections || []).map((sel) => Number(sel.perk)).filter(Boolean);
+      const sp = p.perks.statPerks || {};
+      const statPerks = [Number(sp.offense) || 0, Number(sp.flex) || 0, Number(sp.defense) || 0];
+      if (primary?.style) {
+        return {
+          primaryStyleId: Number(primary.style),
+          subStyleId: Number(sub?.style) || 0,
+          perks: [...pIds.slice(0, 4), ...sIds.slice(0, 2)],
+          statPerks
+        };
+      }
+    }
+    // LCU shape
+    const primaryStyleId = Number(s.perkPrimaryStyle || p.perkPrimaryStyle) || 0;
+    const subStyleId = Number(s.perkSubStyle || p.perkSubStyle) || 0;
+    const perks = [s.perk0, s.perk1, s.perk2, s.perk3, s.perk4, s.perk5]
+      .map((v) => Number(v) || 0)
+      .filter((v) => v > 0);
+    const statPerks = [
+      Number(s.statPerk0) || 0,
+      Number(s.statPerk1) || 0,
+      Number(s.statPerk2) || 0
+    ];
+    if (!primaryStyleId && perks.length === 0) return null;
+    return { primaryStyleId, subStyleId, perks, statPerks };
+  }
+
+  extractParticipantSpells(p = {}) {
+    if (!p || typeof p !== 'object') return [];
+    const ids = [p.spell1Id ?? p.summoner1Id, p.spell2Id ?? p.summoner2Id].filter((v) => Number(v) > 0);
+    return ids.map((id) => {
+      const meta = runeRecommender.getSpellById(id);
+      if (meta) {
+        return { id: meta.id, key: meta.key, name: meta.name, icon: this.getSummonerSpellIcon(meta.key) };
+      }
+      return { id: Number(id), key: 'SummonerFlash', name: `Spell ${id}`, icon: this.getSummonerSpellIcon('SummonerFlash') };
+    });
+  }
+
+  computeOpScores(players = [], durationMin = 20) {
+    if (!Array.isArray(players) || players.length === 0) return players;
+    const mins = Math.max(1, Number(durationMin) || 20);
+    const scored = players.map((p) => {
+      const kda = Math.min(10, Number(p.kdaRatio) || 0);
+      const kp = Math.min(100, Number(p.kp) || 0);
+      const dmgShare = Math.min(50, Number(p.dmgShare) || 0);
+      const csPerMin = Math.min(11, Number(p.csPerMin) || 0);
+      const vsPerMin = Math.min(3.5, (Number(p.visionScore) || 0) / mins);
+      const obj = Math.min(20000, Number(p.rawStats?.damageDealtToObjectives || 0));
+      const supportBonus = Math.min(1.4, ((Number(p.rawStats?.totalHeal || 0) + Number(p.rawStats?.totalDamageShieldedOnTeammates || 0)) / 18000));
+      const winBonus = p.win ? 0.65 : 0;
+
+      const raw =
+        1.6 +
+        (kda / 10) * 2.4 +
+        (kp / 100) * 1.8 +
+        (dmgShare / 40) * 1.5 +
+        (csPerMin / 9) * 1.1 +
+        (vsPerMin / 2.2) * 0.8 +
+        (obj / 20000) * 0.5 +
+        supportBonus * 0.35 +
+        winBonus;
+
+      const opScore = Number(Math.max(0.5, Math.min(10.0, raw)).toFixed(1));
+      return { ...p, opScore };
+    });
+
+    const ranked = [...scored].sort((a, b) => b.opScore - a.opScore || b.kdaRatio - a.kdaRatio);
+    const topWinner = ranked.find((p) => p.win);
+    const topLoser = ranked.find((p) => !p.win);
+    const rankMap = new Map();
+    ranked.forEach((p, idx) => {
+      const rank = idx + 1;
+      let tag = `${rank}.`;
+      if (topWinner && p.participantId === topWinner.participantId) tag = 'MVP';
+      else if (topLoser && p.participantId === topLoser.participantId) tag = 'ACE';
+      rankMap.set(p.participantId, { opRank: rank, opTag: tag });
+    });
+
+    return scored.map((p) => {
+      const meta = rankMap.get(p.participantId) || { opRank: 10, opTag: '10.' };
+      return { ...p, opRank: meta.opRank, opTag: meta.opTag };
+    });
+  }
+
+  /**
+   * Fetches full deep match details, 10-player scoreboard, minute-by-minute timeline
+   * frames, build order & stack progression for any archived match!
+   */
+  async fetchMatchDeepDetails(gameId, account = null, riotApiKey = '', existingMatch = null) {
+    let gameDetails = null;
+    let timelineData = null;
+
+    // 1. Prefer local LCU Match History API
+    try {
+      const [gd, tl] = await Promise.all([
+        this.lcuRequest(`/lol-match-history/v1/games/${gameId}`),
+        this.lcuRequest(`/lol-match-history/v1/game-timelines/${gameId}`).catch(() => null)
+      ]);
+      gameDetails = gd;
+      timelineData = tl;
+    } catch (lcuErr) {
+      // 2. Optional Riot Match-V5 fallback when API key is configured
+      if (riotApiKey && account?.region) {
+        const headers = { 'X-Riot-Token': riotApiKey };
+        const regional = this.getRegionalRouting(account.region);
+        const matchId = existingMatch?.matchId || `${account.region.toUpperCase()}_${gameId}`;
+        const [doc, tlDoc] = await Promise.all([
+          this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}`, { headers }),
+          this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`, { headers }).catch(() => null)
+        ]);
+        if (doc?.info) {
+          // Adapt Match-V5 info shape into LCU-like structure for unified extraction
+          gameDetails = {
+            gameDuration: doc.info.gameDuration || 1,
+            gameMode: doc.info.gameMode || 'CLASSIC',
+            queueId: doc.info.queueId || 0,
+            teams: (doc.info.teams || []).map((t) => ({
+              teamId: t.teamId,
+              win: Boolean(t.win) ? 'Win' : 'Fail',
+              baronKills: t.objectives?.baron?.kills || 0,
+              dragonKills: t.objectives?.dragon?.kills || 0,
+              riftHeraldKills: t.objectives?.riftHerald?.kills || 0,
+              hordeKills: t.objectives?.horde?.kills || 0,
+              towerKills: t.objectives?.tower?.kills || 0,
+              inhibitorKills: t.objectives?.inhibitor?.kills || 0
+            })),
+            participantIdentities: (doc.info.participants || []).map((p, i) => ({
+              participantId: p.participantId || i + 1,
+              player: {
+                gameName: p.riotIdGameName || p.summonerName || '',
+                tagLine: p.riotIdTagline || '',
+                puuid: p.puuid
+              }
+            })),
+            participants: (doc.info.participants || []).map((p, i) => ({
+              participantId: p.participantId || i + 1,
+              teamId: p.teamId,
+              championId: p.championId,
+              spell1Id: p.summoner1Id,
+              spell2Id: p.summoner2Id,
+              perks: p.perks,
+              teamPosition: p.teamPosition,
+              individualPosition: p.individualPosition,
+              stats: p
+            }))
+          };
+          timelineData = tlDoc?.info || null;
+        }
+      } else {
+        throw lcuErr;
+      }
+    }
+
+    if (!gameDetails || !Array.isArray(gameDetails.participants)) {
+      throw new Error('Detaillierte Match-Daten nicht verfügbar.');
+    }
+
+    const durationSec = gameDetails.gameDuration || existingMatch?.gameDuration || 1;
+    const mins = Math.max(1, durationSec / 60);
+    const identities = gameDetails.participantIdentities || [];
+    const participants = gameDetails.participants || [];
+    const idMap = {};
+    let myParticipantId = 1;
+    const targetPuuid = account?.puuid || null;
+    const targetChampKey = String(existingMatch?.championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    for (const ident of identities) {
+      const pl = ident.player || {};
+      idMap[ident.participantId] = {
+        name: pl.gameName ? `${pl.gameName}#${pl.tagLine || ''}` : pl.summonerName || `Player ${ident.participantId}`,
+        puuid: pl.puuid
+      };
+      if (targetPuuid && pl.puuid === targetPuuid) {
+        myParticipantId = ident.participantId;
+      }
+    }
+    if (!targetPuuid || !identities.some((i) => i.player?.puuid === targetPuuid)) {
+      const byChamp = participants.find((p) => {
+        const c = this.getChampionInfo(p.championId);
+        return String(c.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === targetChampKey;
+      });
+      if (byChamp) myParticipantId = byChamp.participantId;
+    }
+
+    const teamTotals = { 100: { kills: 0, dmg: 0 }, 200: { kills: 0, dmg: 0 } };
+    for (const p of participants) {
+      const t = teamTotals[p.teamId] || (teamTotals[p.teamId] = { kills: 0, dmg: 0 });
+      t.kills += p.stats?.kills || 0;
+      t.dmg += p.stats?.totalDamageDealtToChampions || 0;
+    }
+
+    const scoreboardPlayersRaw = participants.map((p) => {
+      const s = p.stats || {};
+      const champ = this.getChampionInfo(p.championId);
+      const ident = idMap[p.participantId] || { name: `Player ${p.participantId}` };
+      const minionCs = s.totalMinionsKilled || 0;
+      const jungleCs = s.neutralMinionsKilled || 0;
+      const cs = minionCs + jungleCs;
+      const kills = s.kills || 0;
+      const deaths = s.deaths || 0;
+      const assists = s.assists || 0;
+      const dmg = s.totalDamageDealtToChampions || 0;
+      const dmgTaken = s.totalDamageTaken || 0;
+      const teamT = teamTotals[p.teamId] || { kills: 1, dmg: 1 };
+      const items = [s.item0, s.item1, s.item2, s.item3, s.item4, s.item5]
+        .filter((id) => id && id > 0)
+        .map((id) => ({ id, icon: this.getItemIcon(id) }));
+      const trinket = s.item6 > 0 ? { id: s.item6, icon: this.getItemIcon(s.item6) } : null;
+      const spells = this.extractParticipantSpells(p);
+      const runes = this.extractParticipantRunes(p);
+
+      return {
+        participantId: p.participantId,
+        isMe: p.participantId === myParticipantId,
+        teamId: p.teamId,
+        role: this.normalizeRole(p, gameDetails.gameMode, gameDetails.queueId),
+        name: ident.name,
+        championName: champ.name,
+        championIcon: champ.icon,
+        champLevel: s.champLevel || 1,
+        win: Boolean(s.win),
+        kills,
+        deaths,
+        assists,
+        kdaRatio: Number(((kills + assists) / Math.max(1, deaths)).toFixed(2)),
+        kp: teamT.kills > 0 ? Math.round(((kills + assists) / teamT.kills) * 100) : 0,
+        dmg,
+        dmgTaken,
+        dmgShare: teamT.dmg > 0 ? Math.round((dmg / teamT.dmg) * 100) : 0,
+        cs,
+        csPerMin: Number((cs / mins).toFixed(1)),
+        gold: s.goldEarned || 0,
+        visionScore: s.visionScore || 0,
+        wardsPlaced: s.wardsPlaced || 0,
+        wardsKilled: s.wardsKilled || 0,
+        controlWards: s.visionWardsBoughtInGame || 0,
+        items,
+        trinket,
+        spells,
+        runes,
+        rawStats: s
+      };
+    });
+
+    const scoreboardPlayers = this.computeOpScores(scoreboardPlayersRaw, mins);
+
+    const meEntry = scoreboardPlayers.find((p) => p.isMe) || scoreboardPlayers[0];
+    const oppEntry = scoreboardPlayers.find((p) => p.teamId !== meEntry.teamId && p.role === meEntry.role && meEntry.role !== 'OTHER') || null;
+    const s = meEntry.rawStats || {};
+    const ext = this.extractExtendedStats(s, durationSec, meEntry.championName);
+    const { grade, insights } = this.computePostGameInsights(
+      {
+        win: meEntry.win,
+        kdaRatio: meEntry.kdaRatio,
+        deaths: meEntry.deaths,
+        csPerMin: meEntry.csPerMin,
+        cs: meEntry.cs,
+        kp: meEntry.kp,
+        visionScore: meEntry.visionScore,
+        visionPerMin: Number((meEntry.visionScore / mins).toFixed(2)),
+        dmgShare: meEntry.dmgShare,
+        damageDealt: meEntry.dmg
+      },
+      [],
+      mins
+    );
+
+    const details = {
+      ...ext,
+      kp: meEntry.kp,
+      dmgShare: meEntry.dmgShare,
+      visionPerMin: Number((meEntry.visionScore / mins).toFixed(2)),
+      grade,
+      insights
+    };
+
+    // Extract minute-by-minute timeline frames, build order (undo-aware) & skill level-up order
+    const minuteFrames = [];
+    const buildOrder = [];
+    const skillLevels = [];
+    const slotCounts = { Q: 0, W: 0, E: 0 };
+    const slotMap = { 1: 'Q', 2: 'W', 3: 'E', 4: 'R' };
+    let cumKills = 0;
+    let cumDeaths = 0;
+    let cumAssists = 0;
+
+    if (timelineData && Array.isArray(timelineData.frames)) {
+      for (const frame of timelineData.frames) {
+        const timeSec = Math.floor((frame.timestamp || 0) / 1000);
+        const minute = Math.round(timeSec / 60);
+        for (const ev of frame.events || []) {
+          if (ev.type === 'CHAMPION_KILL') {
+            if (ev.killerId === myParticipantId) cumKills++;
+            else if (ev.victimId === myParticipantId) cumDeaths++;
+            else if (Array.isArray(ev.assistingParticipantIds) && ev.assistingParticipantIds.includes(myParticipantId)) {
+              cumAssists++;
+            }
+          } else if (ev.type === 'ITEM_PURCHASED' && ev.participantId === myParticipantId && ev.itemId) {
+            buildOrder.push({
+              minute: Math.floor((ev.timestamp || 0) / 60000),
+              timeSec: Math.floor((ev.timestamp || 0) / 1000),
+              itemId: Number(ev.itemId),
+              icon: this.getItemIcon(ev.itemId)
+            });
+          } else if (ev.type === 'ITEM_UNDO' && ev.participantId === myParticipantId && ev.beforeId) {
+            const targetId = Number(ev.beforeId);
+            for (let bi = buildOrder.length - 1; bi >= 0; bi--) {
+              if (buildOrder[bi].itemId === targetId) {
+                buildOrder.splice(bi, 1);
+                break;
+              }
+            }
+          } else if (
+            ev.type === 'SKILL_LEVEL_UP' &&
+            ev.participantId === myParticipantId &&
+            ev.levelUpType !== 'EVOLVE'
+          ) {
+            const letter = slotMap[Number(ev.skillSlot)];
+            if (letter && skillLevels.length < 18) {
+              skillLevels.push(letter);
+              if (letter !== 'R' && skillLevels.length <= 13) {
+                slotCounts[letter] = (slotCounts[letter] || 0) + 1;
+              }
+            }
+          }
+        }
+        const pfMap = frame.participantFrames || {};
+        const myPf = pfMap[String(myParticipantId)] || pfMap[myParticipantId];
+        const oppPf = oppEntry ? (pfMap[String(oppEntry.participantId)] || pfMap[oppEntry.participantId]) : null;
+        if (myPf) {
+          const mCs = myPf.minionsKilled || 0;
+          const jCs = myPf.jungleMinionsKilled || 0;
+          const totCs = mCs + jCs;
+          const oppCs = oppPf ? (oppPf.minionsKilled || 0) + (oppPf.jungleMinionsKilled || 0) : null;
+          const myGold = myPf.totalGold || 0;
+          const oppGold = oppPf ? (oppPf.totalGold || 0) : null;
+          minuteFrames.push({
+            minute,
+            timeSec,
+            cs: totCs,
+            minionCs: mCs,
+            jungleCs: jCs,
+            gold: myGold,
+            xp: myPf.xp || 0,
+            level: myPf.level || 1,
+            kills: cumKills,
+            deaths: cumDeaths,
+            assists: cumAssists,
+            laneOppCs: oppCs,
+            laneOppGold: oppGold,
+            csDiff: oppCs !== null ? totCs - oppCs : null,
+            goldDiff: oppGold !== null ? myGold - oppGold : null,
+            championStats: myPf.championStats || null
+          });
+        }
+      }
+    }
+
+    // Derive skill max priority (Q > W > E) from first 13 levels
+    let skillOrder = null;
+    if (skillLevels.length > 0) {
+      const priority = ['Q', 'W', 'E'].sort((a, b) => (slotCounts[b] || 0) - (slotCounts[a] || 0));
+      skillOrder = { levels: skillLevels, priority };
+    }
+
+    // Derive lane-phase score (e.g. 57 : 43) around minute 14
+    let lanePhase = { me: 50, opp: 50 };
+    if (minuteFrames.length > 0) {
+      const target = minuteFrames.reduce((best, f) =>
+        Math.abs(f.minute - 14) < Math.abs(best.minute - 14) ? f : best
+      , minuteFrames[0]);
+      if (target && Number.isFinite(target.goldDiff)) {
+        const score = 50 + Math.round(target.goldDiff / 140) + Math.round((target.csDiff || 0) * 0.25);
+        const mePct = Math.max(15, Math.min(85, score));
+        lanePhase = { me: mePct, opp: 100 - mePct };
+      }
+    }
+
+    const cleanScoreboard = (teamId) =>
+      scoreboardPlayers
+        .filter((p) => p.teamId === teamId)
+        .map(({ rawStats, ...rest }) => rest);
+
+    const buildTeamSummary = (teamId) => {
+      const players = cleanScoreboard(teamId);
+      const rawTeam = (gameDetails.teams || []).find((t) => Number(t.teamId) === teamId) || {};
+      const winFlag = players.length > 0 ? Boolean(players[0].win) : rawTeam.win === 'Win' || rawTeam.win === true;
+      return {
+        teamId,
+        win: winFlag,
+        barons: Number(rawTeam.baronKills) || 0,
+        dragons: Number(rawTeam.dragonKills) || 0,
+        heralds: Number(rawTeam.riftHeraldKills) || 0,
+        voidgrubs: Number(rawTeam.hordeKills) || 0,
+        towers: Number(rawTeam.towerKills) || 0,
+        inhibitors: Number(rawTeam.inhibitorKills) || 0,
+        totalKills: players.reduce((acc, p) => acc + (p.kills || 0), 0),
+        totalGold: players.reduce((acc, p) => acc + (p.gold || 0), 0),
+        totalDmg: players.reduce((acc, p) => acc + (p.dmg || 0), 0),
+        totalDmgTaken: players.reduce((acc, p) => acc + (p.dmgTaken || 0), 0),
+        totalWards: players.reduce((acc, p) => acc + (p.wardsPlaced || 0), 0),
+        totalCs: players.reduce((acc, p) => acc + (p.cs || 0), 0)
+      };
+    };
+
+    const stackSummary = stackTracker.isStackChampion(meEntry.championName)
+      ? stackTracker.computeStackTimeline({
+          championName: meEntry.championName,
+          minuteFrames,
+          liveSnapshots: existingMatch?.liveSnapshots || [],
+          manualCheckpoints: existingMatch?.manualStacks || {},
+          durationSec,
+          fallbackStats: {
+            cs: meEntry.cs,
+            minionCs: ext.minionCs,
+            jungleCs: ext.jungleCs,
+            kills: meEntry.kills,
+            assists: meEntry.assists,
+            goldEarned: meEntry.gold
+          }
+        })
+      : null;
+
+    return {
+      details,
+      minuteFrames,
+      buildOrder: buildOrder.slice(0, 80),
+      skillOrder,
+      runes: meEntry.runes || null,
+      spells: meEntry.spells || [],
+      trinket: meEntry.trinket || null,
+      lanePhase,
+      opScore: meEntry.opScore,
+      opRank: meEntry.opRank,
+      opTag: meEntry.opTag,
+      scoreboard: {
+        BLUE: cleanScoreboard(100),
+        RED: cleanScoreboard(200),
+        teams: {
+          100: buildTeamSummary(100),
+          200: buildTeamSummary(200)
+        }
+      },
+      stackSummary,
+      detailsFetchedAt: Date.now()
     };
   }
 

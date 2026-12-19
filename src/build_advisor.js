@@ -111,7 +111,60 @@ const ITEM_CATALOG = {
   3110: { id: 3110, name: 'Frozen Heart', cost: 2500, type: 'legendary', stats: '65 Armor, 400 Mana, -20% Enemy Attack Speed', tags: ['armor', 'anti_auto'], components: [3082] },
   2504: { id: 2504, name: 'Kaenic Rookern', cost: 2900, type: 'legendary', stats: '400 HP, 80 MR, 18% Max HP Magic Shield', tags: ['mr'], components: [3211, 1057] },
   3065: { id: 3065, name: 'Spirit Visage', cost: 2700, type: 'legendary', stats: '400 HP, 50 MR, +25% Heal & Shield Power', tags: ['mr'], components: [3211, 3067] },
-  3143: { id: 3143, name: "Randuin's Omen", cost: 2700, type: 'legendary', stats: '350 HP, 75 Armor, -30% Crit Damage Taken', tags: ['armor', 'anti_crit'], components: [3082] }
+  3143: { id: 3143, name: "Randuin's Omen", cost: 2700, type: 'legendary', stats: '350 HP, 75 Armor, -30% Crit Damage Taken', tags: ['armor', 'anti_crit'], components: [3082] },
+
+  // Modern Season Core Items (Crit / On-Hit / AP / Tank / Bruiser / Enchanter)
+  3508: { id: 3508, name: 'Essence Reaver', cost: 2900, type: 'legendary', stats: '60 AD, 25% Crit, 15 AH, Mana Refund', components: [1037, 3133] },
+  3032: { id: 3032, name: 'Yun Tal Wildarrows', cost: 3000, type: 'legendary', stats: '55 AD, 25% AS, Scaling Crit', components: [1038] },
+  6676: { id: 6676, name: 'The Collector', cost: 3000, type: 'legendary', stats: '50 AD, 25% Crit, +10 Lethality, 5% Execute', components: [3134, 1037] },
+  6675: { id: 6675, name: 'Navori Flickerblade', cost: 2650, type: 'legendary', stats: '40% AS, 25% Crit, Cooldown Refund' },
+  3124: { id: 3124, name: "Guinsoo's Rageblade", cost: 3000, type: 'legendary', stats: '30 AD, 30 AP, 25% AS, Phantom Hit', components: [1037, 1052] },
+  3091: { id: 3091, name: "Wit's End", cost: 2800, type: 'legendary', stats: '50% AS, 45 MR, 20% Tenacity', tags: ['mr', 'tenacity'], components: [1057] },
+  3116: { id: 3116, name: "Rylai's Crystal Scepter", cost: 2600, type: 'legendary', stats: '65 AP, 400 HP, 30% Spell Slow', components: [1026] },
+  6657: { id: 6657, name: 'Rod of Ages', cost: 2600, type: 'legendary', stats: '45 AP, 350 HP, 500 Mana, Scaling Stacks', components: [1026] },
+  3004: { id: 3004, name: 'Manamune', cost: 2900, type: 'legendary', stats: '35 AD, 500 Mana, 15 AH', components: [3133] },
+  3137: { id: 3137, name: 'Cryptbloom', cost: 2850, type: 'legendary', stats: '60 AP, 30% Magic Pen, Heal Nova', tags: ['mpen'], components: [4630, 3108] },
+  4633: { id: 4633, name: 'Riftmaker', cost: 3100, type: 'legendary', stats: '70 AP, 350 HP, 15 AH, Omnivamp', components: [3108] },
+  6697: { id: 6697, name: 'Hubris', cost: 3000, type: 'legendary', stats: '60 AD, +18 Lethality, Stacking AD', components: [3134, 3133] },
+  3084: { id: 3084, name: 'Heartsteel', cost: 3000, type: 'legendary', stats: '900 HP, Scaling Max HP Proc', components: [1028] },
+  6665: { id: 6665, name: "Jak'Sho, The Protean", cost: 3200, type: 'legendary', stats: '350 HP, 45 Armor, 45 MR, Resist Scaling', tags: ['armor', 'mr'], components: [1031, 1057] },
+  3074: { id: 3074, name: 'Ravenous Hydra', cost: 3300, type: 'legendary', stats: '65 AD, 15 AH, 12% Lifesteal, Cleave', components: [3133, 1037] },
+  6631: { id: 6631, name: 'Stridebreaker', cost: 3300, type: 'legendary', stats: '40 AD, 25% AS, 450 HP, Slow Active', components: [1037] },
+  6617: { id: 6617, name: 'Moonstone Renewer', cost: 2200, type: 'legendary', stats: '25 AP, 200 HP, 20 AH, Chain Heal/Shield', components: [3067] },
+  3504: { id: 3504, name: 'Ardent Censer', cost: 2200, type: 'legendary', stats: '45 AP, Heal/Shield Power, Ally AS' },
+  2065: { id: 2065, name: "Shurelya's Battlesong", cost: 2200, type: 'legendary', stats: '50 AP, 15 AH, Team MS Active' }
+};
+
+// Champion-specific core item progressions (boots + core item IDs)
+const CHAMPION_CORE_OVERRIDES = {
+  smolder: { boots: 3158, core: [3508, 3161, 3094, 3036, 3072] },
+  nasus: { boots: 3158, core: [3078, 3110, 3065, 3053, 3075] },
+  senna: { boots: 3009, core: [3031, 3094, 3036, 3814, 3072] },
+  veigar: { boots: 3020, core: [6657, 3089, 3137, 3157, 3102] },
+  aurelionsol: { boots: 3020, core: [3116, 6653, 3135, 3157, 3089] },
+  kogmaw: { boots: 3006, core: [3153, 3124, 3085, 3091, 6665] },
+  jinx: { boots: 3006, core: [3032, 3085, 3031, 3036, 3072] },
+  caitlyn: { boots: 3006, core: [6676, 3031, 3094, 3036, 3072] },
+  ezreal: { boots: 3158, core: [3078, 3004, 6694, 3161, 3072] },
+  ahri: { boots: 3020, core: [3118, 4628, 3089, 3157, 3135] },
+  kindred: { boots: 3006, core: [6672, 3078, 3036, 3091, 3026] },
+  draven: { boots: 3006, core: [3072, 6676, 3031, 3036, 3094] },
+  sion: { boots: 3047, core: [3084, 3075, 2504, 6665, 3143] },
+  chogath: { boots: 3047, core: [3084, 3075, 2504, 4633, 6665] },
+  syndra: { boots: 3020, core: [6655, 4645, 3089, 3135, 3157] },
+  viktor: { boots: 3020, core: [2503, 6653, 3089, 3137, 3157] },
+  belveth: { boots: 3047, core: [6672, 6631, 6333, 3091, 3026] },
+  thresh: { boots: 3009, core: [3190, 3109, 3107, 3075, 3110] },
+  swain: { boots: 3020, core: [3116, 6653, 3157, 3065, 3137] },
+  bard: { boots: 3009, core: [3190, 3107, 3109, 3110, 2504] },
+  yasuo: { boots: 3006, core: [3153, 3031, 6333, 3026, 3072] },
+  yone: { boots: 3006, core: [3153, 3031, 6333, 3091, 3026] },
+  zed: { boots: 3158, core: [6697, 3142, 6694, 3814, 3026] },
+  akali: { boots: 3020, core: [3100, 4645, 3157, 3089, 3135] },
+  kayn: { boots: 3158, core: [6692, 3071, 6694, 6333, 3026] },
+  gangplank: { boots: 3158, core: [3078, 6676, 3031, 3036, 3026] },
+  zoe: { boots: 3020, core: [6655, 4645, 4628, 3089, 3135] },
+  seraphine: { boots: 3158, core: [6617, 2065, 3504, 3107, 3116] }
 };
 
 // Champion Classification Database (Damage Profile, Healer, Tank, Hard CC, Crit)
@@ -265,10 +318,36 @@ const ARCHETYPE_BUILDS = {
 class BuildAdvisor {
   constructor(ddragonVersion = '16.22.1') {
     this.ddragonVersion = ddragonVersion;
+    this.liveCatalog = {};
   }
 
   setVersion(version) {
     if (version) this.ddragonVersion = version;
+  }
+
+  loadLiveItemData(itemJson) {
+    const data = itemJson && itemJson.data ? itemJson.data : null;
+    if (!data || typeof data !== 'object') return 0;
+    let count = 0;
+    const next = {};
+    for (const [idStr, raw] of Object.entries(data)) {
+      const id = Number(idStr);
+      if (!Number.isFinite(id) || id <= 0 || !raw || typeof raw !== 'object') continue;
+      const base = ITEM_CATALOG[id] || {};
+      const fromIds = Array.isArray(raw.from)
+        ? raw.from.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v > 0)
+        : (base.components || []);
+      next[id] = {
+        ...base,
+        id,
+        name: raw.name || base.name || `Item #${id}`,
+        cost: Number.isFinite(raw.gold?.total) ? raw.gold.total : (base.cost ?? 1000),
+        components: fromIds.length > 0 ? fromIds : base.components
+      };
+      count++;
+    }
+    this.liveCatalog = next;
+    return count;
   }
 
   getItemIcon(itemId) {
@@ -277,7 +356,7 @@ class BuildAdvisor {
 
   getItemMeta(itemId) {
     const numId = Number(itemId);
-    const meta = ITEM_CATALOG[numId] || {
+    const meta = this.liveCatalog[numId] || ITEM_CATALOG[numId] || {
       id: numId,
       name: `Item #${numId}`,
       cost: 1000,
@@ -377,7 +456,7 @@ class BuildAdvisor {
       // Inspect enemy's actual purchased items if available
       const enemyItems = Array.isArray(enemy.items) ? enemy.items : [];
       for (const eq of enemyItems) {
-        const eqMeta = ITEM_CATALOG[Number(eq.itemID || eq.id)];
+        const eqMeta = this.liveCatalog[Number(eq.itemID || eq.id)] || ITEM_CATALOG[Number(eq.itemID || eq.id)];
         if (eqMeta && Array.isArray(eqMeta.tags)) {
           if (eqMeta.tags.includes('mr')) enemyStackingMr++;
           if (eqMeta.tags.includes('armor')) enemyStackingArmor++;
@@ -496,7 +575,16 @@ class BuildAdvisor {
    */
   generateRecommendations({ championName, position, currentGold = 0, ownedItems = [], enemyTeam = [] }) {
     const archetype = this.inferArchetype(championName, position);
-    const template = ARCHETYPE_BUILDS[archetype] || ARCHETYPE_BUILDS.MAGE;
+    const baseTemplate = ARCHETYPE_BUILDS[archetype] || ARCHETYPE_BUILDS.MAGE;
+    const champKey = String(championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const override = CHAMPION_CORE_OVERRIDES[champKey] || null;
+    const template = override
+      ? {
+          ...baseTemplate,
+          boots: override.boots || baseTemplate.boots,
+          core: Array.isArray(override.core) && override.core.length ? override.core : baseTemplate.core
+        }
+      : baseTemplate;
     const threatAnalysis = this.analyzeEnemyThreats(enemyTeam);
 
     // Normalize 6 inventory slots + trinket

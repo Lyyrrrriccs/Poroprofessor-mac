@@ -26,7 +26,7 @@ const roleFilters = {
   champion: 'ALL'
 };
 let currentReplaySpeed = 1.0;
-let user2dMapPreference = null; // null = auto (hide when 3D replay active), true = force show, false = force hide
+let user2dMapPreference = false; // hidden until user explicitly enables it
 
 // Built-in 2D Tactical Minimap Replay Engine State
 const replay2d = {
@@ -44,6 +44,158 @@ const replay2d = {
 // Interactive Jungle Camp Timers State (stores target expiration timestamp in ms)
 const campTimers = {};
 const epicManualOverrides = {};
+// Interactive Enemy Summoner Spell Timers State ({ [key]: expirationMs })
+const spellTimers = {};
+let hudSettings = {
+  hotkeys: {
+    toggleOverlay: 'CommandOrControl+Shift+O',
+    openHub: 'CommandOrControl+Shift+P',
+    toggleClickThrough: 'CommandOrControl+Shift+L',
+    nextMonitor: 'CommandOrControl+Shift+M'
+  },
+  hud: {
+    opacity: 0.92,
+    scale: 1.0,
+    showJungle: true,
+    showPersonal: true,
+    showBuildAdvisor: true,
+    showLiveTeams: true,
+    showStackPace: true,
+    showEnemySummoners: true,
+    positions: {}
+  }
+};
+let hudDragMode = false;
+let currentChampSelectPreset = null;
+let hudPosSaveTimer = null;
+let selectedDraftRole = 'AUTO';
+let lastChampSelectData = null;
+
+function formatAccelShort(accel) {
+  return String(accel || '')
+    .replace(/CommandOrControl/g, '⌘')
+    .replace(/Command/g, '⌘')
+    .replace(/Control/g, 'Ctrl')
+    .replace(/Shift/g, '⇧')
+    .replace(/Alt|Option/g, '⌥');
+}
+
+function applySettingsToOverlay(settings) {
+  if (!settings || typeof settings !== 'object') return;
+  hudSettings = {
+    ...hudSettings,
+    ...settings,
+    hotkeys: { ...hudSettings.hotkeys, ...(settings.hotkeys || {}) },
+    hud: {
+      ...hudSettings.hud,
+      ...(settings.hud || {}),
+      positions: { ...(settings.hud?.positions || {}) }
+    }
+  };
+  const hud = hudSettings.hud;
+  document.documentElement.style.setProperty('--hud-opacity', String(hud.opacity ?? 0.92));
+  document.documentElement.style.setProperty('--hud-scale', String(hud.scale ?? 1.0));
+
+  // Sync HUD config popover controls
+  const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+  setChk('cfgShowJungle', hud.showJungle !== false);
+  setChk('cfgShowPersonal', hud.showPersonal !== false);
+  setChk('cfgShowBuildAdvisor', hud.showBuildAdvisor !== false);
+  setChk('cfgShowLiveTeams', hud.showLiveTeams !== false);
+  setChk('cfgShowStackPace', hud.showStackPace !== false);
+  setChk('cfgShowEnemySummoners', hud.showEnemySummoners !== false);
+
+  const opPct = Math.round((hud.opacity ?? 0.92) * 100);
+  const scPct = Math.round((hud.scale ?? 1.0) * 100);
+  const opEl = document.getElementById('cfgOpacity');
+  const opVal = document.getElementById('cfgOpacityVal');
+  if (opEl) opEl.value = String(opPct);
+  if (opVal) opVal.textContent = `${opPct}%`;
+  const scEl = document.getElementById('cfgScale');
+  const scVal = document.getElementById('cfgScaleVal');
+  if (scEl) scEl.value = String(scPct);
+  if (scVal) scVal.textContent = `${scPct}%`;
+
+  // Apply widget visibility & saved drag positions
+  const visMap = {
+    jungle: hud.showJungle !== false,
+    personal: hud.showPersonal !== false,
+    buildAdvisor: hud.showBuildAdvisor !== false,
+    liveTeams: hud.showLiveTeams !== false
+  };
+  document.querySelectorAll('.hud-widget[data-widget-id]').forEach((el) => {
+    const wid = el.dataset.widgetId;
+    if (wid in visMap) {
+      el.classList.toggle('hidden', !visMap[wid]);
+    }
+    const pos = hud.positions?.[wid];
+    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
+      el.style.setProperty('--wx', `${Math.round(pos.x)}px`);
+      el.style.setProperty('--wy', `${Math.round(pos.y)}px`);
+    } else {
+      el.style.removeProperty('--wx');
+      el.style.removeProperty('--wy');
+    }
+  });
+
+  // Update dynamic hotkey pills
+  const hkO = document.getElementById('hkToggleOverlayPill');
+  if (hkO) hkO.textContent = `${formatAccelShort(hudSettings.hotkeys.toggleOverlay)} Ein/Aus`;
+  const hkL = document.getElementById('lockPill');
+  if (hkL) {
+    const curTxt = lockStatus?.textContent || 'AUS';
+    hkL.innerHTML = `${formatAccelShort(hudSettings.hotkeys.toggleClickThrough)} Click-Through: <strong id="lockStatus">${curTxt}</strong>`;
+  }
+}
+
+function saveHudPatch(patch) {
+  hudSettings.hud = { ...hudSettings.hud, ...patch };
+  applySettingsToOverlay(hudSettings);
+  window.poromac.saveSettings?.({ hud: patch }).catch(() => {});
+}
+
+function initHudDragging() {
+  document.querySelectorAll('.hud-widget[data-widget-id]').forEach((el) => {
+    enableInteractiveHover(el);
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let origX = 0;
+    let origY = 0;
+
+    el.addEventListener('mousedown', (e) => {
+      if (!hudDragMode || e.button !== 0) return;
+      e.preventDefault();
+      dragging = true;
+      const wid = el.dataset.widgetId;
+      const prev = hudSettings.hud.positions?.[wid] || { x: 0, y: 0 };
+      origX = prev.x || 0;
+      origY = prev.y || 0;
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const wid = el.dataset.widgetId;
+      const nx = Math.round(origX + (e.clientX - startX));
+      const ny = Math.round(origY + (e.clientY - startY));
+      el.style.setProperty('--wx', `${nx}px`);
+      el.style.setProperty('--wy', `${ny}px`);
+      if (!hudSettings.hud.positions) hudSettings.hud.positions = {};
+      hudSettings.hud.positions[wid] = { x: nx, y: ny };
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      clearTimeout(hudPosSaveTimer);
+      hudPosSaveTimer = setTimeout(() => {
+        window.poromac.saveSettings?.({ hud: { positions: hudSettings.hud.positions } }).catch(() => {});
+      }, 200);
+    });
+  });
+}
 
 // Smart Click-Through: Only capture clicks when the mouse is over the Top Control Bar or Jungle Camp Buttons!
 function enableInteractiveHover(el) {
@@ -62,6 +214,10 @@ enableInteractiveHover(pgAnalysisCard);
 enableInteractiveHover(pgReplayTheater);
 enableInteractiveHover(viewRoleStats);
 enableInteractiveHover(viewWaiting);
+enableInteractiveHover(document.getElementById('hudConfigPopover'));
+enableInteractiveHover(document.getElementById('champRuneBar'));
+enableInteractiveHover(document.getElementById('champDraftAdvisor'));
+initHudDragging();
 
 // Setup click handlers for Jungle Camp buttons
 document.querySelectorAll('.camp-btn').forEach((btn) => {
@@ -129,11 +285,104 @@ function updateJungleCampUI() {
   });
 }
 
-// Tick local camp countdowns every second
-setInterval(updateJungleCampUI, 1000);
+// Tick local camp & enemy summoner spell countdowns every second
+function updateSpellCooldownUI() {
+  const now = Date.now();
+  document.querySelectorAll('.spell-cd-btn').forEach((btn) => {
+    const key = btn.dataset.spellKey;
+    const ov = btn.querySelector('.spell-cd-overlay');
+    const exp = spellTimers[key];
+    if (!exp || exp <= now) {
+      delete spellTimers[key];
+      btn.classList.remove('on-cd');
+      if (ov) ov.textContent = '';
+    } else {
+      btn.classList.add('on-cd');
+      const rem = Math.ceil((exp - now) / 1000);
+      if (ov) ov.textContent = rem >= 60 ? `${Math.ceil(rem / 60)}m` : `${rem}`;
+    }
+  });
+}
+
+setInterval(() => {
+  updateJungleCampUI();
+  updateSpellCooldownUI();
+}, 1000);
 
 document.getElementById('btnAccountsHub')?.addEventListener('click', () => {
   window.poromac.openProfileWindow();
+});
+
+document.getElementById('btnOpenSettings')?.addEventListener('click', () => {
+  window.poromac.openSettings?.();
+});
+
+document.getElementById('btnHudConfig')?.addEventListener('click', () => {
+  document.getElementById('hudConfigPopover')?.classList.toggle('hidden');
+});
+
+document.getElementById('btnCloseHudConfig')?.addEventListener('click', () => {
+  document.getElementById('hudConfigPopover')?.classList.add('hidden');
+});
+
+[
+  ['cfgShowJungle', 'showJungle'],
+  ['cfgShowPersonal', 'showPersonal'],
+  ['cfgShowBuildAdvisor', 'showBuildAdvisor'],
+  ['cfgShowLiveTeams', 'showLiveTeams'],
+  ['cfgShowStackPace', 'showStackPace'],
+  ['cfgShowEnemySummoners', 'showEnemySummoners']
+].forEach(([elId, key]) => {
+  document.getElementById(elId)?.addEventListener('change', (e) => {
+    saveHudPatch({ [key]: e.target.checked });
+  });
+});
+
+document.getElementById('cfgOpacity')?.addEventListener('input', (e) => {
+  const val = Number(e.target.value) / 100;
+  saveHudPatch({ opacity: val });
+});
+
+document.getElementById('cfgScale')?.addEventListener('input', (e) => {
+  const val = Number(e.target.value) / 100;
+  saveHudPatch({ scale: val });
+});
+
+document.getElementById('btnToggleDragMode')?.addEventListener('click', (e) => {
+  hudDragMode = !hudDragMode;
+  document.body.classList.toggle('hud-drag-mode', hudDragMode);
+  e.currentTarget.classList.toggle('active', hudDragMode);
+  e.currentTarget.textContent = hudDragMode ? '✅ Verschieben beenden' : '🖐️ Widgets verschieben';
+});
+
+document.getElementById('btnResetHudLayout')?.addEventListener('click', async () => {
+  const res = await window.poromac.resetHudLayout?.();
+  if (res?.settings) applySettingsToOverlay(res.settings);
+});
+
+document.getElementById('btnImportRunes')?.addEventListener('click', async () => {
+  const fb = document.getElementById('crbFeedback');
+  if (!currentChampSelectPreset?.runePage) return;
+  const res = await window.poromac.importRunes?.(currentChampSelectPreset.runePage);
+  if (fb) {
+    fb.textContent = res?.ok ? '✅ Runen importiert!' : `⚠️ ${res?.error || 'Fehler'}`;
+    fb.classList.remove('hidden');
+    clearTimeout(fb._t);
+    fb._t = setTimeout(() => fb.classList.add('hidden'), 4000);
+  }
+});
+
+document.getElementById('btnImportSpells')?.addEventListener('click', async () => {
+  const fb = document.getElementById('crbFeedback');
+  if (!currentChampSelectPreset?.spells?.length) return;
+  const [spell1Id, spell2Id] = currentChampSelectPreset.spells;
+  const res = await window.poromac.importSpells?.({ spell1Id, spell2Id });
+  if (fb) {
+    fb.textContent = res?.ok ? '✅ Spells gesetzt!' : `⚠️ ${res?.error || 'Fehler'}`;
+    fb.classList.remove('hidden');
+    clearTimeout(fb._t);
+    fb._t = setTimeout(() => fb.classList.add('hidden'), 4000);
+  }
 });
 
 btnRoleStats?.addEventListener('click', () => {
@@ -183,7 +432,10 @@ btnPostGame?.addEventListener('click', () => {
 });
 
 btnClosePostGame?.addEventListener('click', () => {
-  user2dMapPreference = null;
+  user2dMapPreference = false;
+  replay2d.playing = false;
+  update2dTransportUI();
+  document.getElementById('btnToggle2dMap')?.classList.remove('active');
   window.poromac.openPostGame(false);
 });
 
@@ -191,6 +443,11 @@ document.getElementById('btnToggle2dMap')?.addEventListener('click', () => {
   const isCurrentlyHidden = pgReplayTheater.classList.contains('hidden');
   user2dMapPreference = isCurrentlyHidden;
   pgReplayTheater.classList.toggle('hidden', !user2dMapPreference);
+  document.getElementById('btnToggle2dMap')?.classList.toggle('active', user2dMapPreference);
+  if (!user2dMapPreference) {
+    replay2d.playing = false;
+    update2dTransportUI();
+  }
 });
 
 btnLiveMode.addEventListener('click', () => {
@@ -355,7 +612,7 @@ function init2dReplayTheater(data) {
   replay2d.mapEvents = rf.mapEvents || [];
   replay2d.durationSec = rf.durationSec || data.gameDuration || 1600;
   replay2d.timeSec = 0;
-  replay2d.playing = true; // Auto-play smoothly so the window immediately feels alive!
+  replay2d.playing = false; // Never auto-play until user clicks Play or a Key Moment
   replay2d.lastTickMs = performance.now();
 
   const mapImg = document.getElementById('theaterMapImg');
@@ -494,7 +751,11 @@ function render2dReplayFrame() {
 
 // Smooth 60fps animation loop for the 2D Replay Theater
 function replay2dLoop(nowMs) {
-  if (replay2d.playing && !viewPostGame.classList.contains('hidden')) {
+  if (
+    replay2d.playing &&
+    !viewPostGame.classList.contains('hidden') &&
+    !pgReplayTheater.classList.contains('hidden')
+  ) {
     const dtSec = Math.min(0.25, (nowMs - (replay2d.lastTickMs || nowMs)) / 1000);
     replay2d.timeSec += dtSec * replay2d.speed;
     if (replay2d.timeSec >= replay2d.durationSec) {
@@ -521,8 +782,108 @@ function updateActiveButtons(forcePostGameView, forceRoleStatsView) {
   btnLiveMode.classList.toggle('active', !forcePostGameView && !forceRoleStatsView);
 }
 
+document.querySelectorAll('#draftRoleChips .rs-chip').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedDraftRole = btn.dataset.drole || 'AUTO';
+    document.querySelectorAll('#draftRoleChips .rs-chip').forEach((b) => b.classList.toggle('active', b === btn));
+    if (lastChampSelectData) renderDraftAdvisor(lastChampSelectData);
+  });
+});
+
+function renderDraftCard(item, idx) {
+  return `
+    <div class="draft-card">
+      <div class="draft-rank">#${idx + 1}</div>
+      <img src="${item.icon || ''}" alt="${item.name || ''}" />
+      <div class="draft-card-body">
+        <div class="draft-card-top">
+          <span class="draft-champ-name">${item.name || ''}</span>
+          <span class="draft-score-pill">${item.matchPct ?? 80}% Fit</span>
+        </div>
+        <div class="draft-badge-row">
+          <span class="draft-match-badge">${item.badge || ''}</span>
+          <span style="font-size:9px;color:#94a3b8;">${item.dmg || ''}</span>
+        </div>
+        <div class="draft-reason">${item.reason || ''}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDraftAdvisor(data) {
+  const wrap = document.getElementById('champDraftAdvisor');
+  if (!wrap || !data) return;
+
+  const autoRole = data.myPosition || 'MIDDLE';
+  const effectiveRole = selectedDraftRole === 'AUTO' ? autoRole : selectedDraftRole;
+  const draft = data.draftByRole?.[effectiveRole] || data.draftRecommendations;
+  if (!draft) {
+    wrap.classList.add('hidden');
+    return;
+  }
+
+  wrap.classList.remove('hidden');
+
+  const roleLabels = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support' };
+  const autoBtn = document.querySelector('#draftRoleChips .rs-chip[data-drole="AUTO"]');
+  if (autoBtn) autoBtn.textContent = `Auto (${roleLabels[autoRole] || autoRole})`;
+
+  const metaEl = document.getElementById('draftMetaStrip');
+  if (metaEl) {
+    const pills = [];
+    pills.push(`<span class="draft-meta-pill">Rolle: <strong>${roleLabels[effectiveRole] || effectiveRole}</strong></span>`);
+    pills.push(`<span class="draft-meta-pill">Team: ${(draft.allyChamps || []).length ? draft.allyChamps.join(', ') : 'noch keine Picks'}</span>`);
+    pills.push(`<span class="draft-meta-pill">Gegner: ${(draft.enemyChamps || []).length ? draft.enemyChamps.join(', ') : 'noch keine Picks'}</span>`);
+    if ((draft.bannedChamps || []).length) {
+      pills.push(`<span class="draft-meta-pill">Bans: ${draft.bannedChamps.slice(0, 6).join(', ')}${draft.bannedChamps.length > 6 ? '…' : ''}</span>`);
+    }
+    for (const w of draft.teamWarnings || []) {
+      pills.push(`<span class="draft-meta-pill warn">${w}</span>`);
+    }
+    metaEl.innerHTML = pills.join('');
+  }
+
+  const cSub = document.getElementById('draftCounterSub');
+  if (cSub) cSub.textContent = draft.modeCounter === 'blind' ? 'Sichere Blind-Picks' : `vs ${draft.enemyChamps.length} Gegner-Pick(s)`;
+  const sSub = document.getElementById('draftSynergySub');
+  if (sSub) sSub.textContent = draft.modeSynergy === 'blind' ? 'Flexible Team-Picks' : `mit ${draft.allyChamps.length} Ally-Pick(s)`;
+
+  const cList = document.getElementById('draftCountersList');
+  if (cList) {
+    cList.innerHTML = (draft.topCounters || []).map((it, i) => renderDraftCard(it, i)).join('');
+  }
+  const sList = document.getElementById('draftSynergiesList');
+  if (sList) {
+    sList.innerHTML = (draft.topSynergies || []).map((it, i) => renderDraftCard(it, i)).join('');
+  }
+}
+
 function renderChampSelect(data) {
+  lastChampSelectData = data;
   document.getElementById('champTimer').textContent = `${data.timer || 0}s`;
+  renderDraftAdvisor(data);
+
+  // 1-Click Runes, Spells, Skill-Order & Counter/Ban Bar
+  const runeBar = document.getElementById('champRuneBar');
+  currentChampSelectPreset = data.myBuildPreset || null;
+  if (runeBar) {
+    if (data.myBuildPreset) {
+      runeBar.classList.remove('hidden');
+      const bp = data.myBuildPreset;
+      document.getElementById('crbTitle').textContent = `⚡ ${bp.championName} • ${bp.keystoneName} (${bp.summary})`;
+      document.getElementById('crbMeta').textContent = `Skill-Order: ${bp.skillOrder} • Spells: ${(bp.spellNames || []).join(' + ')} • ${bp.tips || ''}`;
+      const tags = [];
+      const bans = data.counterAdvice?.suggestedBans || bp.bans || [];
+      if (bans.length) tags.push(`<span class="crb-tag">🚫 Bans: ${bans.slice(0, 3).join(', ')}</span>`);
+      for (const note of data.counterAdvice?.teamCompNotes || []) {
+        tags.push(`<span class="crb-tag tip">💡 ${note}</span>`);
+      }
+      document.getElementById('crbTags').innerHTML = tags.join('');
+    } else {
+      runeBar.classList.add('hidden');
+    }
+  }
+
   const container = document.getElementById('teamCardsContainer');
 
   const cardsHtml = (data.myTeam || [])
@@ -611,6 +972,42 @@ function renderInGame(data) {
   document.getElementById('hudGold').textContent = `${(me.currentGold || 0).toLocaleString()} G`;
   document.getElementById('hudWardScore').textContent = `Vision Score: ${me.wardScore || 0}`;
 
+  // Lane opponent diff pill
+  const diffEl = document.getElementById('hudLaneDiff');
+  if (diffEl) {
+    if (data.laneDiff) {
+      const d = data.laneDiff;
+      const sign = d.csDiff >= 0 ? '+' : '';
+      diffEl.textContent = `vs ${d.opponentChamp}: ${sign}${d.csDiff} CS`;
+      diffEl.classList.remove('hidden');
+      diffEl.classList.toggle('behind', d.csDiff < -5);
+    } else {
+      diffEl.classList.add('hidden');
+    }
+  }
+
+  // Live Stack-Pace Widget (Stack Champions only)
+  const lspEl = document.getElementById('liveStackPaceWidget');
+  if (lspEl) {
+    const showLsp = hudSettings.hud.showStackPace !== false && Boolean(data.liveStackPace);
+    lspEl.classList.toggle('hidden', !showLsp);
+    if (showLsp && data.liveStackPace) {
+      const sp = data.liveStackPace;
+      const meta = sp.champion || {};
+      const srcTag = sp.source === 'live' ? '📡' : '~';
+      document.getElementById('lspTitle').textContent = `${meta.icon || '🔥'} ${meta.name || ''} • ${meta.passiveName || 'Stacks'}`;
+      const stEl = document.getElementById('lspStatus');
+      stEl.textContent = sp.status === 'AHEAD' ? 'AHEAD' : (sp.status === 'BEHIND' ? 'BEHIND' : 'ON PACE');
+      stEl.className = `lsp-status-pill ${sp.status === 'AHEAD' ? 'ahead' : (sp.status === 'BEHIND' ? 'behind' : '')}`;
+      document.getElementById('lspStacks').textContent = `${srcTag}${sp.currentStacks} ${meta.unit || 'Stacks'}`;
+      document.getElementById('lspRate').textContent = `${sp.stacksPerMin}/m • Ziel ${sp.targetAtNow}`;
+      document.getElementById('lspBarFill').style.width = `${Math.min(100, Math.max(4, sp.pacePct || 0))}%`;
+      const deltaSign = sp.delta >= 0 ? '+' : '';
+      const etaTxt = sp.nextMilestone ? ` • ${sp.nextMilestone} @~${sp.etaMinute ?? '?'}m` : ' • Max erreicht!';
+      document.getElementById('lspSub').textContent = `${deltaSign}${sp.delta} vs Ziel-Pace${etaTxt}`;
+    }
+  }
+
   // Epic Objective Timers (Drake, Voidgrubs/Herald, Baron)
   renderEpicTimerElement(document.getElementById('dragonTimer'), data.objectives?.dragon, 'dragon');
   renderEpicTimerElement(document.getElementById('baronTimer'), data.objectives?.baron, 'baron');
@@ -624,7 +1021,8 @@ function renderInGame(data) {
 
   updateJungleCampUI();
 
-  // Live Teams Table (with live item inventories for allies & enemies!)
+  // Live Teams Table (with live item inventories, scouting badges & clickable Summoner Spells!)
+  const showSpells = hudSettings.hud.showEnemySummoners !== false;
   const renderTeamRows = (players, isChaos) =>
     (players || [])
       .map((p) => {
@@ -637,11 +1035,34 @@ function renderInGame(data) {
           )
           .join('');
 
+        const scoutLine = p.scouting
+          ? `<div class="lp-scout-line">${p.scouting.rank || 'Unranked'} • ${p.scouting.winrate ?? 50}% WR</div>`
+          : '';
+
+        const spellsHtml =
+          showSpells && Array.isArray(p.summonerSpells) && p.summonerSpells.length > 0
+            ? `<div class="lp-spells-row">${p.summonerSpells
+                .map((sp) => {
+                  const key = `${p.championName}_${sp.name}`;
+                  const exp = spellTimers[key];
+                  const onCd = exp && exp > Date.now();
+                  const rem = onCd ? Math.ceil((exp - Date.now()) / 1000) : 0;
+                  const txt = onCd ? (rem >= 60 ? `${Math.ceil(rem / 60)}m` : `${rem}`) : '';
+                  return `<button type="button" class="spell-cd-btn ${onCd ? 'on-cd' : ''}" data-spell-key="${key}" data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}" title="${sp.name} (${sp.effectiveCdSec || sp.baseCooldown}s CD${sp.hasHaste ? ' inkl. Haste' : ''}) — Klick startet Timer">
+                    <img src="${sp.icon}" alt="${sp.name}" />
+                    <span class="spell-cd-overlay">${txt}</span>
+                  </button>`;
+                })
+                .join('')}</div>`
+            : '';
+
         return `
       <div class="live-player-row ${isChaos ? 'chaos' : ''} ${p.isDead ? 'dead' : ''}">
         <div class="lp-left">
           <div class="lp-champ">${p.championName} <span class="lp-meta">Lv.${p.level}</span></div>
+          ${scoutLine}
           <div class="lp-items-row">${miniItemsHtml}</div>
+          ${spellsHtml}
         </div>
         <div class="lp-stats">
           ${
@@ -657,6 +1078,20 @@ function renderInGame(data) {
 
   document.getElementById('orderTeamCol').innerHTML = renderTeamRows(data.teams?.ORDER, false);
   document.getElementById('chaosTeamCol').innerHTML = renderTeamRows(data.teams?.CHAOS, true);
+
+  document.querySelectorAll('.spell-cd-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.spellKey;
+      const cdSec = Number(btn.dataset.cd) || 300;
+      if (spellTimers[key] && spellTimers[key] > Date.now()) {
+        delete spellTimers[key];
+      } else {
+        spellTimers[key] = Date.now() + cdSec * 1000;
+      }
+      updateSpellCooldownUI();
+    });
+  });
 
   if (data.buildAnalysis) {
     renderBuildAdvisor(data.buildAnalysis);
@@ -887,15 +1322,17 @@ function renderPostGame(data) {
     }
   }
 
-  // Auto-hide 2D Minimap Theater when 3D Replay is actively running (for unobstructed 3D view!)
-  // or when there are no timeline frames (e.g. Offline Local .rofl mode)
+  // Show 2D Minimap Theater ONLY when explicitly enabled by the user (and not during active 3D replay)
   const has2dFrames = Boolean(data.replayFrames && data.replayFrames.frames && data.replayFrames.frames.length > 0);
+  const toggleBtn = document.getElementById('btnToggle2dMap');
   if (pgReplayTheater) {
-    let shouldShow2d = has2dFrames && !pb.active;
-    if (user2dMapPreference !== null && has2dFrames) {
-      shouldShow2d = user2dMapPreference;
-    }
+    const shouldShow2d = Boolean(user2dMapPreference) && has2dFrames && !pb.active;
     pgReplayTheater.classList.toggle('hidden', !shouldShow2d);
+    toggleBtn?.classList.toggle('active', shouldShow2d);
+    if (!shouldShow2d && replay2d.playing) {
+      replay2d.playing = false;
+      update2dTransportUI();
+    }
   }
 
   // Personal Stats Grid
@@ -952,14 +1389,7 @@ function renderPostGame(data) {
       timelineEl.querySelectorAll('.pg-moment-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const targetSec = Number(btn.dataset.jump || 0);
-          // 1. Always jump & play in PoroMac's built-in 2D Replay Window!
-          replay2d.timeSec = targetSec;
-          replay2d.playing = true;
-          replay2d.lastTickMs = performance.now();
-          update2dTransportUI();
-          render2dReplayFrame();
-
-          // 2. If 3D League Replay Engine is also running, jump + focus 3D camera on user's champion!
+          // 1. If 3D League Replay Engine is running, jump + focus 3D camera without forcing 2D player open
           if (data.replayPlayback?.active) {
             const res = await window.poromac.controlReplay({ time: targetSec, paused: false });
             const myName = data.me?.name?.split('#')[0];
@@ -969,6 +1399,16 @@ function renderPostGame(data) {
             if (res.ok) {
               showReplayFeedback(`3D-Replay zu ${formatSeconds(targetSec)} gesprungen & Kamera fokussiert!`);
             }
+          } else if (has2dFrames) {
+            // 2. Otherwise open the 2D Replay Player explicitly on user click, jump & play
+            user2dMapPreference = true;
+            pgReplayTheater?.classList.remove('hidden');
+            document.getElementById('btnToggle2dMap')?.classList.add('active');
+            replay2d.timeSec = targetSec;
+            replay2d.playing = true;
+            replay2d.lastTickMs = performance.now();
+            update2dTransportUI();
+            render2dReplayFrame();
           }
         });
       });
@@ -1184,13 +1624,24 @@ function renderRoleStats(data, refreshChampDropdown = true) {
 }
 
 window.poromac.onOverlayModeChanged((mode) => {
-  lockStatus.textContent = mode.isClickThrough ? 'AN (Gesperrt)' : 'AUS';
-  lockStatus.style.color = mode.isClickThrough ? '#34d399' : '#f0f4f8';
+  const el = document.getElementById('lockStatus');
+  if (el) {
+    el.textContent = mode.isClickThrough ? 'AN (Gesperrt)' : 'AUS';
+    el.style.color = mode.isClickThrough ? '#34d399' : '#f0f4f8';
+  }
 });
+
+if (window.poromac?.getSettings) {
+  window.poromac.getSettings().then(applySettingsToOverlay).catch(() => {});
+}
+if (window.poromac?.onSettingsUpdated) {
+  window.poromac.onSettingsUpdated(applySettingsToOverlay);
+}
 
 window.poromac.onLeagueStateUpdate((state) => {
   updateActiveButtons(state.forcePostGameView, state.forceRoleStatsView);
-  lockStatus.textContent = state.isClickThrough ? 'AN (Gesperrt)' : 'AUS';
+  const lsEl = document.getElementById('lockStatus');
+  if (lsEl) lsEl.textContent = state.isClickThrough ? 'AN (Gesperrt)' : 'AUS';
 
   if (state.connected) {
     statusBadge.textContent = `Verbunden (${state.phase})`;
@@ -1198,6 +1649,19 @@ window.poromac.onLeagueStateUpdate((state) => {
   } else {
     statusBadge.textContent = 'Warte auf LoL Client...';
     statusBadge.className = 'status-badge';
+  }
+
+  if (state.phase !== 'ChampSelect') {
+    selectedDraftRole = 'AUTO';
+    lastChampSelectData = null;
+    document.querySelectorAll('#draftRoleChips .rs-chip').forEach((b) => {
+      b.classList.toggle('active', b.dataset.drole === 'AUTO');
+    });
+  }
+
+  if (state.phase !== 'PostGame' && replay2d.playing) {
+    replay2d.playing = false;
+    update2dTransportUI();
   }
 
   if (state.phase === 'ChampSelect') {

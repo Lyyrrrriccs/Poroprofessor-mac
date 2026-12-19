@@ -1,5 +1,90 @@
 const fs = require('fs');
 const path = require('path');
+const stackTracker = require('./stack_tracker');
+const analyticsEngine = require('./analytics_engine');
+
+const DEFAULT_SETTINGS = {
+  hotkeys: {
+    toggleOverlay: 'CommandOrControl+Shift+O',
+    openHub: 'CommandOrControl+Shift+P',
+    toggleClickThrough: 'CommandOrControl+Shift+L',
+    nextMonitor: 'CommandOrControl+Shift+M'
+  },
+  autoAcceptQueue: false,
+  autoOpenPostGame: true,
+  autoImportRunes: false,
+  launchAtLogin: false,
+  language: 'de',
+  hud: {
+    opacity: 0.92,
+    scale: 1.0,
+    showJungle: true,
+    showPersonal: true,
+    showBuildAdvisor: true,
+    showLiveTeams: true,
+    showStackPace: true,
+    showEnemySummoners: true,
+    positions: {}
+  }
+};
+
+function mergeSettings(base = DEFAULT_SETTINGS, patch = {}) {
+  const b = base && typeof base === 'object' ? base : DEFAULT_SETTINGS;
+  const p = patch && typeof patch === 'object' ? patch : {};
+  const bHud = b.hud && typeof b.hud === 'object' ? b.hud : DEFAULT_SETTINGS.hud;
+  const pHud = p.hud && typeof p.hud === 'object' ? p.hud : {};
+  return {
+    ...DEFAULT_SETTINGS,
+    ...b,
+    ...p,
+    hotkeys: {
+      ...DEFAULT_SETTINGS.hotkeys,
+      ...(b.hotkeys && typeof b.hotkeys === 'object' ? b.hotkeys : {}),
+      ...(p.hotkeys && typeof p.hotkeys === 'object' ? p.hotkeys : {})
+    },
+    hud: {
+      ...DEFAULT_SETTINGS.hud,
+      ...bHud,
+      ...pHud,
+      positions: {
+        ...(bHud.positions && typeof bHud.positions === 'object' ? bHud.positions : {}),
+        ...(pHud.positions && typeof pHud.positions === 'object' ? pHud.positions : {})
+      }
+    }
+  };
+}
+
+function csvCell(val) {
+  const s = String(val ?? '');
+  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+const PRESERVED_DEEP_KEYS = [
+  'details',
+  'minuteFrames',
+  'buildOrder',
+  'scoreboard',
+  'stackSummary',
+  'manualStacks',
+  'liveSnapshots',
+  'matchNote',
+  'detailsFetchedAt',
+  'skillOrder',
+  'runes',
+  'spells',
+  'trinket',
+  'lanePhase',
+  'opScore',
+  'opRank',
+  'opTag'
+];
+
+function normChampKey(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
 
 class AccountStore {
   constructor(userDataDir) {
@@ -16,7 +101,11 @@ class AccountStore {
           selectedAccountId: parsed.selectedAccountId || null,
           riotApiKey: parsed.riotApiKey || '',
           profileCache: parsed.profileCache || {},
-          matchArchives: parsed.matchArchives || {} // { [accountId]: { [gameId]: matchObj } }
+          matchArchives: parsed.matchArchives || {}, // { [accountId]: { [gameId]: matchObj } }
+          liveTelemetryQueue: Array.isArray(parsed.liveTelemetryQueue) ? parsed.liveTelemetryQueue : [],
+          uiPrefs: parsed.uiPrefs && typeof parsed.uiPrefs === 'object' ? parsed.uiPrefs : {},
+          lpHistory: parsed.lpHistory && typeof parsed.lpHistory === 'object' ? parsed.lpHistory : {},
+          settings: mergeSettings(DEFAULT_SETTINGS, parsed.settings || {})
         };
       }
     } catch (e) {
@@ -27,16 +116,37 @@ class AccountStore {
       selectedAccountId: null,
       riotApiKey: '',
       profileCache: {},
-      matchArchives: {}
+      matchArchives: {},
+      liveTelemetryQueue: [],
+      uiPrefs: {},
+      lpHistory: {},
+      settings: mergeSettings(DEFAULT_SETTINGS, {})
     };
   }
 
   save() {
+    const payload = JSON.stringify(this.data, null, 2);
+    const tmpPath = `${this.filePath}.tmp`;
     try {
       fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-      fs.writeFileSync(this.filePath, JSON.stringify(this.data, null, 2), 'utf8');
+      fs.writeFileSync(tmpPath, payload, 'utf8');
+      try {
+        fs.renameSync(tmpPath, this.filePath);
+      } catch (_renameErr) {
+        fs.writeFileSync(this.filePath, payload, 'utf8');
+        try {
+          if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+        } catch (_unlinkErr) {
+          // ignore cleanup failure
+        }
+      }
     } catch (e) {
       console.error('Failed to save accounts:', e.message);
+      try {
+        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+      } catch (_unlinkErr) {
+        // ignore cleanup failure
+      }
     }
   }
 
@@ -47,8 +157,192 @@ class AccountStore {
       hasRiotApiKey: Boolean(this.data.riotApiKey),
       archiveCounts: Object.fromEntries(
         Object.entries(this.data.matchArchives).map(([id, map]) => [id, Object.keys(map || {}).length])
-      )
+      ),
+      uiPrefs: this.data.uiPrefs || {},
+      settings: this.getSettings()
     };
+  }
+
+  getSettings() {
+    return mergeSettings(DEFAULT_SETTINGS, this.data.settings || {});
+  }
+
+  saveSettings(patch = {}) {
+    this.data.settings = mergeSettings(this.data.settings || DEFAULT_SETTINGS, patch);
+    if (this.data.settings.hud) {
+      this.data.settings.hud.opacity = Math.max(0.45, Math.min(1.0, Number(this.data.settings.hud.opacity) || 0.92));
+      this.data.settings.hud.scale = Math.max(0.75, Math.min(1.25, Number(this.data.settings.hud.scale) || 1.0));
+    }
+    this.save();
+    return this.getSettings();
+  }
+
+  resetHudPositions() {
+    this.data.settings = mergeSettings(this.data.settings || DEFAULT_SETTINGS, {});
+    this.data.settings.hud.positions = {};
+    this.save();
+    return this.getSettings();
+  }
+
+  recordLpSnapshot(accountId, snapshot) {
+    if (!accountId || !snapshot) return [];
+    if (!this.data.lpHistory || typeof this.data.lpHistory !== 'object') {
+      this.data.lpHistory = {};
+    }
+    const prev = this.data.lpHistory[accountId] || [];
+    const next = analyticsEngine.appendLpSnapshot(prev, snapshot);
+    if (next.length !== prev.length) {
+      this.data.lpHistory[accountId] = next;
+      this.save();
+    }
+    return next;
+  }
+
+  getLpHistory(accountId) {
+    if (!accountId || !this.data.lpHistory) return [];
+    return Array.isArray(this.data.lpHistory[accountId]) ? this.data.lpHistory[accountId] : [];
+  }
+
+  exportArchivePayload() {
+    return {
+      format: 'poromac-backup-v1',
+      exportedAt: Date.now(),
+      accounts: this.data.accounts,
+      selectedAccountId: this.data.selectedAccountId,
+      matchArchives: this.data.matchArchives,
+      lpHistory: this.data.lpHistory || {},
+      uiPrefs: this.data.uiPrefs || {},
+      settings: this.getSettings()
+    };
+  }
+
+  importArchivePayload(payload) {
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Ungültige Backup-Datei (kein JSON-Objekt).');
+    }
+    let accountsAdded = 0;
+    let matchesMerged = 0;
+
+    if (Array.isArray(payload.accounts)) {
+      for (const acc of payload.accounts) {
+        if (!acc || !acc.id || !acc.riotId) continue;
+        const idx = this.data.accounts.findIndex((a) => a.id === acc.id);
+        if (idx >= 0) {
+          this.data.accounts[idx] = { ...this.data.accounts[idx], ...acc };
+        } else {
+          this.data.accounts.push(acc);
+          accountsAdded++;
+        }
+      }
+      if (!this.data.selectedAccountId && payload.selectedAccountId) {
+        this.data.selectedAccountId = payload.selectedAccountId;
+      } else if (!this.data.selectedAccountId && this.data.accounts.length > 0) {
+        this.data.selectedAccountId = this.data.accounts[0].id;
+      }
+    }
+
+    if (payload.matchArchives && typeof payload.matchArchives === 'object') {
+      for (const [accId, map] of Object.entries(payload.matchArchives)) {
+        if (!map || typeof map !== 'object') continue;
+        const incoming = Object.values(map).filter((m) => m && m.gameId);
+        if (incoming.length > 0) {
+          const { addedCount } = this.mergeMatches(accId, incoming);
+          matchesMerged += addedCount > 0 ? addedCount : incoming.length;
+        }
+      }
+    }
+
+    if (payload.lpHistory && typeof payload.lpHistory === 'object') {
+      if (!this.data.lpHistory) this.data.lpHistory = {};
+      for (const [accId, list] of Object.entries(payload.lpHistory)) {
+        if (!Array.isArray(list)) continue;
+        let current = Array.isArray(this.data.lpHistory[accId]) ? [...this.data.lpHistory[accId]] : [];
+        for (const entry of [...list].sort((a, b) => (a.ts || 0) - (b.ts || 0))) {
+          current = analyticsEngine.appendLpSnapshot(current, entry);
+        }
+        this.data.lpHistory[accId] = current;
+      }
+    }
+
+    if (payload.uiPrefs && typeof payload.uiPrefs === 'object') {
+      this.data.uiPrefs = { ...(this.data.uiPrefs || {}), ...payload.uiPrefs };
+    }
+    if (payload.settings && typeof payload.settings === 'object') {
+      this.data.settings = mergeSettings(this.data.settings || DEFAULT_SETTINGS, payload.settings);
+    }
+
+    this.save();
+    const totalMatches = Object.values(this.data.matchArchives || {}).reduce(
+      (sum, map) => sum + Object.keys(map || {}).length,
+      0
+    );
+    return { accountsAdded, matchesMerged, totalMatches };
+  }
+
+  exportMatchesCsv(accountId) {
+    const matches = this.getArchivedMatches(accountId);
+    const header = [
+      'GameID',
+      'Date',
+      'Queue',
+      'Season',
+      'Role',
+      'Champion',
+      'Result',
+      'DurationSec',
+      'Kills',
+      'Deaths',
+      'Assists',
+      'KDA',
+      'CS',
+      'CSPerMin',
+      'Damage',
+      'Gold',
+      'VisionScore',
+      'Stacks10m',
+      'Stacks15m',
+      'Stacks20m',
+      'StacksEnd',
+      'Note'
+    ];
+    const rows = [header.join(',')];
+    for (const m of matches) {
+      const dateIso = m.gameCreation ? new Date(m.gameCreation).toISOString() : '';
+      const cps = m.stackSummary?.checkpoints || {};
+      rows.push([
+        m.gameId,
+        dateIso,
+        m.queueLabel || m.queueCategory || '',
+        m.season || '',
+        m.role || '',
+        m.championName || '',
+        m.win ? 'WIN' : 'LOSS',
+        m.gameDuration || 0,
+        m.kills || 0,
+        m.deaths || 0,
+        m.assists || 0,
+        m.kdaRatio || 0,
+        m.cs || 0,
+        m.csPerMin || 0,
+        m.damageDealt || 0,
+        m.goldEarned || 0,
+        m.visionScore || 0,
+        cps['10']?.stacks ?? '',
+        cps['15']?.stacks ?? '',
+        cps['20']?.stacks ?? '',
+        cps.end?.stacks ?? '',
+        m.matchNote || ''
+      ].map(csvCell).join(','));
+    }
+    return rows.join('\n');
+  }
+
+  saveUiPrefs(patch = {}) {
+    if (patch && typeof patch === 'object') {
+      this.data.uiPrefs = { ...(this.data.uiPrefs || {}), ...patch };
+      this.save();
+    }
+    return this.data.uiPrefs || {};
   }
 
   getRiotApiKey() {
@@ -104,6 +398,7 @@ class AccountStore {
     this.data.accounts = this.data.accounts.filter((a) => a.id !== accountId);
     delete this.data.profileCache[accountId];
     delete this.data.matchArchives[accountId];
+    if (this.data.lpHistory) delete this.data.lpHistory[accountId];
     if (this.data.selectedAccountId === accountId) {
       this.data.selectedAccountId = this.data.accounts[0]?.id || null;
     }
@@ -127,7 +422,8 @@ class AccountStore {
 
   /**
    * Permanently merges new matches into the account's archive (keyed by gameId)
-   * so historical matches across Seasons, Years & Months are never lost!
+   * so historical matches across Seasons, Years & Months AND all saved deep stats /
+   * manual stack checkpoints / live telemetry snapshots are never lost!
    */
   mergeMatches(accountId, incomingMatches = []) {
     if (!this.data.matchArchives[accountId]) {
@@ -136,13 +432,62 @@ class AccountStore {
     const archive = this.data.matchArchives[accountId];
     let addedCount = 0;
 
+    const queue = Array.isArray(this.data.liveTelemetryQueue) ? this.data.liveTelemetryQueue : [];
+    const consumedSessionIds = new Set();
+
     for (const m of incomingMatches) {
       if (!m || !m.gameId) continue;
       const key = String(m.gameId);
-      if (!archive[key]) {
+      const existing = archive[key];
+      if (!existing) {
         addedCount++;
       }
-      archive[key] = { ...archive[key], ...m };
+
+      const merged = { ...(existing || {}), ...m };
+      if (existing) {
+        for (const deepKey of PRESERVED_DEEP_KEYS) {
+          if (existing[deepKey] !== undefined && (m[deepKey] === undefined || m[deepKey] === null)) {
+            merged[deepKey] = existing[deepKey];
+          }
+        }
+      }
+
+      // Attach any recorded Live-API telemetry snapshots matching champion & timeframe
+      if (!merged.liveSnapshots && queue.length > 0 && merged.championName && merged.gameCreation) {
+        const mChamp = normChampKey(merged.championName);
+        const matchTime = Number(merged.gameCreation) || 0;
+        const hit = queue.find((sess) => {
+          if (!sess || consumedSessionIds.has(sess.sessionId)) return false;
+          if (normChampKey(sess.championName) !== mChamp) return false;
+          const diffMs = Math.abs(matchTime - (Number(sess.startedAt) || 0));
+          return diffMs <= 90 * 60 * 1000;
+        });
+        if (hit && Array.isArray(hit.snapshots) && hit.snapshots.length > 0) {
+          merged.liveSnapshots = hit.snapshots;
+          consumedSessionIds.add(hit.sessionId);
+        }
+      }
+
+      // Keep compact stackSummary up to date for Stack Champions
+      if (stackTracker.isStackChampion(merged.championName)) {
+        merged.isStackChampion = true;
+        if (!merged.stackSummary || merged.manualStacks || merged.liveSnapshots) {
+          merged.stackSummary = stackTracker.computeStackTimeline({
+            championName: merged.championName,
+            minuteFrames: merged.minuteFrames || [],
+            liveSnapshots: merged.liveSnapshots || [],
+            manualCheckpoints: merged.manualStacks || {},
+            durationSec: merged.gameDuration || 0,
+            fallbackStats: merged
+          });
+        }
+      }
+
+      archive[key] = merged;
+    }
+
+    if (consumedSessionIds.size > 0) {
+      this.data.liveTelemetryQueue = queue.filter((s) => s && !consumedSessionIds.has(s.sessionId));
     }
 
     this.save();
@@ -152,9 +497,132 @@ class AccountStore {
     };
   }
 
+  getArchivedMatch(accountId, gameId) {
+    const archive = this.data.matchArchives[accountId] || {};
+    return archive[String(gameId)] || null;
+  }
+
+  saveMatchDetails(accountId, gameId, detailsPayload = {}) {
+    if (!this.data.matchArchives[accountId]) {
+      this.data.matchArchives[accountId] = {};
+    }
+    const key = String(gameId);
+    const prev = this.data.matchArchives[accountId][key] || { gameId };
+    const updated = {
+      ...prev,
+      details: detailsPayload.details || prev.details || null,
+      minuteFrames: Array.isArray(detailsPayload.minuteFrames) ? detailsPayload.minuteFrames : (prev.minuteFrames || []),
+      buildOrder: Array.isArray(detailsPayload.buildOrder) ? detailsPayload.buildOrder : (prev.buildOrder || []),
+      scoreboard: detailsPayload.scoreboard || prev.scoreboard || null,
+      skillOrder: detailsPayload.skillOrder || prev.skillOrder || null,
+      runes: detailsPayload.runes || prev.runes || null,
+      spells: Array.isArray(detailsPayload.spells) ? detailsPayload.spells : (prev.spells || null),
+      trinket: detailsPayload.trinket !== undefined ? detailsPayload.trinket : (prev.trinket || null),
+      lanePhase: detailsPayload.lanePhase || prev.lanePhase || null,
+      opScore: detailsPayload.opScore !== undefined ? detailsPayload.opScore : (prev.opScore ?? null),
+      opRank: detailsPayload.opRank !== undefined ? detailsPayload.opRank : (prev.opRank ?? null),
+      opTag: detailsPayload.opTag !== undefined ? detailsPayload.opTag : (prev.opTag ?? null),
+      detailsFetchedAt: detailsPayload.detailsFetchedAt || Date.now()
+    };
+
+    if (stackTracker.isStackChampion(updated.championName)) {
+      updated.isStackChampion = true;
+      updated.stackSummary = stackTracker.computeStackTimeline({
+        championName: updated.championName,
+        minuteFrames: updated.minuteFrames || [],
+        liveSnapshots: updated.liveSnapshots || [],
+        manualCheckpoints: updated.manualStacks || {},
+        durationSec: updated.gameDuration || 0,
+        fallbackStats: updated
+      });
+    } else if (detailsPayload.stackSummary !== undefined) {
+      updated.stackSummary = detailsPayload.stackSummary;
+    }
+
+    this.data.matchArchives[accountId][key] = updated;
+    this._syncMatchIntoProfileCache(accountId, updated);
+    this.save();
+    return updated;
+  }
+
+  saveMatchStackCheckpoints(accountId, gameId, { manualStacks, matchNote } = {}) {
+    if (!this.data.matchArchives[accountId]) {
+      this.data.matchArchives[accountId] = {};
+    }
+    const key = String(gameId);
+    const prev = this.data.matchArchives[accountId][key];
+    if (!prev) {
+      throw new Error(`Match ${gameId} nicht im Archiv gefunden.`);
+    }
+
+    const updated = { ...prev };
+    if (manualStacks !== undefined) {
+      updated.manualStacks = stackTracker.normalizeManualCheckpoints(manualStacks);
+    }
+    if (typeof matchNote === 'string') {
+      updated.matchNote = matchNote.slice(0, 300);
+    }
+
+    if (stackTracker.isStackChampion(updated.championName)) {
+      updated.isStackChampion = true;
+      updated.stackSummary = stackTracker.computeStackTimeline({
+        championName: updated.championName,
+        minuteFrames: updated.minuteFrames || [],
+        liveSnapshots: updated.liveSnapshots || [],
+        manualCheckpoints: updated.manualStacks || {},
+        durationSec: updated.gameDuration || 0,
+        fallbackStats: updated
+      });
+    }
+
+    this.data.matchArchives[accountId][key] = updated;
+    this._syncMatchIntoProfileCache(accountId, updated);
+    this.save();
+    return updated;
+  }
+
+  recordLiveGameSession(session) {
+    if (!session || !session.sessionId || !session.championName) return;
+    if (!Array.isArray(this.data.liveTelemetryQueue)) {
+      this.data.liveTelemetryQueue = [];
+    }
+    const idx = this.data.liveTelemetryQueue.findIndex((s) => s && s.sessionId === session.sessionId);
+    const clean = {
+      sessionId: String(session.sessionId),
+      championName: String(session.championName),
+      gameMode: String(session.gameMode || 'CLASSIC'),
+      startedAt: Number(session.startedAt) || Date.now(),
+      snapshots: Array.isArray(session.snapshots) ? session.snapshots.slice(0, 90) : []
+    };
+    if (idx >= 0) {
+      this.data.liveTelemetryQueue[idx] = clean;
+    } else {
+      this.data.liveTelemetryQueue.push(clean);
+      if (this.data.liveTelemetryQueue.length > 15) {
+        this.data.liveTelemetryQueue = this.data.liveTelemetryQueue.slice(-15);
+      }
+    }
+    this.save();
+  }
+
+  _syncMatchIntoProfileCache(accountId, updatedMatch) {
+    const cached = this.data.profileCache[accountId];
+    if (!cached || !Array.isArray(cached.matches)) return;
+    const idx = cached.matches.findIndex((m) => String(m.gameId) === String(updatedMatch.gameId));
+    if (idx >= 0) {
+      cached.matches[idx] = updatedMatch;
+    }
+  }
+
   getArchivedMatches(accountId) {
     const archive = this.data.matchArchives[accountId] || {};
     return Object.values(archive).sort((a, b) => (b.gameCreation || 0) - (a.gameCreation || 0));
+  }
+
+  getMatchesMissingDetails(accountId, limit = 40) {
+    return this.getArchivedMatches(accountId)
+      .filter((m) => m && m.gameId && !m.detailsFetchedAt)
+      .slice(0, Math.max(0, Number(limit) || 40));
   }
 
   cacheProfile(accountId, profile) {
@@ -176,4 +644,4 @@ class AccountStore {
   }
 }
 
-module.exports = { AccountStore };
+module.exports = { AccountStore, DEFAULT_SETTINGS };

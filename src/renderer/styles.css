@@ -2134,3 +2134,500 @@ kbd {
   border-radius: 50%;
   object-fit: cover;
 }
+
+/* =========================================================================
+ * v0.3.0: HUD Config Popover, Drag Mode, Champ Select Runes, Stack Pace,
+ *         Live Scouting Badges & Clickable Summoner Spell Cooldowns
+ * ========================================================================= */
+:root {
+  --hud-opacity: 0.92;
+  --hud-scale: 1;
+}
+
+.hud-widget {
+  opacity: var(--hud-opacity);
+  transform: translate(var(--wx, 0px), var(--wy, 0px)) scale(var(--hud-scale));
+  transform-origin: top left;
+}
+
+body.hud-drag-mode .hud-widget {
+  cursor: move !important;
+  outline: 1.5px dashed rgba(10, 200, 185, 0.85);
+  outline-offset: 2px;
+  pointer-events: auto !important;
+}
+
+.hud-config-popover {
+  position: fixed;
+  top: 62px;
+  right: 22px;
+  width: 280px;
+  padding: 12px 14px;
+  background: rgba(13, 18, 30, 0.94);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(200, 170, 110, 0.45);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+  z-index: 260;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.hud-cfg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--accent-gold);
+}
+
+.hud-cfg-checks {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 5px;
+}
+
+.hud-cfg-checks label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.hud-cfg-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 8px;
+}
+
+.hud-cfg-sliders label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  color: #cbd5e1;
+}
+
+.hud-cfg-sliders input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--accent-blue);
+}
+
+.hud-cfg-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.hud-cfg-actions .btn-chip {
+  flex: 1;
+  justify-content: center;
+}
+
+/* Champ Select 1-Click Rune & Counter Bar */
+.champ-rune-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  background: rgba(16, 24, 40, 0.78);
+  border: 1px solid rgba(10, 200, 185, 0.42);
+  border-radius: 12px;
+}
+
+.crb-left {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.crb-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #5eead4;
+}
+
+.crb-meta {
+  font-size: 11px;
+  color: #e2e8f0;
+}
+
+.crb-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.crb-tag {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde68a;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.crb-tag.tip {
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.crb-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.crb-feedback {
+  font-size: 10.5px;
+  color: #34d399;
+  font-weight: 700;
+}
+
+/* Lane Diff Pill */
+.lane-diff-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 99px;
+  margin-left: 6px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+}
+
+.lane-diff-pill.behind {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
+/* Live Stack-Pace Widget */
+.stack-pace-widget {
+  position: fixed;
+  top: 204px;
+  right: 16px;
+  width: 280px;
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.lsp-status-pill {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+}
+
+.lsp-status-pill.behind {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+}
+
+.lsp-status-pill.ahead {
+  background: rgba(245, 158, 11, 0.25);
+  color: #fde68a;
+}
+
+.lsp-main-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 4px 0 6px;
+}
+
+.lsp-main-row strong {
+  font-size: 16px;
+  color: #fde68a;
+}
+
+.lsp-main-row span {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.lsp-bar-bg {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.lsp-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #f59e0b, #34d399);
+  transition: width 0.25s ease;
+}
+
+.lsp-sub {
+  margin-top: 5px;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+/* Live Scouting Badge & Summoner Spell Cooldown Buttons */
+.lp-scout-line {
+  font-size: 9px;
+  color: #93c5fd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lp-spells-row {
+  display: flex;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.spell-cd-btn {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0f172a;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.spell-cd-btn img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.spell-cd-btn.on-cd img {
+  filter: grayscale(1) brightness(0.45);
+}
+
+.spell-cd-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7.5px;
+  font-weight: 900;
+  color: #fef08a;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* =========================================================================
+ * Champ Select Draft Advisor: Top 3 Counter & Top 3 Synergy Picks
+ * ========================================================================= */
+#viewChampSelect {
+  max-height: calc(100vh - 86px);
+  overflow-y: auto;
+}
+
+.champ-draft-advisor {
+  margin-bottom: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(12, 18, 30, 0.84);
+  border: 1px solid rgba(200, 170, 110, 0.36);
+  backdrop-filter: blur(14px);
+}
+
+.draft-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+
+.draft-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.45px;
+  color: var(--accent-gold);
+}
+
+.draft-role-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.draft-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 9px;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.draft-meta-pill {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.draft-meta-pill.warn {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.draft-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.draft-col {
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 8px 9px;
+}
+
+.draft-col.counter {
+  border-top: 2px solid #f87171;
+}
+
+.draft-col.synergy {
+  border-top: 2px solid #34d399;
+}
+
+.draft-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  margin-bottom: 7px;
+  color: #f1f5f9;
+}
+
+.draft-col.counter .draft-col-head span {
+  color: #fca5a5;
+}
+
+.draft-col.synergy .draft-col-head span {
+  color: #6ee7b7;
+}
+
+.draft-col-head small {
+  font-weight: 600;
+  color: #94a3b8;
+  font-size: 9.5px;
+}
+
+.draft-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.draft-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.draft-rank {
+  font-size: 10px;
+  font-weight: 900;
+  width: 20px;
+  text-align: center;
+  color: var(--accent-gold);
+  flex-shrink: 0;
+}
+
+.draft-card img {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+}
+
+.draft-card-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.draft-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.draft-champ-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.draft-score-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(10, 200, 185, 0.2);
+  color: #5eead4;
+  flex-shrink: 0;
+}
+
+.draft-col.counter .draft-score-pill {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+}
+
+.draft-col.synergy .draft-score-pill {
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+}
+
+.draft-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.draft-match-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(200, 170, 110, 0.18);
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.draft-reason {
+  font-size: 9.5px;
+  color: #cbd5e1;
+  line-height: 1.25;
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

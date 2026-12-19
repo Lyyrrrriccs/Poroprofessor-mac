@@ -33,6 +33,31 @@ contextBridge.exposeInMainWorld('poromac', {
   fetchAccountProfile: (payload) => ipcRenderer.invoke('accounts-fetch-profile', payload),
   syncAllAccounts: () => ipcRenderer.invoke('accounts-sync-all'),
   setRiotApiKey: (apiKey) => ipcRenderer.invoke('accounts-set-riot-key', apiKey),
+  getMatchDetails: (payload) => ipcRenderer.invoke('match-get-details', payload),
+  saveMatchStacks: (payload) => ipcRenderer.invoke('match-save-stacks', payload),
+  saveUiPrefs: (patch) => ipcRenderer.invoke('accounts-save-ui-prefs', patch),
+  getSettings: () => ipcRenderer.invoke('settings-get'),
+  saveSettings: (patch) => ipcRenderer.invoke('settings-save', patch),
+  resetHudLayout: () => ipcRenderer.invoke('settings-reset-hud'),
+  onSettingsUpdated: (callback) => {
+    ipcRenderer.on('settings-updated', (_event, data) => callback(data));
+  },
+  openSettings: () => {
+    ipcRenderer.send('open-settings');
+  },
+  onOpenSettingsModal: (callback) => {
+    ipcRenderer.on('open-settings-modal', () => callback());
+  },
+  importRunes: (runePage) => ipcRenderer.invoke('lcu-import-runes', runePage),
+  importSpells: (payload) => ipcRenderer.invoke('lcu-import-spells', payload),
+  exportArchiveJson: () => ipcRenderer.invoke('archive-export-json'),
+  exportMatchesCsv: (payload) => ipcRenderer.invoke('archive-export-csv', payload),
+  importArchiveJson: () => ipcRenderer.invoke('archive-import-json'),
+  checkForUpdates: () => ipcRenderer.invoke('app-check-updates'),
+  openExternal: (url) => ipcRenderer.invoke('app-open-external', url),
+  onMatchDetailsHydrated: (callback) => {
+    ipcRenderer.on('match-details-hydrated', (_event, data) => callback(data));
+  },
   onAccountsSyncUpdate: (callback) => {
     ipcRenderer.on('accounts-sync-update', (_event, data) => callback(data));
   },

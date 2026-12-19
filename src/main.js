@@ -1,15 +1,21 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const https = require('https');
 const { LcuConnector } = require('./lcu_connector');
 const { AccountStore } = require('./account_store');
+const stackTracker = require('./stack_tracker');
+const analyticsEngine = require('./analytics_engine');
 
 let overlayWindow = null;
 let profileWindow = null;
+let tray = null;
 let accountStore = null;
 let isClickThrough = true;
 let isVisible = true;
 let currentDisplayIndex = 0;
 let forcePostGameView = false;
+let dismissedEndOfGame = false;
 let forceRoleStatsView = false;
 let selectedPostGameId = null;
 let cachedPostGame = null;
@@ -17,8 +23,324 @@ let cachedRoleStats = null;
 let cachedRoleStatsTime = 0;
 let isSyncingAllAccounts = false;
 let hasSyncedOnLcuConnect = false;
+let lastAutoImportedChampKey = null;
 let pollTick = 0;
+let activeLiveSession = null;
+const hydratingAccounts = new Set();
 const connector = new LcuConnector();
+
+function getAssetsDir() {
+  return path.join(__dirname, '..', 'assets');
+}
+
+function compareSemver(a, b) {
+  const pa = String(a || '0.0.0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0.0.0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+    if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+  }
+  return 0;
+}
+
+function checkForUpdates() {
+  const currentVersion = app.getVersion() || '0.3.0';
+  return new Promise((resolve) => {
+    const req = https.request(
+      'https://api.github.com/repos/Lyyrrrriccs/Poroprofessor-mac/releases/latest',
+      {
+        method: 'GET',
+        headers: {
+          'User-Agent': `PoroMac/${currentVersion}`,
+          Accept: 'application/vnd.github+json'
+        },
+        timeout: 6000
+      },
+      (res) => {
+        let raw = '';
+        res.on('data', (chunk) => (raw += chunk));
+        res.on('end', () => {
+          try {
+            if (res.statusCode < 200 || res.statusCode >= 300) {
+              return resolve({ ok: false, currentVersion, error: `GitHub HTTP ${res.statusCode}` });
+            }
+            const json = JSON.parse(raw);
+            const latestTag = json.tag_name || json.name || '';
+            const latestVersion = String(latestTag).replace(/^v/i, '');
+            const updateAvailable = compareSemver(latestVersion, currentVersion) > 0;
+            resolve({
+              ok: true,
+              currentVersion,
+              latestVersion,
+              latestTag,
+              updateAvailable,
+              releaseUrl: json.html_url || 'https://github.com/Lyyrrrriccs/Poroprofessor-mac/releases',
+              releaseName: json.name || latestTag
+            });
+          } catch (err) {
+            resolve({ ok: false, currentVersion, error: err.message });
+          }
+        });
+      }
+    );
+    req.on('error', (err) => resolve({ ok: false, currentVersion, error: err.message }));
+    req.on('timeout', () => {
+      req.destroy();
+      resolve({ ok: false, currentVersion, error: 'Zeitüberschreitung beim Update-Check' });
+    });
+    req.end();
+  });
+}
+
+function broadcastSettings(settings) {
+  const payload = settings || accountStore.getSettings();
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('settings-updated', payload);
+  }
+  if (profileWindow && !profileWindow.isDestroyed()) {
+    profileWindow.webContents.send('settings-updated', payload);
+  }
+}
+
+function applyLaunchAtLogin(settings) {
+  try {
+    if (process.platform === 'darwin' || process.platform === 'win32') {
+      app.setLoginItemSettings({
+        openAtLogin: Boolean(settings?.launchAtLogin)
+      });
+    }
+  } catch (_e) {
+    // Non-fatal in dev builds
+  }
+}
+
+function registerConfiguredHotkeys() {
+  try {
+    globalShortcut.unregisterAll();
+  } catch (_e) {}
+  const hk = accountStore?.getSettings()?.hotkeys || {};
+  const bindings = [
+    [hk.toggleOverlay || 'CommandOrControl+Shift+O', () => toggleOverlayVisibility()],
+    [hk.openHub || 'CommandOrControl+Shift+P', () => openProfileWindow()],
+    [hk.toggleClickThrough || 'CommandOrControl+Shift+L', () => setClickThrough(!isClickThrough)],
+    [hk.nextMonitor || 'CommandOrControl+Shift+M', () => moveOverlayToDisplay(currentDisplayIndex + 1)]
+  ];
+  const failed = [];
+  for (const [accel, handler] of bindings) {
+    if (!accel) continue;
+    try {
+      const ok = globalShortcut.register(accel, handler);
+      if (!ok) failed.push(accel);
+    } catch (_e) {
+      failed.push(accel);
+    }
+  }
+  return { failed };
+}
+
+function updateTrayMenu() {
+  if (!tray) return;
+  const menu = Menu.buildFromTemplate([
+    { label: `PoroMac v${app.getVersion() || '0.3.0'}`, enabled: false },
+    { type: 'separator' },
+    {
+      label: isVisible ? 'Overlay ausblenden' : 'Overlay anzeigen',
+      click: () => toggleOverlayVisibility()
+    },
+    {
+      label: isClickThrough ? 'Click-Through: AN (Gesperrt)' : 'Click-Through: AUS',
+      click: () => setClickThrough(!isClickThrough)
+    },
+    { type: 'separator' },
+    {
+      label: 'Accounts & Stats Hub öffnen',
+      click: () => openProfileWindow()
+    },
+    {
+      label: 'Einstellungen öffnen',
+      click: () => openSettingsInProfileWindow()
+    },
+    {
+      label: 'Alle Accounts synchronisieren',
+      click: () => syncAllAccountsInBackground('tray').catch(() => {})
+    },
+    {
+      label: 'Nach Updates suchen',
+      click: async () => {
+        const res = await checkForUpdates();
+        if (profileWindow && !profileWindow.isDestroyed()) {
+          openSettingsInProfileWindow();
+        } else {
+          dialog.showMessageBox({
+            type: 'info',
+            title: 'PoroMac Update-Check',
+            message: res.ok
+              ? (res.updateAvailable
+                  ? `Neue Version verfügbar: v${res.latestVersion} (aktuell: v${res.currentVersion})`
+                  : `Du nutzt die neueste Version (v${res.currentVersion}).`)
+              : `Update-Check fehlgeschlagen: ${res.error}`
+          }).catch(() => {});
+        }
+      }
+    },
+    { type: 'separator' },
+    {
+      label: 'Beenden',
+      click: () => app.quit()
+    }
+  ]);
+  tray.setContextMenu(menu);
+}
+
+function createTray() {
+  try {
+    const assetsDir = getAssetsDir();
+    const trayPath = process.platform === 'darwin'
+      ? path.join(assetsDir, 'trayTemplate.png')
+      : path.join(assetsDir, 'tray.png');
+    let img = nativeImage.createEmpty();
+    if (fs.existsSync(trayPath)) {
+      img = nativeImage.createFromPath(trayPath);
+      if (process.platform === 'darwin' && !img.isEmpty()) {
+        img.setTemplateImage(true);
+      }
+    }
+    tray = new Tray(img);
+    if (img.isEmpty() && process.platform === 'darwin') {
+      tray.setTitle('❄️');
+    }
+    tray.setToolTip('PoroMac — League of Legends Overlay');
+    tray.on('click', () => {
+      if (process.platform === 'win32') {
+        openProfileWindow();
+      } else {
+        updateTrayMenu();
+      }
+    });
+    updateTrayMenu();
+  } catch (err) {
+    console.warn('Tray init skipped:', err.message);
+  }
+}
+
+function openSettingsInProfileWindow() {
+  openProfileWindow();
+  if (profileWindow && !profileWindow.isDestroyed()) {
+    const send = () => {
+      if (profileWindow && !profileWindow.isDestroyed()) {
+        profileWindow.webContents.send('open-settings-modal');
+      }
+    };
+    if (profileWindow.webContents.isLoading()) {
+      profileWindow.webContents.once('did-finish-load', send);
+    } else {
+      send();
+    }
+  }
+}
+
+function attachAnalyticsToProfile(accountId, profile, { recordLp = false } = {}) {
+  if (!profile) return profile;
+  if (recordLp && profile.soloQueue && profile.soloQueue.tier && profile.soloQueue.tier !== 'UNRANKED') {
+    accountStore.recordLpSnapshot(accountId, { queue: 'SOLO', ...profile.soloQueue });
+  }
+  if (recordLp && profile.flexQueue && profile.flexQueue.tier && profile.flexQueue.tier !== 'UNRANKED') {
+    accountStore.recordLpSnapshot(accountId, { queue: 'FLEX', ...profile.flexQueue });
+  }
+  const lpHistory = accountStore.getLpHistory(accountId);
+  const matches = Array.isArray(profile.matches) ? profile.matches : [];
+  return {
+    ...profile,
+    lpHistory,
+    sessionStats: {
+      SOLO: analyticsEngine.computeSessionStats(matches, lpHistory, 12, 'SOLO'),
+      FLEX: analyticsEngine.computeSessionStats(matches, lpHistory, 12, 'FLEX')
+    },
+    stackBenchmarks: analyticsEngine.computeStackBenchmarks(matches),
+    duoSynergy: analyticsEngine.computeDuoSynergy(matches, profile.riotId || '')
+  };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function flushActiveLiveSession({ triggerSync = false } = {}) {
+  if (!activeLiveSession || !accountStore) return;
+  const session = activeLiveSession;
+  const byMin = { ...(session.snapshotsByMin || {}) };
+  if (session.latestSnapshot && typeof session.latestSnapshot.minute === 'number') {
+    byMin[session.latestSnapshot.minute] = session.latestSnapshot;
+  }
+  const snapshots = Object.values(byMin).sort((a, b) => a.minute - b.minute);
+  if (snapshots.length > 0) {
+    accountStore.recordLiveGameSession({
+      sessionId: session.sessionId,
+      championName: session.championName,
+      gameMode: session.gameMode,
+      startedAt: session.startedAt,
+      snapshots
+    });
+  }
+  activeLiveSession = null;
+  if (triggerSync) {
+    setTimeout(() => {
+      syncAllAccountsInBackground('match-ended').catch(() => {});
+    }, 4000);
+  }
+}
+
+async function backfillMissingMatchDetails(account) {
+  if (!account || !account.id || !accountStore || hydratingAccounts.has(account.id)) return;
+  const missing = accountStore.getMatchesMissingDetails(account.id, 30);
+  if (!missing.length) return;
+
+  hydratingAccounts.add(account.id);
+  let hydratedCount = 0;
+  let consecutiveFailures = 0;
+
+  try {
+    for (let i = 0; i < missing.length; i++) {
+      const m = missing[i];
+      const riotApiKey = accountStore.getRiotApiKey();
+      try {
+        const deep = await connector.fetchMatchDeepDetails(m.gameId, account, riotApiKey, m);
+        const saved = accountStore.saveMatchDetails(account.id, m.gameId, deep);
+        hydratedCount++;
+        consecutiveFailures = 0;
+
+        const remaining = missing.length - (i + 1);
+        if (profileWindow && !profileWindow.isDestroyed()) {
+          profileWindow.webContents.send('match-details-hydrated', {
+            accountId: account.id,
+            match: saved,
+            remaining,
+            hydratedCount
+          });
+        }
+        if (i < missing.length - 1) {
+          await sleep(riotApiKey ? 650 : 250);
+        }
+      } catch (err) {
+        consecutiveFailures++;
+        const msg = String(err?.message || '').toLowerCase();
+        const isConnOrLimitErr =
+          msg.includes('econnrefused') ||
+          msg.includes('nicht erreichbar') ||
+          msg.includes('not running') ||
+          msg.includes('429') ||
+          msg.includes('403') ||
+          msg.includes('401') ||
+          msg.includes('rate limit');
+        if (isConnOrLimitErr || consecutiveFailures >= 2) {
+          break;
+        }
+      }
+    }
+  } finally {
+    hydratingAccounts.delete(account.id);
+  }
+}
 
 async function syncSingleAccount(account) {
   const riotApiKey = accountStore.getRiotApiKey();
@@ -26,10 +348,11 @@ async function syncSingleAccount(account) {
 
   // Permanently merge fetched matches into local archive (never loses older seasons/years/months!)
   const { addedCount, allMatches } = accountStore.mergeMatches(account.id, freshProfile.matches || []);
-  const mergedProfile = connector.buildAccountProfileSummary({
+  const mergedProfileRaw = connector.buildAccountProfileSummary({
     ...freshProfile,
     matches: allMatches
   });
+  const mergedProfile = attachAnalyticsToProfile(account.id, mergedProfileRaw, { recordLp: true });
 
   accountStore.updateAccountMeta(account.id, {
     puuid: mergedProfile.puuid,
@@ -39,6 +362,9 @@ async function syncSingleAccount(account) {
     lastSyncedAt: Date.now()
   });
   accountStore.cacheProfile(account.id, mergedProfile);
+
+  // Non-blocking background hydration for any matches missing deep stats / timelines
+  backfillMissingMatchDetails(account).catch(() => {});
 
   return { profile: mergedProfile, addedCount };
 }
@@ -184,12 +510,14 @@ function openProfileWindow() {
     return;
   }
 
+  const iconPath = path.join(getAssetsDir(), 'icon.png');
   profileWindow = new BrowserWindow({
-    width: 1140,
-    height: 760,
-    minWidth: 900,
-    minHeight: 620,
+    width: 1180,
+    height: 780,
+    minWidth: 920,
+    minHeight: 640,
     title: 'PoroMac — Accounts, Stats & Match History',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
     backgroundColor: '#0b0f19',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 14 } : undefined,
@@ -221,6 +549,7 @@ function toggleOverlayVisibility() {
     overlayWindow.moveTop();
     isVisible = true;
   }
+  updateTrayMenu();
 }
 
 function setClickThrough(enabled) {
@@ -234,6 +563,7 @@ function setClickThrough(enabled) {
   overlayWindow.webContents.send('overlay-mode-changed', {
     isClickThrough
   });
+  updateTrayMenu();
 }
 
 async function pollLeagueState() {
@@ -301,6 +631,51 @@ async function pollLeagueState() {
   // 1. Check if an active Live Match is running on Port 2999
   try {
     const liveData = await connector.getLiveGameData();
+    try {
+      const ap = liveData.activePlayer || {};
+      const gt = Number(liveData.gameTime) || 0;
+      const minMark = Math.floor(gt / 60);
+      if (ap.championName && gt >= 5) {
+        if (!activeLiveSession || activeLiveSession.championName !== ap.championName || gt + 20 < activeLiveSession.lastGameTime) {
+          if (activeLiveSession) {
+            flushActiveLiveSession({ triggerSync: false });
+          }
+          activeLiveSession = {
+            sessionId: `live_${Date.now()}`,
+            championName: ap.championName,
+            gameMode: liveData.gameMode || 'CLASSIC',
+            startedAt: Date.now() - Math.round(gt * 1000),
+            lastGameTime: gt,
+            snapshotsByMin: {},
+            latestSnapshot: null
+          };
+        }
+        const snap = {
+          minute: minMark,
+          gameTimeSec: Math.round(gt),
+          cs: ap.creepScore || 0,
+          kills: ap.kills || 0,
+          deaths: ap.deaths || 0,
+          assists: ap.assists || 0,
+          gold: ap.currentGold || 0,
+          level: ap.level || 1,
+          championStats: ap.championStats || null
+        };
+        activeLiveSession.lastGameTime = gt;
+        activeLiveSession.latestSnapshot = snap;
+        if (!activeLiveSession.snapshotsByMin[minMark]) {
+          activeLiveSession.snapshotsByMin[minMark] = snap;
+          accountStore.recordLiveGameSession({
+            sessionId: activeLiveSession.sessionId,
+            championName: activeLiveSession.championName,
+            gameMode: activeLiveSession.gameMode,
+            startedAt: activeLiveSession.startedAt,
+            snapshots: Object.values(activeLiveSession.snapshotsByMin).sort((a, b) => a.minute - b.minute)
+          });
+        }
+      }
+    } catch (e) {}
+    dismissedEndOfGame = false;
     overlayWindow.webContents.send('league-state-update', {
       connected: true,
       forcePostGameView: false,
@@ -309,7 +684,10 @@ async function pollLeagueState() {
     });
     return;
   } catch (e) {
-    // Port 2999 not responding yet or not in an active match
+    // Port 2999 not responding yet or match just ended
+    if (activeLiveSession) {
+      flushActiveLiveSession({ triggerSync: true });
+    }
   }
 
   // 2. Check League Client (LCU) Gameflow Phase
@@ -322,9 +700,23 @@ async function pollLeagueState() {
       syncAllAccountsInBackground('lcu-connected').catch(() => {});
     }
 
+    if (phase === 'ReadyCheck' && accountStore?.getSettings()?.autoAcceptQueue) {
+      await connector.checkAndAutoAcceptReadyCheck();
+    }
+
     if (phase === 'ChampSelect') {
       cachedPostGame = null; // Invalidate cache for next match
+      dismissedEndOfGame = false;
       const champSelectData = await connector.getChampSelectData();
+      if (
+        accountStore?.getSettings()?.autoImportRunes &&
+        champSelectData.myBuildPreset?.runePage &&
+        champSelectData.sessionKey &&
+        champSelectData.sessionKey !== lastAutoImportedChampKey
+      ) {
+        lastAutoImportedChampKey = champSelectData.sessionKey;
+        connector.importRunePage(champSelectData.myBuildPreset.runePage).catch(() => {});
+      }
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
         forcePostGameView: false,
@@ -340,23 +732,27 @@ async function pollLeagueState() {
       if (pollTick % 6 === 0) {
         syncAllAccountsInBackground('post-game').catch(() => {});
       }
-      try {
-        const postGameData = await getOrRefreshPostGame(selectedPostGameId);
-        overlayWindow.webContents.send('league-state-update', {
-          connected: true,
-          forcePostGameView: false,
-          isClickThrough,
-          ...postGameData
-        });
-        return;
-      } catch (e) {
-        // Stats still processing on Riot servers, fall through to waiting state
+      const allowAutoOpen = accountStore?.getSettings()?.autoOpenPostGame !== false;
+      if (allowAutoOpen && !dismissedEndOfGame) {
+        try {
+          const postGameData = await getOrRefreshPostGame(selectedPostGameId);
+          overlayWindow.webContents.send('league-state-update', {
+            connected: true,
+            forcePostGameView: false,
+            isClickThrough,
+            ...postGameData
+          });
+          return;
+        } catch (e) {
+          // Stats still processing on Riot servers, fall through to waiting state
+        }
       }
     }
 
     // Fallback if LCU reports InProgress / GameStart while Port 2999 is still initializing (Loading Screen)
     if (phase === 'InProgress' || phase === 'GameStart') {
       cachedPostGame = null;
+      dismissedEndOfGame = false;
       const fallbackData = await connector.getLcuInProgressFallback();
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
@@ -410,34 +806,19 @@ async function getOrRefreshPostGame(gameId) {
 app.whenReady().then(() => {
   accountStore = new AccountStore(app.getPath('userData'));
   createOverlayWindow();
-
-  // Global Hotkeys for macOS / Windows
-  // Command+Shift+O -> Show / Hide Overlay
-  globalShortcut.register('CommandOrControl+Shift+O', () => {
-    toggleOverlayVisibility();
-  });
-
-  // Command+Shift+P -> Open / Focus Accounts & Stats Profile Window
-  globalShortcut.register('CommandOrControl+Shift+P', () => {
-    openProfileWindow();
-  });
-
-  // Command+Shift+L -> Lock / Unlock Click-Through Mode (so clicks pass into LoL)
-  globalShortcut.register('CommandOrControl+Shift+L', () => {
-    setClickThrough(!isClickThrough);
-  });
-
-  // Command+Shift+M -> Move overlay to next monitor (Multi-Monitor support)
-  globalShortcut.register('CommandOrControl+Shift+M', () => {
-    moveOverlayToDisplay(currentDisplayIndex + 1);
-  });
+  createTray();
+  applyLaunchAtLogin(accountStore.getSettings());
+  registerConfiguredHotkeys();
 
   // IPC handlers from Renderer UI
   ipcMain.on('open-post-game', (_event, open) => {
     forcePostGameView = Boolean(open);
     if (forcePostGameView) {
+      dismissedEndOfGame = false;
       forceRoleStatsView = false;
       cachedPostGame = null;
+    } else {
+      dismissedEndOfGame = true;
     }
     pollLeagueState();
   });
@@ -532,6 +913,10 @@ app.whenReady().then(() => {
     return accountStore.getState();
   });
 
+  ipcMain.handle('accounts-save-ui-prefs', (_event, patch) => {
+    return { ok: true, uiPrefs: accountStore.saveUiPrefs(patch) };
+  });
+
   ipcMain.handle('accounts-add', (_event, payload) => {
     try {
       const account = accountStore.addAccount(payload);
@@ -578,16 +963,125 @@ app.whenReady().then(() => {
     } catch (err) {
       const cached = accountStore.getCachedProfile(account.id);
       if (cached) {
+        const enriched = attachAnalyticsToProfile(account.id, cached, { recordLp: false });
         return {
           ok: true,
           fromCache: true,
-          warning: `${err.message} — zeige dauerhaft gespeichertes Match-Archiv (${cached.matches?.length || 0} Spiele).`,
-          profile: cached,
+          warning: `${err.message} — zeige dauerhaft gespeichertes Match-Archiv (${enriched.matches?.length || 0} Spiele).`,
+          profile: enriched,
           state: accountStore.getState()
         };
       }
       return { ok: false, error: err.message };
     }
+  });
+
+  // Settings, Hotkeys, HUD Layout, LCU Import, Backups & Updates IPC
+  ipcMain.handle('settings-get', () => accountStore.getSettings());
+
+  ipcMain.handle('settings-save', (_event, patch = {}) => {
+    const updated = accountStore.saveSettings(patch);
+    let hotkeyRes = { failed: [] };
+    if (patch && patch.hotkeys) {
+      hotkeyRes = registerConfiguredHotkeys();
+    }
+    if (patch && 'launchAtLogin' in patch) {
+      applyLaunchAtLogin(updated);
+    }
+    broadcastSettings(updated);
+    return { ok: true, settings: updated, failedHotkeys: hotkeyRes.failed };
+  });
+
+  ipcMain.handle('settings-reset-hud', () => {
+    const updated = accountStore.resetHudPositions();
+    broadcastSettings(updated);
+    return { ok: true, settings: updated };
+  });
+
+  ipcMain.on('open-settings', () => {
+    openSettingsInProfileWindow();
+  });
+
+  ipcMain.handle('lcu-import-runes', async (_event, runePage) => {
+    try {
+      return await connector.importRunePage(runePage);
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('lcu-import-spells', async (_event, { spell1Id, spell2Id } = {}) => {
+    try {
+      return await connector.setChampSelectSummonerSpells(spell1Id, spell2Id);
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('archive-export-json', async () => {
+    try {
+      const targetWin = profileWindow && !profileWindow.isDestroyed() ? profileWindow : overlayWindow;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const { canceled, filePath } = await dialog.showSaveDialog(targetWin, {
+        title: 'PoroMac Backup exportieren',
+        defaultPath: `poromac-backup-${dateStr}.json`,
+        filters: [{ name: 'JSON Backup', extensions: ['json'] }]
+      });
+      if (canceled || !filePath) return { ok: false, canceled: true };
+      fs.writeFileSync(filePath, JSON.stringify(accountStore.exportArchivePayload(), null, 2), 'utf8');
+      return { ok: true, filePath };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('archive-export-csv', async (_event, { accountId } = {}) => {
+    try {
+      const state = accountStore.getState();
+      const targetId = accountId || state.selectedAccountId;
+      if (!targetId) return { ok: false, error: 'Kein Account ausgewählt.' };
+      const targetWin = profileWindow && !profileWindow.isDestroyed() ? profileWindow : overlayWindow;
+      const safeName = targetId.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const { canceled, filePath } = await dialog.showSaveDialog(targetWin, {
+        title: 'Match-Historie als CSV exportieren',
+        defaultPath: `poromac-matches-${safeName}.csv`,
+        filters: [{ name: 'CSV Tabelle', extensions: ['csv'] }]
+      });
+      if (canceled || !filePath) return { ok: false, canceled: true };
+      fs.writeFileSync(filePath, accountStore.exportMatchesCsv(targetId), 'utf8');
+      return { ok: true, filePath };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('archive-import-json', async () => {
+    try {
+      const targetWin = profileWindow && !profileWindow.isDestroyed() ? profileWindow : overlayWindow;
+      const { canceled, filePaths } = await dialog.showOpenDialog(targetWin, {
+        title: 'PoroMac Backup importieren',
+        properties: ['openFile'],
+        filters: [{ name: 'JSON Backup', extensions: ['json'] }]
+      });
+      if (canceled || !filePaths || !filePaths[0]) return { ok: false, canceled: true };
+      const raw = fs.readFileSync(filePaths[0], 'utf8');
+      const payload = JSON.parse(raw);
+      const summary = accountStore.importArchivePayload(payload);
+      broadcastSettings(accountStore.getSettings());
+      return { ok: true, ...summary, state: accountStore.getState() };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('app-check-updates', async () => checkForUpdates());
+
+  ipcMain.handle('app-open-external', async (_event, url) => {
+    if (typeof url === 'string' && /^https:\/\//i.test(url)) {
+      await shell.openExternal(url);
+      return { ok: true };
+    }
+    return { ok: false, error: 'Nur HTTPS-Links erlaubt.' };
   });
 
   ipcMain.handle('accounts-sync-all', async () => {
@@ -600,6 +1094,85 @@ app.whenReady().then(() => {
       syncAllAccountsInBackground('api-key-updated').catch(() => {});
     }
     return { ...res, state: accountStore.getState() };
+  });
+
+  ipcMain.handle('match-get-details', async (_event, { accountId, gameId, forceRefresh = false } = {}) => {
+    const state = accountStore.getState();
+    const account = state.accounts.find((a) => a.id === accountId) || null;
+    const existing = accountStore.getArchivedMatch(accountId, gameId);
+
+    if (existing && existing.detailsFetchedAt && !forceRefresh) {
+      let out = existing;
+      if (stackTracker.isStackChampion(existing.championName)) {
+        out = {
+          ...existing,
+          isStackChampion: true,
+          stackSummary: stackTracker.computeStackTimeline({
+            championName: existing.championName,
+            minuteFrames: existing.minuteFrames || [],
+            liveSnapshots: existing.liveSnapshots || [],
+            manualCheckpoints: existing.manualStacks || {},
+            durationSec: existing.gameDuration || 0,
+            fallbackStats: existing
+          })
+        };
+      }
+      return { ok: true, fromArchive: true, match: out };
+    }
+
+    try {
+      const deep = await connector.fetchMatchDeepDetails(
+        gameId,
+        account,
+        accountStore.getRiotApiKey(),
+        existing
+      );
+      const saved = accountStore.saveMatchDetails(accountId, gameId, deep);
+      return { ok: true, fromArchive: false, match: saved };
+    } catch (err) {
+      if (existing) {
+        const mins = Math.max(1, (Number(existing.gameDuration) || 1) / 60);
+        const dmg = Number(existing.damageDealt) || 0;
+        const gold = Number(existing.goldEarned) || 0;
+        const stackSummary = stackTracker.isStackChampion(existing.championName)
+          ? stackTracker.computeStackTimeline({
+              championName: existing.championName,
+              minuteFrames: existing.minuteFrames || [],
+              liveSnapshots: existing.liveSnapshots || [],
+              manualCheckpoints: existing.manualStacks || {},
+              durationSec: existing.gameDuration || 0,
+              fallbackStats: existing
+            })
+          : null;
+        return {
+          ok: true,
+          fromArchive: true,
+          warning: `Live-Timeline nicht erreichbar (${err.message}) — zeige gespeicherte Archiv-Daten.`,
+          match: {
+            ...existing,
+            details: existing.details || {
+              dpm: Math.round(dmg / mins),
+              gpm: Math.round(gold / mins),
+              dmgPerGold: gold > 0 ? Number((dmg / gold).toFixed(2)) : 0,
+              visionPerMin: Number(((existing.visionScore || 0) / mins).toFixed(2)),
+              grade: existing.win ? 'A' : 'B',
+              insights: []
+            },
+            stackSummary
+          }
+        };
+      }
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('match-save-stacks', (_event, { accountId, gameId, manualStacks, matchNote } = {}) => {
+    try {
+      const updated = accountStore.saveMatchStackCheckpoints(accountId, gameId, { manualStacks, matchNote });
+      return { ok: true, match: updated };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
   });
 
   ipcMain.on('quit-app', () => {

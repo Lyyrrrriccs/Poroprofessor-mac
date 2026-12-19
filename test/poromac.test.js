@@ -1,0 +1,368 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const { AccountStore } = require('../src/account_store');
+const stackTracker = require('../src/stack_tracker');
+const runeRecommender = require('../src/rune_recommender');
+const { BuildAdvisor } = require('../src/build_advisor');
+const analyticsEngine = require('../src/analytics_engine');
+const draftAdvisor = require('../src/draft_advisor');
+
+test('AccountStore: atomic save, settings deep-merge, HUD reset, LP dedupe & JSON/CSV backup', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-v030-'));
+  try {
+    const store = new AccountStore(dir);
+    const acc = store.addAccount({ riotId: 'Tobias#EUW', region: 'EUW1', label: 'Main' });
+
+    // Settings deep-merge & resetHudPositions
+    const s1 = store.saveSettings({
+      autoAcceptQueue: true,
+      hotkeys: { toggleOverlay: 'CommandOrControl+Alt+O' },
+      hud: { opacity: 0.8, positions: { jungle: { x: 40, y: 20 } } }
+    });
+    assert.equal(s1.autoAcceptQueue, true);
+    assert.equal(s1.hotkeys.toggleOverlay, 'CommandOrControl+Alt+O');
+    assert.equal(s1.hotkeys.openHub, 'CommandOrControl+Shift+P'); // preserved
+    assert.equal(s1.hud.opacity, 0.8);
+    assert.deepEqual(s1.hud.positions.jungle, { x: 40, y: 20 });
+
+    const s2 = store.resetHudPositions();
+    assert.deepEqual(s2.hud.positions, {});
+    assert.equal(s2.hud.opacity, 0.8);
+
+    // LP snapshots deduplication
+    store.recordLpSnapshot(acc.id, { queue: 'SOLO', tier: 'GOLD', division: 'II', lp: 45, wins: 10, losses: 8, ts: 1000 });
+    store.recordLpSnapshot(acc.id, { queue: 'SOLO', tier: 'GOLD', division: 'II', lp: 45, wins: 10, losses: 8, ts: 2000 });
+    store.recordLpSnapshot(acc.id, { queue: 'SOLO', tier: 'GOLD', division: 'II', lp: 68, wins: 11, losses: 8, ts: 3000 });
+    assert.equal(store.getLpHistory(acc.id).length, 2);
+
+    // Matches & backup export/import
+    store.setRiotApiKey('RGAPI-secret-should-not-export');
+    store.mergeMatches(acc.id, [
+      { gameId: 5001, gameCreation: 1700000000000, championName: 'Smolder', win: true, kills: 8, deaths: 2, assists: 5, cs: 210, csPerMin: 8.4, gameDuration: 1500, role: 'BOTTOM' }
+    ]);
+    store.saveMatchStackCheckpoints(acc.id, 5001, { manualStacks: { '15': 148 }, matchNote: 'Strong lane' });
+
+    const backup = store.exportArchivePayload();
+    assert.equal(backup.format, 'poromac-backup-v1');
+    assert.equal('riotApiKey' in backup, false);
+
+    // Import into fresh store
+    const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-v030-imp-'));
+    try {
+      const store2 = new AccountStore(dir2);
+      const summary = store2.importArchivePayload(backup);
+      assert.equal(summary.accountsAdded, 1);
+      assert.equal(summary.totalMatches, 1);
+      const m = store2.getArchivedMatch(acc.id, 5001);
+      assert.equal(m.manualStacks['15'], 148);
+      assert.equal(m.matchNote, 'Strong lane');
+      assert.equal(store2.getLpHistory(acc.id).length, 2);
+      const csv = store2.exportMatchesCsv(acc.id);
+      assert.ok(csv.includes('Stacks15m'));
+      assert.ok(csv.includes('Smolder'));
+      assert.ok(csv.includes('148'));
+      assert.ok(csv.includes('Strong lane'));
+      assert.equal(fs.existsSync(path.join(dir2, 'poromac-accounts.json.tmp')), false);
+    } finally {
+      fs.rmSync(dir2, { recursive: true, force: true });
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('stack_tracker: timeline priority and live stack pace status/ETA', () => {
+  const tl = stackTracker.computeStackTimeline({
+    championName: 'Smolder',
+    durationSec: 1500,
+    manualCheckpoints: { '15': 145 },
+    fallbackStats: { cs: 200, kills: 5, assists: 5 }
+  });
+  assert.equal(tl.checkpoints['15'].stacks, 145);
+  assert.equal(tl.checkpoints['15'].source, 'manual');
+
+  const ahead = stackTracker.computeLiveStackPace({
+    championName: 'Smolder',
+    gameTimeSec: 900, // 15m -> target 125
+    cs: 155,
+    kills: 5,
+    assists: 4
+  });
+  assert.ok(ahead);
+  assert.equal(ahead.champion.id, 'Smolder');
+  assert.equal(ahead.targetAtNow, 125);
+  assert.equal(ahead.status, 'AHEAD');
+  assert.equal(ahead.nextMilestone, 225);
+  assert.ok(ahead.etaMinute > 15);
+
+  const nonStack = stackTracker.computeLiveStackPace({ championName: 'Ahri', gameTimeSec: 600, cs: 80 });
+  assert.equal(nonStack, null);
+});
+
+test('rune_recommender: curated presets, unknown fallback & counter advice', () => {
+  for (const name of ['Smolder', 'Nasus', 'Ahri', 'Senna']) {
+    const p = runeRecommender.getChampionBuildPreset(name);
+    assert.equal(p.curated, true, `${name} should be curated`);
+    assert.equal(p.runePage.selectedPerkIds.length, 9);
+    assert.equal(p.spells.length, 2);
+    assert.ok(p.skillOrder.includes('>'));
+  }
+
+  const fb = runeRecommender.getChampionBuildPreset('UnknownHeroXYZ', 'BOTTOM');
+  assert.equal(fb.curated, false);
+  assert.equal(fb.runePage.selectedPerkIds.length, 9);
+
+  const advice = runeRecommender.getCounterAndBanAdvice({
+    myChampName: 'Smolder',
+    myRole: 'BOTTOM',
+    enemyTeamChamps: ['Soraka', 'Ornn', 'Sion', 'Nautilus', 'Leona'],
+    userTopChampions: ['Ahri']
+  });
+  assert.ok(advice.suggestedBans.includes('Caitlyn'));
+  assert.ok(advice.teamCompNotes.some((n) => n.includes('Anti-Heal')));
+  assert.ok(advice.teamCompNotes.some((n) => n.includes('Anti-Tank')));
+  assert.ok(advice.teamCompNotes.some((n) => n.includes('Tenacity')));
+});
+
+test('build_advisor: live Data Dragon override & Smolder core progression', () => {
+  const advisor = new BuildAdvisor('16.22.1');
+  const loaded = advisor.loadLiveItemData({
+    data: {
+      3508: { name: 'Essence Reaver Live', gold: { total: 2950 }, from: [1037, 3133] }
+    }
+  });
+  assert.equal(loaded, 1);
+  assert.equal(advisor.getItemMeta(3508).cost, 2950);
+  assert.equal(advisor.getItemMeta(3508).name, 'Essence Reaver Live');
+
+  const rec = advisor.generateRecommendations({
+    championName: 'Smolder',
+    position: 'BOTTOM',
+    currentGold: 1500,
+    ownedItems: [],
+    enemyTeam: [{ championName: 'Jinx', kills: 1, deaths: 1, assists: 0 }]
+  });
+  assert.ok(rec.nextItems.some((it) => it.id === 3508 || it.id === 3161 || it.id === 3158));
+});
+
+test('analytics_engine: rank score, session delta, stack benchmarks & duo synergy', () => {
+  assert.equal(analyticsEngine.computeRankScore('GOLD', 'II', 50), 1450);
+  assert.ok(analyticsEngine.computeRankScore('EMERALD', 'IV', 0) > analyticsEngine.computeRankScore('PLATINUM', 'I', 99));
+
+  const now = Date.now();
+  let hist = [];
+  hist = analyticsEngine.appendLpSnapshot(hist, { queue: 'SOLO', tier: 'GOLD', division: 'II', lp: 40, wins: 5, losses: 5, ts: now - 3600_000 * 14 });
+  hist = analyticsEngine.appendLpSnapshot(hist, { queue: 'SOLO', tier: 'GOLD', division: 'I', lp: 10, wins: 8, losses: 6, ts: now - 600_000 });
+  const matches = [
+    {
+      gameId: 1,
+      gameCreation: now - 3600_000 * 2,
+      championName: 'Smolder',
+      win: true,
+      stackSummary: { champion: { passiveName: 'Dragon Practice', unit: 'Stacks', icon: '🐉' }, checkpoints: { '10': { stacks: 70 }, '15': { stacks: 120 }, '20': { stacks: 200 }, end: { stacks: 260 } } },
+      scoreboard: {
+        BLUE: [
+          { name: 'Tobias#EUW', isMe: true, kills: 10, deaths: 2, assists: 5 },
+          { name: 'BestDuo#EUW', isMe: false, kills: 2, deaths: 1, assists: 14 }
+        ],
+        RED: []
+      }
+    },
+    {
+      gameId: 2,
+      gameCreation: now - 3600_000,
+      championName: 'Smolder',
+      win: true,
+      stackSummary: { champion: { passiveName: 'Dragon Practice', unit: 'Stacks', icon: '🐉' }, checkpoints: { '10': { stacks: 84 }, '15': { stacks: 150 }, '20': { stacks: 230 }, end: { stacks: 290 } } },
+      scoreboard: {
+        BLUE: [
+          { name: 'Tobias#EUW', isMe: true, kills: 12, deaths: 1, assists: 6 },
+          { name: 'BestDuo#EUW', isMe: false, kills: 3, deaths: 2, assists: 15 }
+        ],
+        RED: []
+      }
+    }
+  ];
+
+  const session = analyticsEngine.computeSessionStats(matches, hist, 12, 'SOLO');
+  assert.equal(session.games, 2);
+  assert.equal(session.wins, 2);
+  assert.equal(session.lpDelta, 70);
+
+  const benches = analyticsEngine.computeStackBenchmarks(matches);
+  assert.equal(benches.length, 1);
+  assert.equal(benches[0].avgAt15, 135);
+  assert.equal(benches[0].bestEnd, 290);
+  assert.equal(benches[0].trendDelta, 30);
+
+  const duos = analyticsEngine.computeDuoSynergy(matches, 'Tobias#EUW');
+  assert.equal(duos.length, 1);
+  assert.equal(duos[0].name, 'BestDuo#EUW');
+  assert.equal(duos[0].winrate, 100);
+});
+
+test('draft_advisor: top 3 counter, top 3 synergy, exclusions, AP balance & empty lobby', () => {
+  // Support counter vs hook lanes
+  const supVsHooks = draftAdvisor.recommendDraftPicks({
+    myRole: 'UTILITY',
+    enemyChamps: ['Blitzcrank', 'Nautilus']
+  });
+  assert.equal(supVsHooks.topCounters.length, 3);
+  assert.ok(supVsHooks.topCounters.some((c) => ['Morgana', 'Braum', 'Alistar'].includes(c.name)));
+
+  // Mid counter vs mobile assassins
+  const midVsMob = draftAdvisor.recommendDraftPicks({
+    myRole: 'MIDDLE',
+    enemyChamps: ['Yasuo', 'Akali']
+  });
+  assert.equal(midVsMob.topCounters.length, 3);
+  assert.ok(midVsMob.topCounters.some((c) => ['Vex', 'Lissandra', 'Galio', 'Malzahar'].includes(c.name)));
+
+  // Top counter vs tanks
+  const topVsTanks = draftAdvisor.recommendDraftPicks({
+    myRole: 'TOP',
+    enemyChamps: ['Sion', 'Ornn']
+  });
+  assert.equal(topVsTanks.topCounters.length, 3);
+  assert.ok(topVsTanks.topCounters.some((c) => ['Gwen', 'Vayne', 'Mordekaiser', 'Fiora'].includes(c.name)));
+
+  // Mid synergy with knockup allies
+  const midKnockup = draftAdvisor.recommendDraftPicks({
+    myRole: 'MIDDLE',
+    allyChamps: ['Malphite', 'Diana']
+  });
+  assert.equal(midKnockup.topSynergies.length, 3);
+  assert.ok(midKnockup.topSynergies.some((c) => ['Yasuo', 'Orianna'].includes(c.name)));
+
+  // Support synergy with Kog'Maw
+  const supKog = draftAdvisor.recommendDraftPicks({
+    myRole: 'UTILITY',
+    allyChamps: ["Kog'Maw"]
+  });
+  assert.ok(supKog.topSynergies.some((c) => ['Lulu', 'Milio', 'Braum'].includes(c.name)));
+
+  // Bot synergy with Nautilus & Leona
+  const botEngage = draftAdvisor.recommendDraftPicks({
+    myRole: 'BOTTOM',
+    allyChamps: ['Nautilus', 'Leona']
+  });
+  assert.ok(botEngage.topSynergies.some((c) => ['Samira', "Kai'Sa"].includes(c.name)));
+
+  // Exclusions: banned, ally, enemy must never be suggested
+  const excl = draftAdvisor.recommendDraftPicks({
+    myRole: 'MIDDLE',
+    allyChamps: ['Malphite', 'Yasuo'],
+    enemyChamps: ['Akali', 'Zed'],
+    bannedChamps: ['Vex', 'Lissandra', 'Orianna']
+  });
+  const allSuggested = [...excl.topCounters, ...excl.topSynergies].map((c) => c.name);
+  for (const forbidden of ['Malphite', 'Yasuo', 'Akali', 'Zed', 'Vex', 'Lissandra', 'Orianna']) {
+    assert.equal(allSuggested.includes(forbidden), false, `${forbidden} must be excluded`);
+  }
+
+  // Damage balance warning when >= 2 AD allies & 0 AP allies
+  const adHeavy = draftAdvisor.recommendDraftPicks({
+    myRole: 'MIDDLE',
+    allyChamps: ['Darius', 'Lee Sin', 'Jinx']
+  });
+  assert.ok(adHeavy.teamWarnings.some((w) => w.includes('AP-Pick')));
+  assert.ok(adHeavy.topSynergies.some((c) => c.dmg === 'AP'));
+
+  // Empty lobby blind fallback
+  const empty = draftAdvisor.recommendDraftPicks({ myRole: 'MIDDLE' });
+  assert.equal(empty.modeCounter, 'blind');
+  assert.equal(empty.modeSynergy, 'blind');
+  assert.equal(empty.topCounters.length, 3);
+  assert.equal(empty.topSynergies.length, 3);
+
+  // All-roles helper
+  const allRoles = draftAdvisor.recommendDraftPicksForAllRoles({ allyChamps: ['Ornn'], enemyChamps: ['Sion'] });
+  for (const r of ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY']) {
+    assert.equal(allRoles[r].topCounters.length, 3);
+    assert.equal(allRoles[r].topSynergies.length, 3);
+  }
+});
+
+test('lcu_connector: computeOpScores, extractParticipantRunes (LCU & Match-V5) & AccountStore deep keys', () => {
+  const { LcuConnector } = require('../src/lcu_connector');
+
+  // 1. computeOpScores ranks 1..10, highest winner = MVP, highest loser = ACE
+  const fakePlayers = Array.from({ length: 10 }, (_, i) => ({
+    participantId: i + 1,
+    win: i < 5,
+    kdaRatio: i === 2 ? 9.5 : (i === 6 ? 7.2 : 1.5 + i * 0.2),
+    kp: i === 2 ? 75 : (i === 6 ? 68 : 35),
+    dmgShare: i === 2 ? 34 : (i === 6 ? 32 : 15),
+    csPerMin: i === 2 ? 8.8 : 5.5,
+    visionScore: i === 2 ? 32 : 14,
+    rawStats: { damageDealtToObjectives: i === 2 ? 15000 : 2000, totalHeal: 3000, totalDamageShieldedOnTeammates: 0 }
+  }));
+  const scored = LcuConnector.prototype.computeOpScores(fakePlayers, 30);
+  assert.equal(scored.length, 10);
+  for (const p of scored) {
+    assert.ok(p.opScore >= 0.5 && p.opScore <= 10.0);
+    assert.ok(p.opRank >= 1 && p.opRank <= 10);
+  }
+  const mvp = scored.find((p) => p.opTag === 'MVP');
+  const ace = scored.find((p) => p.opTag === 'ACE');
+  assert.equal(mvp.participantId, 3);
+  assert.equal(ace.participantId, 7);
+
+  // 2. extractParticipantRunes (LCU & Match-V5)
+  const lcuRunes = LcuConnector.prototype.extractParticipantRunes({
+    stats: { perkPrimaryStyle: 8200, perkSubStyle: 8300, perk0: 8214, perk1: 8226, perk2: 8210, perk3: 8237, perk4: 8304, perk5: 8347, statPerk0: 5005, statPerk1: 5008, statPerk2: 5001 }
+  });
+  assert.equal(lcuRunes.primaryStyleId, 8200);
+  assert.equal(lcuRunes.subStyleId, 8300);
+  assert.deepEqual(lcuRunes.perks, [8214, 8226, 8210, 8237, 8304, 8347]);
+  assert.deepEqual(lcuRunes.statPerks, [5005, 5008, 5001]);
+
+  const v5Runes = LcuConnector.prototype.extractParticipantRunes({
+    perks: {
+      styles: [
+        { description: 'primaryStyle', style: 8000, selections: [{ perk: 8005 }, { perk: 8009 }, { perk: 9103 }, { perk: 8017 }] },
+        { description: 'subStyle', style: 8300, selections: [{ perk: 8304 }, { perk: 8345 }] }
+      ],
+      statPerks: { offense: 5005, flex: 5008, defense: 5001 }
+    }
+  });
+  assert.equal(v5Runes.primaryStyleId, 8000);
+  assert.equal(v5Runes.subStyleId, 8300);
+  assert.deepEqual(v5Runes.perks, [8005, 8009, 9103, 8017, 8304, 8345]);
+  assert.deepEqual(v5Runes.statPerks, [5005, 5008, 5001]);
+
+  // 3. AccountStore preserves OP.GG deep keys across save & merge
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-opgg-'));
+  try {
+    const store = new AccountStore(dir);
+    const acc = store.addAccount({ riotId: 'Senna#EUW', region: 'EUW1', label: 'Main' });
+    store.mergeMatches(acc.id, [{ gameId: 7777, gameCreation: Date.now(), championName: 'Senna', win: true, gameDuration: 2100 }]);
+    store.saveMatchDetails(acc.id, 7777, {
+      skillOrder: { levels: ['Q', 'W', 'Q', 'E', 'Q', 'R'], priority: ['Q', 'W', 'E'] },
+      runes: lcuRunes,
+      spells: [{ id: 4, key: 'SummonerFlash', name: 'Flash', icon: 'x' }],
+      trinket: { id: 3364, icon: 'y' },
+      lanePhase: { me: 57, opp: 43 },
+      opScore: 7.4,
+      opRank: 2,
+      opTag: '2.'
+    });
+    // Merge summary without deep keys — deep keys must survive!
+    store.mergeMatches(acc.id, [{ gameId: 7777, gameCreation: Date.now(), championName: 'Senna', win: true, gameDuration: 2100 }]);
+    const reloaded = new AccountStore(dir);
+    const m = reloaded.getArchivedMatch(acc.id, 7777);
+    assert.deepEqual(m.skillOrder.priority, ['Q', 'W', 'E']);
+    assert.equal(m.runes.primaryStyleId, 8200);
+    assert.deepEqual(m.lanePhase, { me: 57, opp: 43 });
+    assert.equal(m.opScore, 7.4);
+    assert.equal(m.opRank, 2);
+    assert.equal(m.opTag, '2.');
+    assert.equal(m.trinket.id, 3364);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
