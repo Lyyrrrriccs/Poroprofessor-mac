@@ -2631,3 +2631,73 @@ body.hud-drag-mode .hud-widget {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* ========================================================================= */
+/* ON-DEMAND AI COACH (Champ Select & Post-Game)                             */
+/* ========================================================================= */
+.btn-ai-trigger {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(10, 200, 185, 0.28));
+  border: 1px solid rgba(167, 139, 250, 0.55);
+  color: #f5f3ff;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-ai-trigger:hover {
+  filter: brightness(1.18);
+  border-color: #c4b5fd;
+}
+
+.btn-ai-trigger:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.ai-coach-card {
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.22), rgba(13, 17, 26, 0.85));
+  border: 1px solid rgba(167, 139, 250, 0.42);
+  border-left: 3px solid #a78bfa;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  line-height: 1.48;
+  color: #f1f5f9;
+}
+
+.ai-coach-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #c4b5fd;
+  letter-spacing: 0.5px;
+}
+
+.ai-coach-close {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.ai-coach-close:hover {
+  color: #fff;
+}
+
+.ai-coach-body {
+  white-space: pre-wrap;
+}
+
+.ai-coach-error {
+  color: #fca5a5;
+  font-weight: 600;
+}

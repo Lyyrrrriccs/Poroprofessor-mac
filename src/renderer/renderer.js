@@ -217,6 +217,8 @@ enableInteractiveHover(viewWaiting);
 enableInteractiveHover(document.getElementById('hudConfigPopover'));
 enableInteractiveHover(document.getElementById('champRuneBar'));
 enableInteractiveHover(document.getElementById('champDraftAdvisor'));
+enableInteractiveHover(document.getElementById('btnAiChampCoach'));
+enableInteractiveHover(document.getElementById('aiChampResult'));
 initHudDragging();
 
 // Setup click handlers for Jungle Camp buttons
@@ -517,6 +519,70 @@ document.getElementById('btnEnableReplayApi')?.addEventListener('click', async (
   } else {
     showReplayFeedback(`Konnte game.cfg nicht schreiben: ${res.error}`);
   }
+});
+
+// On-Demand AI Coach Helpers (never auto-runs, only on explicit click!)
+function formatAiMarkdown(text) {
+  const safe = String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+async function triggerOverlayAiCoach(type, payload, btnEl, resultEl) {
+  if (!btnEl || !resultEl) return;
+  const origText = btnEl.textContent;
+  btnEl.disabled = true;
+  btnEl.textContent = '⏳ Analysiere...';
+  resultEl.classList.remove('hidden');
+  resultEl.innerHTML = `<div class="ai-coach-head"><span>🤖 AI COACH DENKT NACH...</span></div><div class="ai-coach-body" style="color:#94a3b8;">Lade Coaching-Analyse...</div>`;
+
+  const res = await window.poromac.runAiAnalysis({ type, payload });
+  btnEl.disabled = false;
+  btnEl.textContent = origText;
+
+  if (!res.ok) {
+    resultEl.innerHTML = `
+      <div class="ai-coach-head">
+        <span>⚠️ AI COACH HINWEIS</span>
+        <button class="ai-coach-close" title="Ausblenden">✕</button>
+      </div>
+      <div class="ai-coach-error">${formatAiMarkdown(res.error)}</div>
+    `;
+  } else {
+    resultEl.innerHTML = `
+      <div class="ai-coach-head">
+        <span>✨ AI COACH (${res.provider} • ${res.model})</span>
+        <button class="ai-coach-close" title="Ausblenden">✕</button>
+      </div>
+      <div class="ai-coach-body">${formatAiMarkdown(res.text)}</div>
+    `;
+  }
+
+  resultEl.querySelector('.ai-coach-close')?.addEventListener('click', () => {
+    resultEl.classList.add('hidden');
+  });
+}
+
+document.getElementById('btnAiChampCoach')?.addEventListener('click', () => {
+  if (!lastChampSelectData) return;
+  triggerOverlayAiCoach(
+    'champSelect',
+    lastChampSelectData,
+    document.getElementById('btnAiChampCoach'),
+    document.getElementById('aiChampResult')
+  );
+});
+
+document.getElementById('btnAiPostCoach')?.addEventListener('click', () => {
+  if (!currentPostGameState) return;
+  triggerOverlayAiCoach(
+    'postGame',
+    currentPostGameState,
+    document.getElementById('btnAiPostCoach'),
+    document.getElementById('aiPostResult')
+  );
 });
 
 document.getElementById('btnPbBack')?.addEventListener('click', async () => {

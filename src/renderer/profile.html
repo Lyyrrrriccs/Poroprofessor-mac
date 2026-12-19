@@ -53,6 +53,24 @@
             <button type="button" class="btn secondary full" id="btnSaveApiKey">API Key speichern</button>
           </div>
         </details>
+        <details class="api-key-details" id="aiSettingsDetails">
+          <summary>🤖 AI Coach (Gemini / OpenAI / Ollama)</summary>
+          <div class="api-key-form">
+            <select id="selectAiProvider">
+              <option value="gemini">Google Gemini (Free-Tier)</option>
+              <option value="openai">OpenAI (GPT-4o-mini / GPT-4o)</option>
+              <option value="ollama">Ollama (100% Lokal auf Mac)</option>
+            </select>
+            <input type="text" id="inputAiModel" placeholder="Modell (z.B. gemini-2.5-flash)" />
+            <input type="password" id="inputAiKey" placeholder="API Key (für Gemini / OpenAI)" />
+            <input type="text" id="inputOllamaUrl" class="hidden" placeholder="http://127.0.0.1:11434" />
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn secondary full" id="btnSaveAiConfig">Speichern</button>
+              <button type="button" class="btn ghost full" id="btnTestAiConfig">Testen</button>
+            </div>
+            <div id="aiConfigStatus" style="font-size:10px;color:#94a3b8;"></div>
+          </div>
+        </details>
         <div class="sidebar-msg hidden" id="sidebarMsg"></div>
       </div>
     </aside>
@@ -110,6 +128,18 @@
               <span class="metric-sub" id="heroWl">14W / 10L</span>
             </div>
           </div>
+        </section>
+
+        <!-- On-Demand AI Profile & Trend Coach -->
+        <section class="stat-panel ai-hub-panel">
+          <div class="ai-hub-bar">
+            <div>
+              <div class="panel-label" style="margin-bottom:2px;color:#c4b5fd;">🤖 AI PROFIL- &amp; TREND-COACH (ON-DEMAND)</div>
+              <div style="font-size:11px;color:var(--text-muted);">Analysiert deine aktuell gefilterte Match-Historie nach Stärken, LP-Lecks &amp; Champion-Pool.</div>
+            </div>
+            <button type="button" class="btn ai-btn" id="btnHubAiProfile">✨ AI Analyse starten</button>
+          </div>
+          <div class="ai-hub-result hidden" id="hubAiProfileResult"></div>
         </section>
 
         <!-- Ranked & Performance Overview Grid -->

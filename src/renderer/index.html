@@ -107,8 +107,14 @@
         <h2>Lobby & Team Scouting</h2>
         <p class="sub-label">Analysiert über lokale LCU-Schnittstelle (Kein API-Key nötig)</p>
       </div>
-      <div class="phase-timer" id="champTimer">45s</div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="btn-ai-trigger" id="btnAiChampCoach" title="On-Demand AI Draft- & Matchup-Analyse starten">✨ AI Draft Coach</button>
+        <div class="phase-timer" id="champTimer">45s</div>
+      </div>
     </div>
+
+    <!-- On-Demand AI Draft Coach Result (hidden until clicked) -->
+    <div class="ai-coach-card hidden" id="aiChampResult"></div>
 
     <!-- 1-Click Runes, Summoner Spells, Skill-Order & Counter/Ban Bar -->
     <div class="champ-rune-bar hidden" id="champRuneBar">
@@ -437,6 +443,15 @@
           <strong id="pgKp">67% KP</strong>
           <small id="pgVision">VS: 32</small>
         </div>
+      </div>
+
+      <!-- On-Demand AI Match Coach -->
+      <div class="pg-section">
+        <div class="pg-section-header">
+          <span class="pg-section-label">🤖 AI MATCH COACH (ON-DEMAND)</span>
+          <button class="btn-ai-trigger" id="btnAiPostCoach" title="Dieses Spiel per AI analysieren lassen">✨ AI Analyse starten</button>
+        </div>
+        <div class="ai-coach-card hidden" id="aiPostResult"></div>
       </div>
 
       <!-- Coaching Insights -->

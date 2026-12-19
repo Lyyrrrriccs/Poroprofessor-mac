@@ -642,6 +642,47 @@ class AccountStore {
     }
     return cached;
   }
+
+  getAiConfig() {
+    return {
+      provider: 'gemini',
+      model: 'gemini-2.5-flash',
+      geminiApiKey: '',
+      openaiApiKey: '',
+      ollamaUrl: 'http://127.0.0.1:11434',
+      ...(this.data.aiConfig || {})
+    };
+  }
+
+  getPublicAiConfig() {
+    const cfg = this.getAiConfig();
+    return {
+      provider: cfg.provider,
+      model: cfg.model,
+      ollamaUrl: cfg.ollamaUrl,
+      hasGeminiKey: Boolean(cfg.geminiApiKey),
+      hasOpenaiKey: Boolean(cfg.openaiApiKey)
+    };
+  }
+
+  setAiConfig(patch = {}) {
+    const cur = this.getAiConfig();
+    const next = {
+      ...cur,
+      provider: ['gemini', 'openai', 'ollama'].includes(patch.provider) ? patch.provider : cur.provider,
+      model: patch.model !== undefined ? String(patch.model).trim() : cur.model,
+      ollamaUrl: patch.ollamaUrl !== undefined ? String(patch.ollamaUrl).trim() : cur.ollamaUrl
+    };
+    if (patch.geminiApiKey && String(patch.geminiApiKey).trim()) {
+      next.geminiApiKey = String(patch.geminiApiKey).trim();
+    }
+    if (patch.openaiApiKey && String(patch.openaiApiKey).trim()) {
+      next.openaiApiKey = String(patch.openaiApiKey).trim();
+    }
+    this.data.aiConfig = next;
+    this.save();
+    return { ok: true, config: this.getPublicAiConfig() };
+  }
 }
 
 module.exports = { AccountStore, DEFAULT_SETTINGS };

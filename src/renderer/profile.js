@@ -2287,3 +2287,178 @@ window.poromac.onAccountsSyncUpdate((update) => {
     await loadProfileForSelected(false);
   }
 })();
+
+// =========================================================================
+// ON-DEMAND AI COACH SETTINGS & PROFILE TREND ANALYZER
+// =========================================================================
+const AI_MODEL_DEFAULTS = {
+  gemini: 'gemini-2.5-flash',
+  openai: 'gpt-4o-mini',
+  ollama: 'llama3.2'
+};
+
+function formatHubAiMarkdown(text) {
+  const safe = String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+function updateAiSettingsFieldsVisibility(provider, publicCfg = null) {
+  const keyInput = document.getElementById('inputAiKey');
+  const ollamaInput = document.getElementById('inputOllamaUrl');
+  const modelInput = document.getElementById('inputAiModel');
+  const statusEl = document.getElementById('aiConfigStatus');
+
+  if (provider === 'ollama') {
+    keyInput?.classList.add('hidden');
+    ollamaInput?.classList.remove('hidden');
+    if (modelInput) modelInput.placeholder = 'Modell (z.B. llama3.2, mistral, qwen2.5)';
+  } else {
+    keyInput?.classList.remove('hidden');
+    ollamaInput?.classList.add('hidden');
+    if (keyInput) {
+      const hasKey = provider === 'gemini' ? publicCfg?.hasGeminiKey : publicCfg?.hasOpenaiKey;
+      keyInput.placeholder = hasKey
+        ? 'API Key gespeichert (neu eingeben zum Ändern)'
+        : provider === 'gemini'
+        ? 'Gemini API Key (AIza...)'
+        : 'OpenAI API Key (sk-...)';
+    }
+    if (modelInput) modelInput.placeholder = `Modell (z.B. ${AI_MODEL_DEFAULTS[provider]})`;
+  }
+
+  if (statusEl && publicCfg) {
+    const ready =
+      provider === 'ollama'
+        ? `Ollama: ${publicCfg.ollamaUrl}`
+        : provider === 'gemini'
+        ? publicCfg.hasGeminiKey
+          ? '✓ Gemini Key hinterlegt'
+          : '⚠️ Noch kein Gemini Key hinterlegt'
+        : publicCfg.hasOpenaiKey
+        ? '✓ OpenAI Key hinterlegt'
+        : '⚠️ Noch kein OpenAI Key hinterlegt';
+    statusEl.textContent = ready;
+  }
+}
+
+let cachedPublicAiCfg = null;
+
+async function initAiSettingsUi() {
+  if (!window.poromac?.getAiConfig) return;
+  const res = await window.poromac.getAiConfig();
+  if (!res?.ok) return;
+  cachedPublicAiCfg = res.config;
+
+  const provSel = document.getElementById('selectAiProvider');
+  const modelIn = document.getElementById('inputAiModel');
+  const ollamaIn = document.getElementById('inputOllamaUrl');
+
+  if (provSel) provSel.value = cachedPublicAiCfg.provider || 'gemini';
+  if (modelIn) modelIn.value = cachedPublicAiCfg.model || AI_MODEL_DEFAULTS[cachedPublicAiCfg.provider || 'gemini'];
+  if (ollamaIn) ollamaIn.value = cachedPublicAiCfg.ollamaUrl || 'http://127.0.0.1:11434';
+  updateAiSettingsFieldsVisibility(cachedPublicAiCfg.provider || 'gemini', cachedPublicAiCfg);
+}
+
+document.getElementById('selectAiProvider')?.addEventListener('change', (e) => {
+  const provider = e.target.value;
+  const modelIn = document.getElementById('inputAiModel');
+  if (modelIn) modelIn.value = AI_MODEL_DEFAULTS[provider] || '';
+  updateAiSettingsFieldsVisibility(provider, cachedPublicAiCfg);
+});
+
+document.getElementById('btnSaveAiConfig')?.addEventListener('click', async () => {
+  const provider = document.getElementById('selectAiProvider')?.value || 'gemini';
+  const model = document.getElementById('inputAiModel')?.value || AI_MODEL_DEFAULTS[provider];
+  const keyVal = document.getElementById('inputAiKey')?.value || '';
+  const ollamaUrl = document.getElementById('inputOllamaUrl')?.value || 'http://127.0.0.1:11434';
+
+  const patch = { provider, model, ollamaUrl };
+  if (provider === 'gemini' && keyVal.trim()) patch.geminiApiKey = keyVal.trim();
+  if (provider === 'openai' && keyVal.trim()) patch.openaiApiKey = keyVal.trim();
+
+  const res = await window.poromac.setAiConfig(patch);
+  if (res?.ok) {
+    cachedPublicAiCfg = res.config;
+    const keyIn = document.getElementById('inputAiKey');
+    if (keyIn) keyIn.value = '';
+    updateAiSettingsFieldsVisibility(provider, cachedPublicAiCfg);
+    showSidebarMsg(`AI Coach gespeichert (${provider.toUpperCase()} • ${res.config.model})`);
+  }
+});
+
+document.getElementById('btnTestAiConfig')?.addEventListener('click', async () => {
+  const statusEl = document.getElementById('aiConfigStatus');
+  if (statusEl) statusEl.textContent = '⏳ Teste AI-Verbindung...';
+  const res = await window.poromac.runAiAnalysis({ type: 'ping', payload: {} });
+  if (res?.ok) {
+    if (statusEl) statusEl.textContent = `✅ Verbunden (${res.provider} • ${res.model})`;
+    showSidebarMsg(`AI Coach bereit: ${res.provider} (${res.model})`);
+  } else {
+    if (statusEl) statusEl.textContent = `❌ ${res?.error || 'Fehler'}`;
+    showSidebarMsg(`AI Test fehlgeschlagen: ${res?.error || 'Unbekannter Fehler'}`);
+  }
+});
+
+document.getElementById('btnHubAiProfile')?.addEventListener('click', async () => {
+  if (!currentProfile) return;
+  const btn = document.getElementById('btnHubAiProfile');
+  const resBox = document.getElementById('hubAiProfileResult');
+  if (!btn || !resBox) return;
+
+  // Respect active Match History filters (Season / Year / Month / Queue / Role / Search)
+  const filteredMatches = (currentProfile.matches || []).filter((m) => {
+    const mDate = new Date(m.gameCreation || Date.now());
+    const mYear = String(m.year || mDate.getFullYear());
+    const mMonth = String(m.month || mDate.getMonth() + 1);
+    const mSeason = m.season || `Season ${Math.max(1, Number(mYear) - 2010)}`;
+
+    if (mhFilters.queue !== 'ALL' && m.queueCategory !== mhFilters.queue) return false;
+    if (mhFilters.season !== 'ALL' && mSeason !== mhFilters.season) return false;
+    if (mhFilters.year !== 'ALL' && mYear !== mhFilters.year) return false;
+    if (mhFilters.month !== 'ALL' && mMonth !== mhFilters.month) return false;
+    if (mhFilters.role !== 'ALL' && m.role !== mhFilters.role) return false;
+    if (mhFilters.search && !String(m.championName || '').toLowerCase().includes(mhFilters.search.toLowerCase())) return false;
+    return true;
+  });
+
+  const filterParts = [];
+  if (mhFilters.queue !== 'ALL') filterParts.push(mhFilters.queue);
+  if (mhFilters.season !== 'ALL') filterParts.push(mhFilters.season);
+  if (mhFilters.year !== 'ALL') filterParts.push(mhFilters.year);
+  if (mhFilters.month !== 'ALL') filterParts.push(`Monat ${mhFilters.month}`);
+  if (mhFilters.role !== 'ALL') filterParts.push(mhFilters.role);
+  if (mhFilters.search) filterParts.push(mhFilters.search);
+
+  btn.disabled = true;
+  btn.textContent = '⏳ AI analysiert...';
+  resBox.classList.remove('hidden');
+  resBox.innerHTML = `<div class="ai-hub-result-head"><span>🤖 AI PROFIL-COACH ANALYSIERT ${filteredMatches.length} SPIELE...</span></div><div style="color:#94a3b8;">Erstelle individuelle Stärken-/Schwächen- &amp; Climb-Analyse...</div>`;
+
+  const res = await window.poromac.runAiAnalysis({
+    type: 'profile',
+    payload: {
+      riotId: currentProfile.riotId,
+      soloRank: currentProfile.soloQueue?.rankText || 'Unranked',
+      flexRank: currentProfile.flexQueue?.rankText || 'Unranked',
+      filterDesc: filterParts.length ? filterParts.join(' • ') : 'Alle Spiele',
+      matches: filteredMatches
+    }
+  });
+
+  btn.disabled = false;
+  btn.textContent = '✨ AI Analyse starten';
+
+  if (!res?.ok) {
+    resBox.innerHTML = `<div class="ai-hub-result-head"><span>⚠️ AI COACH NICHT KONFIGURIERT / FEHLER</span></div><div class="ai-hub-result-err">${formatHubAiMarkdown(res?.error || 'Unbekannter Fehler')}</div>`;
+  } else {
+    resBox.innerHTML = `<div class="ai-hub-result-head"><span>✨ AI PROFIL-COACH (${res.provider} • ${res.model} • ${filteredMatches.length} Spiele)</span><button type="button" class="btn ghost" style="padding:2px 8px;font-size:10px;" id="btnCloseHubAi">Ausblenden</button></div><div>${formatHubAiMarkdown(res.text)}</div>`;
+    document.getElementById('btnCloseHubAi')?.addEventListener('click', () => {
+      resBox.classList.add('hidden');
+    });
+  }
+});
+
+initAiSettingsUi();

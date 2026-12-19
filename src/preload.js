@@ -55,6 +55,10 @@ contextBridge.exposeInMainWorld('poromac', {
   importArchiveJson: () => ipcRenderer.invoke('archive-import-json'),
   checkForUpdates: () => ipcRenderer.invoke('app-check-updates'),
   openExternal: (url) => ipcRenderer.invoke('app-open-external', url),
+  // On-demand AI Coach APIs (Gemini / OpenAI / Local Ollama)
+  getAiConfig: () => ipcRenderer.invoke('ai-get-config'),
+  setAiConfig: (patch) => ipcRenderer.invoke('ai-set-config', patch),
+  runAiAnalysis: (payload) => ipcRenderer.invoke('ai-analyze', payload),
   onMatchDetailsHydrated: (callback) => {
     ipcRenderer.on('match-details-hydrated', (_event, data) => callback(data));
   },

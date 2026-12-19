@@ -4,6 +4,7 @@ const fs = require('fs');
 const https = require('https');
 const { LcuConnector } = require('./lcu_connector');
 const { AccountStore } = require('./account_store');
+const { AiCoach } = require('./ai_coach');
 const stackTracker = require('./stack_tracker');
 const analyticsEngine = require('./analytics_engine');
 
@@ -28,6 +29,7 @@ let pollTick = 0;
 let activeLiveSession = null;
 const hydratingAccounts = new Set();
 const connector = new LcuConnector();
+const aiCoach = new AiCoach();
 
 function getAssetsDir() {
   return path.join(__dirname, '..', 'assets');
@@ -1170,6 +1172,25 @@ app.whenReady().then(() => {
     try {
       const updated = accountStore.saveMatchStackCheckpoints(accountId, gameId, { manualStacks, matchNote });
       return { ok: true, match: updated };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  // On-demand AI Coach IPC handlers (Gemini / OpenAI / Local Ollama)
+  ipcMain.handle('ai-get-config', () => {
+    return { ok: true, config: accountStore.getPublicAiConfig() };
+  });
+
+  ipcMain.handle('ai-set-config', (_event, patch) => {
+    return accountStore.setAiConfig(patch);
+  });
+
+  ipcMain.handle('ai-analyze', async (_event, { type, payload } = {}) => {
+    try {
+      const cfg = accountStore.getAiConfig();
+      const result = await aiCoach.analyze(type, payload || {}, cfg);
+      return { ok: true, ...result };
     } catch (err) {
       return { ok: false, error: err.message };
     }
