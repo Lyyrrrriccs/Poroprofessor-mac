@@ -25,7 +25,10 @@ class AiCoach {
   buildPrompt(type, payload) {
     const systemPrompt =
       'Du bist ein präziser, analytischer Challenger League of Legends Coach auf Deutsch. ' +
-      'Antworte immer kompakt, direkt umsetzbar und ohne langes Gerede. Nutze klare Stichpunkte mit kurzen Emojis.';
+      'Antworte immer kompakt, direkt umsetzbar und ohne langes Gerede. Nutze klare Stichpunkte mit kurzen Emojis. ' +
+      'WICHTIGE ROLLEN-REGEL: Bei der Rolle SUPPORT (UTILITY) ist niedriges CS/Min (0.5–2.5 CS/m) absolut normal und gewollt (Support-Item!). ' +
+      'Kritisiere bei Support-Spielen oder Support-Mains NIEMALS zu wenig CS/Farm – bewerte bei Supports stattdessen Vision Score, Kill Participation (KP), Warding, Peel/Engage, Roaming und Tode. ' +
+      'Auch bei gemischtem Rollen-Pool (z.B. wenn Support-Spiele dabei sind) ziehe das CS/Min aus Support-Spielen niemals als Farm-Schwäche heran.';
 
     if (type === 'champSelect') {
       const teamLines = (payload.myTeam || [])
@@ -49,6 +52,16 @@ class AiCoach {
 
     if (type === 'postGame') {
       const me = payload.me || {};
+      const rawRole = String(me.role || me.position || '').toUpperCase();
+      const isSupport =
+        rawRole === 'UTILITY' ||
+        rawRole === 'SUPPORT' ||
+        (Number(me.csPerMin || 0) <= 2.6 && Number(me.visionScore || 0) >= 22);
+      const roleLabel = isSupport ? 'SUPPORT (UTILITY — CS ist hier NICHT relevant!)' : rawRole || 'Unbekannt';
+      const csLine = isSupport
+        ? `Vision Score: ${me.visionScore} (Wards: ${me.wardsPlaced || 0} platziert / ${me.wardsKilled || 0} zerstört)`
+        : `CS: ${me.cs} (${me.csPerMin}/m) | Vision: ${me.visionScore}`;
+
       const moments = (payload.keyMoments || [])
         .slice(0, 12)
         .map((m) => `- ${Math.floor(m.timeSec / 60)}:${String(m.timeSec % 60).padStart(2, '0')} ${m.title} (${m.detail})`)
@@ -65,14 +78,15 @@ class AiCoach {
         userPrompt:
           `Analysiere dieses abgeschlossene League of Legends Match:\n` +
           `Ergebnis: ${payload.win ? 'SIEG' : 'NIEDERLAGE'} (${Math.round((payload.gameDuration || 0) / 60)} Min.)\n` +
-          `Spieler: ${me.champion?.name} | KDA: ${me.kills}/${me.deaths}/${me.assists} (${me.kdaRatio}) | CS: ${me.cs} (${me.csPerMin}/m) | ` +
-          `Schaden: ${me.damageDealt} (${me.dmgShare}% Team) | KP: ${me.kp}% | Vision: ${me.visionScore}\n` +
+          `Spieler: ${me.champion?.name} | Rolle: ${roleLabel}\n` +
+          `KDA: ${me.kills}/${me.deaths}/${me.assists} (${me.kdaRatio}) | ${csLine} | ` +
+          `Schaden: ${me.damageDealt} (${me.dmgShare}% Team) | KP: ${me.kp}%\n` +
           `Blue Team: ${blue}\nRed Team: ${red}\n` +
           `Key Moments:\n${moments || 'Keine Timeline-Events'}\n\n` +
           `Gib eine kompakte Post-Game-Coaching-Analyse (max. 180 Wörter) in 4 Punkten:\n` +
           `1. ✅ **Was lief stark**\n` +
           `2. 💀 **Größter Fehler / Todes-Analyse**\n` +
-          `3. 🧠 **Macro & Impact Bewertung** (Farm, Vision, Teamfights)\n` +
+          `3. 🧠 **Macro & Impact Bewertung** (${isSupport ? 'Vision, KP, Roams & Teamfight-Peel/Engage – kein CS erwähnen' : 'Farm, Vision, Teamfights'})\n` +
           `4. 🎯 **1 konkreter Fokus fürs nächste Match**`
       };
     }
@@ -86,8 +100,34 @@ class AiCoach {
       const deaths = matches.reduce((s, m) => s + (m.deaths || 0), 0);
       const assists = matches.reduce((s, m) => s + (m.assists || 0), 0);
       const kda = ((kills + assists) / Math.max(1, deaths)).toFixed(2);
-      const avgCs = total > 0 ? (matches.reduce((s, m) => s + (m.csPerMin || 0), 0) / total).toFixed(1) : '0';
       const avgVis = total > 0 ? (matches.reduce((s, m) => s + (m.visionScore || 0), 0) / total).toFixed(1) : '0';
+
+      const isSupportMatch = (m) => {
+        const r = String(m.role || '').toUpperCase();
+        return r === 'UTILITY' || r === 'SUPPORT' || (Number(m.csPerMin || 0) <= 2.5 && Number(m.visionScore || 0) >= 20);
+      };
+
+      const supportMatches = matches.filter(isSupportMatch);
+      const carryMatches = matches.filter((m) => !isSupportMatch(m) && String(m.role || '').toUpperCase() !== 'ARAM');
+      const mostlySupport = total > 0 && supportMatches.length / total >= 0.5;
+      const avgCarryCs =
+        carryMatches.length > 0
+          ? (carryMatches.reduce((s, m) => s + (m.csPerMin || 0), 0) / carryMatches.length).toFixed(1)
+          : null;
+      const avgSupportVis =
+        supportMatches.length > 0
+          ? (supportMatches.reduce((s, m) => s + (m.visionScore || 0), 0) / supportMatches.length).toFixed(1)
+          : null;
+
+      const ROLE_NAMES = {
+        TOP: 'Top',
+        JUNGLE: 'Jungle',
+        MIDDLE: 'Mid',
+        BOTTOM: 'ADC',
+        UTILITY: 'Support',
+        ARAM: 'ARAM',
+        OTHER: 'Other'
+      };
 
       const champStats = {};
       const roleStats = {};
@@ -97,7 +137,7 @@ class AiCoach {
         champStats[cn].g++;
         if (m.win) champStats[cn].w++;
 
-        const rn = m.role || 'OTHER';
+        const rn = isSupportMatch(m) ? 'UTILITY' : (m.role || 'OTHER').toUpperCase();
         if (!roleStats[rn]) roleStats[rn] = { g: 0, w: 0 };
         roleStats[rn].g++;
         if (m.win) roleStats[rn].w++;
@@ -111,20 +151,26 @@ class AiCoach {
 
       const roleLines = Object.entries(roleStats)
         .sort((a, b) => b[1].g - a[1].g)
-        .map(([r, s]) => `${r}: ${Math.round((s.g / Math.max(1, total)) * 100)}% (${Math.round((s.w / s.g) * 100)}% WR)`)
+        .map(([r, s]) => `${ROLE_NAMES[r] || r}: ${Math.round((s.g / Math.max(1, total)) * 100)}% (${Math.round((s.w / s.g) * 100)}% WR)`)
         .join(', ');
+
+      const farmMetricLine = mostlySupport
+        ? `Support-Anteil: ${Math.round((supportMatches.length / total) * 100)}% (Ø Support Vision Score: ${avgSupportVis || avgVis} — CS ist bei Support irrelevant!)`
+        : avgCarryCs
+        ? `Ø CS/m (nur Lane/Jungle ohne Support): ${avgCarryCs} | Ø Vision: ${avgVis}`
+        : `Ø Vision: ${avgVis}`;
 
       return {
         systemPrompt,
         userPrompt:
           `Analysiere den Spieler-Trend für ${payload.riotId || 'Summoner'} ` +
           `(SoloQ: ${payload.soloRank || 'Unranked'}, Flex: ${payload.flexRank || 'Unranked'}, Filter: ${payload.filterDesc || 'Alle Spiele'}):\n` +
-          `Stichprobe: ${total} Spiele | Winrate: ${wr}% (${wins}W/${total - wins}L) | Ø KDA: ${kda} | Ø CS/m: ${avgCs} | Ø Vision: ${avgVis}\n` +
+          `Stichprobe: ${total} Spiele | Winrate: ${wr}% (${wins}W/${total - wins}L) | Ø KDA: ${kda} | ${farmMetricLine}\n` +
           `Rollen-Verteilung: ${roleLines || 'keine'}\n` +
           `Top Champions: ${champLines || 'keine'}\n\n` +
           `Gib eine präzise Profil- & Climb-Analyse (max. 210 Wörter) in 4 Punkten:\n` +
           `1. 💪 **Deine größten Stärken**\n` +
-          `2. 🕳️ **Größte LP-Lecks / Schwachstellen**\n` +
+          `2. 🕳️ **Größte LP-Lecks / Schwachstellen**${mostlySupport ? ' (KEIN CS kritisieren – Spieler ist Support!)' : ''}\n` +
           `3. 🏆 **Champion-Pool & Rollen-Empfehlung** (wen weiter spielen, wen droppen)\n` +
           `4. 📈 **Konkreter Climb-Plan für die nächsten 10 Spiele**`
       };
