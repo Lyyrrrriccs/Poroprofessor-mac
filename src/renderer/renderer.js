@@ -103,6 +103,7 @@ let hudSettings = {
   hud: {
     opacity: 0.92,
     scale: 1.0,
+    summonerScale: 1.0,
     showJungle: true,
     showPersonal: true,
     showBuildAdvisor: true,
@@ -142,8 +143,11 @@ function applySettingsToOverlay(settings) {
     }
   };
   const hud = hudSettings.hud;
+  const clampedSummonerScale = Math.max(0.65, Math.min(1.65, Number(hud.summonerScale ?? 1.0) || 1.0));
+  hud.summonerScale = clampedSummonerScale;
   document.documentElement.style.setProperty('--hud-opacity', String(hud.opacity ?? 0.92));
   document.documentElement.style.setProperty('--hud-scale', String(hud.scale ?? 1.0));
+  document.documentElement.style.setProperty('--summoner-scale', String(clampedSummonerScale));
 
   // Sync HUD config popover controls
   const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
@@ -170,10 +174,18 @@ function applySettingsToOverlay(settings) {
   const scVal = document.getElementById('cfgScaleVal');
   if (scEl) scEl.value = String(scPct);
   if (scVal) scVal.textContent = `${scPct}%`;
+  const sumPct = Math.round(clampedSummonerScale * 100);
+  const sumEl = document.getElementById('cfgSummonerScale');
+  const sumVal = document.getElementById('cfgSummonerScaleVal');
+  const sumBadge = document.getElementById('summonerScaleBadge');
+  if (sumEl) sumEl.value = String(sumPct);
+  if (sumVal) sumVal.textContent = `${sumPct}%`;
+  if (sumBadge) sumBadge.textContent = `${sumPct}%`;
 
   // Apply widget visibility & saved drag positions
   const visMap = {
     jungle: hud.showJungle !== false,
+    enemySummoners: hud.showEnemySummoners !== false,
     personal: hud.showPersonal !== false,
     buildAdvisor: hud.showBuildAdvisor !== false,
     liveTeams: hud.showLiveTeams !== false
@@ -192,11 +204,6 @@ function applySettingsToOverlay(settings) {
       el.style.removeProperty('--wy');
     }
   });
-
-  const enemySpellsSec = document.getElementById('jungleEnemySpellsSection');
-  if (enemySpellsSec) {
-    enemySpellsSec.classList.toggle('hidden', hud.showEnemySummoners === false);
-  }
 
   // Update dynamic hotkey pills
   const hkO = document.getElementById('hkToggleOverlayPill');
@@ -227,6 +234,7 @@ function initHudDragging() {
       if (!hudDragMode || e.button !== 0) return;
       e.preventDefault();
       dragging = true;
+      el.classList.add('interacting');
       const wid = el.dataset.widgetId;
       const prev = hudSettings.hud.positions?.[wid] || { x: 0, y: 0 };
       origX = prev.x || 0;
@@ -249,12 +257,102 @@ function initHudDragging() {
     window.addEventListener('mouseup', () => {
       if (!dragging) return;
       dragging = false;
+      el.classList.remove('interacting');
       clearTimeout(hudPosSaveTimer);
       hudPosSaveTimer = setTimeout(() => {
         window.poromac.saveSettings?.({ hud: { positions: hudSettings.hud.positions } }).catch(() => {});
       }, 200);
     });
   });
+
+  // Standalone Summoner Overlay: direct header drag & corner resize (works even outside global drag mode)
+  const sumWidget = document.getElementById('summonerOverlayWidget');
+  const sumHeader = document.getElementById('summonerOverlayDragHeader');
+  const sumResize = document.getElementById('summonerResizeHandle');
+
+  if (sumWidget && sumHeader) {
+    let sDragging = false;
+    let sStartX = 0;
+    let sStartY = 0;
+    let sOrigX = 0;
+    let sOrigY = 0;
+
+    sumHeader.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || hudDragMode) return;
+      if (e.target.closest('button')) return;
+      e.preventDefault();
+      sDragging = true;
+      sumWidget.classList.add('interacting');
+      const prev = hudSettings.hud.positions?.enemySummoners || { x: 0, y: 0 };
+      sOrigX = prev.x || 0;
+      sOrigY = prev.y || 0;
+      sStartX = e.clientX;
+      sStartY = e.clientY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!sDragging) return;
+      const nx = Math.round(sOrigX + (e.clientX - sStartX));
+      const ny = Math.round(sOrigY + (e.clientY - sStartY));
+      sumWidget.style.setProperty('--wx', `${nx}px`);
+      sumWidget.style.setProperty('--wy', `${ny}px`);
+      if (!hudSettings.hud.positions) hudSettings.hud.positions = {};
+      hudSettings.hud.positions.enemySummoners = { x: nx, y: ny };
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!sDragging) return;
+      sDragging = false;
+      sumWidget.classList.remove('interacting');
+      clearTimeout(hudPosSaveTimer);
+      hudPosSaveTimer = setTimeout(() => {
+        window.poromac.saveSettings?.({ hud: { positions: hudSettings.hud.positions } }).catch(() => {});
+      }, 200);
+      window.poromac.refocusGameIfInGame?.();
+    });
+  }
+
+  if (sumWidget && sumResize) {
+    let sResizing = false;
+    let rStartX = 0;
+    let rStartY = 0;
+    let rStartScale = 1.0;
+
+    sumResize.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      sResizing = true;
+      sumWidget.classList.add('interacting');
+      rStartX = e.clientX;
+      rStartY = e.clientY;
+      rStartScale = Math.max(0.65, Math.min(1.65, Number(hudSettings.hud.summonerScale ?? 1.0) || 1.0));
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!sResizing) return;
+      const delta = (e.clientX - rStartX) * 0.7 + (e.clientY - rStartY) * 0.3;
+      const baseW = sumWidget.offsetWidth || 300;
+      const nextScale = Math.max(0.65, Math.min(1.65, Number((rStartScale + delta / baseW).toFixed(2))));
+      hudSettings.hud.summonerScale = nextScale;
+      document.documentElement.style.setProperty('--summoner-scale', String(nextScale));
+      const pct = Math.round(nextScale * 100);
+      const sumEl = document.getElementById('cfgSummonerScale');
+      const sumVal = document.getElementById('cfgSummonerScaleVal');
+      const sumBadge = document.getElementById('summonerScaleBadge');
+      if (sumEl) sumEl.value = String(pct);
+      if (sumVal) sumVal.textContent = `${pct}%`;
+      if (sumBadge) sumBadge.textContent = `${pct}%`;
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!sResizing) return;
+      sResizing = false;
+      sumWidget.classList.remove('interacting');
+      window.poromac.saveSettings?.({ hud: { summonerScale: hudSettings.hud.summonerScale } }).catch(() => {});
+      window.poromac.refocusGameIfInGame?.();
+    });
+  }
 }
 
 // Smart Click-Through: Only capture clicks when the mouse is over the Top Control Bar or Jungle Camp Buttons!
@@ -582,6 +680,20 @@ document.getElementById('cfgScale')?.addEventListener('input', (e) => {
   const val = Number(e.target.value) / 100;
   saveHudPatch({ scale: val });
 });
+
+document.getElementById('cfgSummonerScale')?.addEventListener('input', (e) => {
+  const val = Math.max(0.65, Math.min(1.65, Number(e.target.value) / 100));
+  saveHudPatch({ summonerScale: val });
+});
+
+function nudgeSummonerScale(delta) {
+  const cur = Math.max(0.65, Math.min(1.65, Number(hudSettings.hud.summonerScale ?? 1.0) || 1.0));
+  const next = Math.max(0.65, Math.min(1.65, Number((cur + delta).toFixed(2))));
+  saveHudPatch({ summonerScale: next });
+}
+
+bindNoFocusPress(document.getElementById('btnSummonerSizeDown'), () => nudgeSummonerScale(-0.1));
+bindNoFocusPress(document.getElementById('btnSummonerSizeUp'), () => nudgeSummonerScale(0.1));
 
 document.getElementById('btnToggleDragMode')?.addEventListener('click', (e) => {
   hudDragMode = !hudDragMode;
@@ -1418,7 +1530,6 @@ function renderInGame(data) {
   latestEnemyPlayers = data.teams?.[enemyTeamKey] || [];
   const showSpells = hudSettings.hud.showEnemySummoners !== false;
 
-  const jungleSpellsSec = document.getElementById('jungleEnemySpellsSection');
   const jungleSpellsList = document.getElementById('jungleEnemySpellsList');
   const pingPill = document.getElementById('autoPingStatusPill');
   if (pingPill) {
@@ -1440,9 +1551,6 @@ function renderInGame(data) {
       pingPill.className = 'auto-ping-pill';
       pingPill.title = 'Klick auf einen Spell startet den Timer';
     }
-  }
-  if (jungleSpellsSec) {
-    jungleSpellsSec.classList.toggle('hidden', !showSpells);
   }
   if (jungleSpellsList && showSpells) {
     jungleSpellsList.innerHTML = latestEnemyPlayers

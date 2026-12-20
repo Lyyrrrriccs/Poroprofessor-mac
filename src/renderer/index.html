@@ -55,6 +55,9 @@
       <label><span>Skalierung</span><strong id="cfgScaleVal">100%</strong>
         <input type="range" id="cfgScale" min="75" max="125" value="100" />
       </label>
+      <label><span>Summoner-Größe</span><strong id="cfgSummonerScaleVal">100%</strong>
+        <input type="range" id="cfgSummonerScale" min="65" max="165" value="100" />
+      </label>
     </div>
     <div class="hud-cfg-actions">
       <button class="btn-chip" id="btnToggleDragMode">🖐️ Widgets verschieben</button>
@@ -273,19 +276,25 @@
           </button>
         </div>
       </div>
+    </div>
 
-      <!-- Enemy Summoner Spells Tracker (Directly inside Jungle Timer Window) -->
-      <div class="enemy-spells-section" id="jungleEnemySpellsSection">
-        <div class="enemy-spells-header">
-          <span class="camps-subtitle" style="margin-bottom:0;">GEGNER SUMMONERS</span>
-          <div style="display:flex;align-items:center;gap:4px;">
-            <button type="button" class="auto-ping-pill" id="autoPingStatusPill" tabindex="-1" title="Auto-Ping OCR Status">👁 Ping-OCR</button>
-            <button type="button" class="btn-copy-spells" id="btnCopyEnemySpells" tabindex="-1" title="Aktive Gegner-Spell-Timer für den Team-Chat kopieren">📋 Chat</button>
+    <!-- Standalone Enemy Summoner Spells Overlay (Freely Movable & Independently Resizable) -->
+    <div class="hud-widget summoner-overlay-widget" id="summonerOverlayWidget" data-widget-id="enemySummoners">
+      <div class="summoner-overlay-header" id="summonerOverlayDragHeader" title="Ziehen zum Verschieben">
+        <span class="camps-subtitle summoner-title" style="margin-bottom:0;">⚡ SUMMONERS</span>
+        <div class="summoner-header-actions">
+          <div class="summoner-size-controls">
+            <button type="button" class="btn-summoner-size" id="btnSummonerSizeDown" tabindex="-1" title="Kleiner">−</button>
+            <span class="summoner-scale-badge" id="summonerScaleBadge">100%</span>
+            <button type="button" class="btn-summoner-size" id="btnSummonerSizeUp" tabindex="-1" title="Größer">+</button>
           </div>
+          <button type="button" class="auto-ping-pill" id="autoPingStatusPill" tabindex="-1" title="Auto-Ping OCR Status">👁 Ping-OCR</button>
+          <button type="button" class="btn-copy-spells" id="btnCopyEnemySpells" tabindex="-1" title="Aktive Gegner-Spell-Timer für den Team-Chat kopieren">📋 Chat</button>
         </div>
-        <div class="active-spell-timers hidden" id="activeSummonerTimersBox"></div>
-        <div class="jungle-enemy-spells-list" id="jungleEnemySpellsList"></div>
       </div>
+      <div class="active-spell-timers hidden" id="activeSummonerTimersBox"></div>
+      <div class="jungle-enemy-spells-list" id="jungleEnemySpellsList"></div>
+      <div class="summoner-resize-handle" id="summonerResizeHandle" title="Ziehen zum Skalieren"></div>
     </div>
 
     <!-- Top-Right Personal Performance HUD (Porofessor In-Game Style) -->

@@ -22,6 +22,7 @@ const DEFAULT_SETTINGS = {
   hud: {
     opacity: 0.92,
     scale: 1.0,
+    summonerScale: 1.0,
     showJungle: true,
     showPersonal: true,
     showBuildAdvisor: true,
