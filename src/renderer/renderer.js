@@ -46,6 +46,8 @@ const campTimers = {};
 const epicManualOverrides = {};
 // Interactive Enemy Summoner Spell Timers State ({ [key]: expirationMs })
 const spellTimers = {};
+const spellTimerMeta = {}; // { [key]: { championName, role, spellName, icon, source: 'ping'|'manual' } }
+let latestAutoPingStatus = 'stopped';
 let latestInGameTimeSec = 0;
 let latestEnemyPlayers = [];
 
@@ -105,6 +107,7 @@ let hudSettings = {
     showLiveTeams: true,
     showStackPace: true,
     showEnemySummoners: true,
+    autoPingOcr: true,
     oledPixelShift: true,
     positions: {}
   }
@@ -148,6 +151,7 @@ function applySettingsToOverlay(settings) {
   setChk('cfgShowLiveTeams', hud.showLiveTeams !== false);
   setChk('cfgShowStackPace', hud.showStackPace !== false);
   setChk('cfgShowEnemySummoners', hud.showEnemySummoners !== false);
+  setChk('cfgAutoPingOcr', hud.autoPingOcr !== false);
   setChk('cfgOledShift', hud.oledPixelShift !== false);
   if (hud.oledPixelShift === false) {
     document.documentElement.style.setProperty('--oled-x', '0px');
@@ -385,6 +389,31 @@ function updateJungleCampUI() {
   });
 }
 
+// Allow clicking Auto-Ping status pill to open macOS Screen Recording settings if needed
+bindNoFocusPress(document.getElementById('autoPingStatusPill'), () => {
+  if (latestAutoPingStatus === 'no-permission') {
+    window.poromac.openScreenRecordingSettings?.();
+  }
+});
+
+// Listen for automatic enemy summoner spell pings detected via Apple Vision OCR
+if (window.poromac?.onEnemySpellPingDetected) {
+  window.poromac.onEnemySpellPingDetected((ping) => {
+    if (!ping || !ping.championName || !ping.spellName) return;
+    const key = `${ping.championName}_${ping.spellName}`;
+    const cdSec = Number(ping.effectiveCdSec) || 300;
+    spellTimers[key] = Date.now() + cdSec * 1000;
+    spellTimerMeta[key] = {
+      championName: ping.championName,
+      role: ping.role || 'NONE',
+      spellName: ping.spellName,
+      icon: ping.icon || '',
+      source: 'ping'
+    };
+    updateSpellCooldownUI();
+  });
+}
+
 // Tick local camp & enemy summoner spell countdowns every second
 function updateSpellCooldownUI() {
   const now = Date.now();
@@ -394,6 +423,7 @@ function updateSpellCooldownUI() {
     const exp = spellTimers[key];
     if (!exp || exp <= now) {
       delete spellTimers[key];
+      delete spellTimerMeta[key];
       btn.classList.remove('on-cd');
       if (ov) ov.textContent = '';
     } else {
@@ -401,6 +431,57 @@ function updateSpellCooldownUI() {
       const rem = Math.ceil((exp - now) / 1000);
       if (ov) ov.textContent = rem >= 60 ? `${Math.ceil(rem / 60)}m` : `${rem}`;
     }
+  });
+
+  // Render prominent Active Running Timers box (Champion + Summoner + live MM:SS countdown)
+  const activeBox = document.getElementById('activeSummonerTimersBox');
+  if (!activeBox) return;
+
+  const activeEntries = [];
+  for (const [key, exp] of Object.entries(spellTimers)) {
+    if (!exp || exp <= now) {
+      delete spellTimers[key];
+      delete spellTimerMeta[key];
+      continue;
+    }
+    const meta = spellTimerMeta[key];
+    if (!meta) continue;
+    activeEntries.push({ key, remSec: Math.ceil((exp - now) / 1000), ...meta });
+  }
+
+  activeEntries.sort((a, b) => a.remSec - b.remSec);
+
+  if (activeEntries.length === 0) {
+    activeBox.classList.add('hidden');
+    activeBox.innerHTML = '';
+    return;
+  }
+
+  activeBox.classList.remove('hidden');
+  activeBox.innerHTML = activeEntries
+    .map((e) => {
+      const roleShort = ROLE_SHORT_LABELS[String(e.role || 'NONE').toUpperCase()] || '';
+      const pingBadge = e.source === 'ping' ? '<span class="asr-ping-badge">PING</span>' : '';
+      const imminent = e.remSec <= 20 ? 'imminent' : '';
+      return `<button type="button" tabindex="-1" class="active-spell-row ${imminent}" data-clear-key="${e.key}" title="Klick löscht diesen Timer">
+        <div class="asr-left">
+          ${e.icon ? `<img class="asr-icon" src="${e.icon}" alt="" />` : ''}
+          ${roleShort && roleShort !== '—' ? `<span class="j-enemy-role">${roleShort}</span>` : ''}
+          <span class="asr-label">${e.championName} • ${e.spellName}</span>
+          ${pingBadge}
+        </div>
+        <span class="asr-countdown">${formatSeconds(e.remSec)}</span>
+      </button>`;
+    })
+    .join('');
+
+  activeBox.querySelectorAll('.active-spell-row').forEach((row) => {
+    bindNoFocusPress(row, () => {
+      const k = row.dataset.clearKey;
+      delete spellTimers[k];
+      delete spellTimerMeta[k];
+      updateSpellCooldownUI();
+    });
   });
 }
 
@@ -454,6 +535,7 @@ document.getElementById('btnCloseHudConfig')?.addEventListener('click', () => {
   ['cfgShowLiveTeams', 'showLiveTeams'],
   ['cfgShowStackPace', 'showStackPace'],
   ['cfgShowEnemySummoners', 'showEnemySummoners'],
+  ['cfgAutoPingOcr', 'autoPingOcr'],
   ['cfgOledShift', 'oledPixelShift']
 ].forEach(([elId, key]) => {
   document.getElementById(elId)?.addEventListener('change', (e) => {
@@ -1281,6 +1363,27 @@ function renderInGame(data) {
 
   const jungleSpellsSec = document.getElementById('jungleEnemySpellsSection');
   const jungleSpellsList = document.getElementById('jungleEnemySpellsList');
+  const pingPill = document.getElementById('autoPingStatusPill');
+  if (pingPill) {
+    latestAutoPingStatus = data.autoPingStatus || 'stopped';
+    if (latestAutoPingStatus === 'active') {
+      pingPill.textContent = '👁 Ping-OCR';
+      pingPill.className = 'auto-ping-pill active';
+      pingPill.title = 'Automatische Chat-Ping-Erkennung aktiv (Apple Vision)';
+    } else if (latestAutoPingStatus === 'no-permission') {
+      pingPill.textContent = '🔒 Freigabe nötig';
+      pingPill.className = 'auto-ping-pill warn';
+      pingPill.title = 'Klick öffnet macOS Einstellungen → Bildschirmaufnahme für PoroMac';
+    } else if (latestAutoPingStatus === 'disabled') {
+      pingPill.textContent = 'OCR AUS';
+      pingPill.className = 'auto-ping-pill';
+      pingPill.title = 'Auto-Ping OCR ist in den Einstellungen deaktiviert';
+    } else {
+      pingPill.textContent = 'Manuell';
+      pingPill.className = 'auto-ping-pill';
+      pingPill.title = 'Klick auf einen Spell startet den Timer';
+    }
+  }
   if (jungleSpellsSec) {
     jungleSpellsSec.classList.toggle('hidden', !showSpells);
   }
@@ -1296,7 +1399,7 @@ function renderInGame(data) {
             const onCd = exp && exp > Date.now();
             const rem = onCd ? Math.ceil((exp - Date.now()) / 1000) : 0;
             const txt = onCd ? (rem >= 60 ? `${Math.ceil(rem / 60)}m` : `${rem}`) : '';
-            return `<button type="button" tabindex="-1" class="spell-cd-btn lg ${onCd ? 'on-cd' : ''}" data-spell-key="${key}" data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}" title="${p.championName} ${sp.name} (${sp.effectiveCdSec || sp.baseCooldown}s CD${sp.hasHaste ? ' inkl. Haste' : ''}) — Klick startet Timer">
+            return `<button type="button" tabindex="-1" class="spell-cd-btn lg ${onCd ? 'on-cd' : ''}" data-spell-key="${key}" data-champ="${p.championName}" data-role="${roleKey}" data-spell="${sp.name}" data-icon="${sp.icon || ''}" data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}" title="${p.championName} ${sp.name} (${sp.effectiveCdSec || sp.baseCooldown}s CD${sp.hasHaste ? ' inkl. Haste' : ''}) — Klick startet Timer">
               <img src="${sp.icon}" alt="${sp.name}" />
               <span class="spell-cd-overlay">${txt}</span>
             </button>`;
@@ -1338,7 +1441,7 @@ function renderInGame(data) {
                   const onCd = exp && exp > Date.now();
                   const rem = onCd ? Math.ceil((exp - Date.now()) / 1000) : 0;
                   const txt = onCd ? (rem >= 60 ? `${Math.ceil(rem / 60)}m` : `${rem}`) : '';
-                  return `<button type="button" tabindex="-1" class="spell-cd-btn ${onCd ? 'on-cd' : ''}" data-spell-key="${key}" data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}" title="${sp.name} (${sp.effectiveCdSec || sp.baseCooldown}s CD${sp.hasHaste ? ' inkl. Haste' : ''}) — Klick startet Timer">
+                  return `<button type="button" tabindex="-1" class="spell-cd-btn ${onCd ? 'on-cd' : ''}" data-spell-key="${key}" data-champ="${p.championName}" data-role="${String(p.position || 'NONE').toUpperCase()}" data-spell="${sp.name}" data-icon="${sp.icon || ''}" data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}" title="${sp.name} (${sp.effectiveCdSec || sp.baseCooldown}s CD${sp.hasHaste ? ' inkl. Haste' : ''}) — Klick startet Timer">
                     <img src="${sp.icon}" alt="${sp.name}" />
                     <span class="spell-cd-overlay">${txt}</span>
                   </button>`;
@@ -1375,12 +1478,22 @@ function renderInGame(data) {
       const cdSec = Number(btn.dataset.cd) || 300;
       if (spellTimers[key] && spellTimers[key] > Date.now()) {
         delete spellTimers[key];
+        delete spellTimerMeta[key];
       } else {
         spellTimers[key] = Date.now() + cdSec * 1000;
+        spellTimerMeta[key] = {
+          championName: btn.dataset.champ || key.split('_')[0] || 'Enemy',
+          role: btn.dataset.role || 'NONE',
+          spellName: btn.dataset.spell || key.split('_')[1] || 'Spell',
+          icon: btn.dataset.icon || '',
+          source: 'manual'
+        };
       }
       updateSpellCooldownUI();
     });
   });
+
+  updateSpellCooldownUI();
 
   if (data.buildAnalysis) {
     renderBuildAdvisor(data.buildAnalysis);

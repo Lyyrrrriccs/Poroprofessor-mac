@@ -44,6 +44,7 @@
       <label><input type="checkbox" id="cfgShowLiveTeams" checked /> Matchup &amp; Scouting</label>
       <label><input type="checkbox" id="cfgShowStackPace" checked /> Live Stack-Pace</label>
       <label><input type="checkbox" id="cfgShowEnemySummoners" checked /> Gegner-Spell-Tracker</label>
+      <label><input type="checkbox" id="cfgAutoPingOcr" checked /> 👁 Auto-Ping Summoner OCR</label>
       <label><input type="checkbox" id="cfgOledShift" checked /> 🛡️ OLED Pixel-Shift (Burn-in Schutz)</label>
     </div>
     <div class="hud-cfg-sliders">
@@ -269,9 +270,13 @@
       <!-- Enemy Summoner Spells Tracker (Directly inside Jungle Timer Window) -->
       <div class="enemy-spells-section" id="jungleEnemySpellsSection">
         <div class="enemy-spells-header">
-          <span class="camps-subtitle" style="margin-bottom:0;">GEGNER SUMMONERS (KLICK = TIMER)</span>
-          <button type="button" class="btn-copy-spells" id="btnCopyEnemySpells" tabindex="-1" title="Aktive Gegner-Spell-Timer für den Team-Chat kopieren">📋 Chat</button>
+          <span class="camps-subtitle" style="margin-bottom:0;">GEGNER SUMMONERS</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button type="button" class="auto-ping-pill" id="autoPingStatusPill" tabindex="-1" title="Auto-Ping OCR Status">👁 Ping-OCR</button>
+            <button type="button" class="btn-copy-spells" id="btnCopyEnemySpells" tabindex="-1" title="Aktive Gegner-Spell-Timer für den Team-Chat kopieren">📋 Chat</button>
+          </div>
         </div>
+        <div class="active-spell-timers hidden" id="activeSummonerTimersBox"></div>
         <div class="jungle-enemy-spells-list" id="jungleEnemySpellsList"></div>
       </div>
     </div>

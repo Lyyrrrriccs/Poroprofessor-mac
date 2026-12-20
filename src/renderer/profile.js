@@ -1275,6 +1275,7 @@ function applySettingsToModal(settings) {
   setChk('setAutoOpenPostGame', settings.autoOpenPostGame !== false);
   setChk('setAutoImportRunes', settings.autoImportRunes);
   setChk('setLaunchAtLogin', settings.launchAtLogin);
+  setChk('setAutoPingOcr', settings.hud?.autoPingOcr !== false);
   setChk('setOledPixelShift', settings.hud?.oledPixelShift !== false);
 
   const hk = settings.hotkeys || {};
@@ -2202,6 +2203,11 @@ document.getElementById('btnQuickExportCsv')?.addEventListener('click', async ()
     const res = await window.poromac.saveSettings?.({ [key]: e.target.checked });
     if (res?.ok) showSettingsStatus('✅ Einstellung gespeichert.');
   });
+});
+
+document.getElementById('setAutoPingOcr')?.addEventListener('change', async (e) => {
+  const res = await window.poromac.saveSettings?.({ hud: { autoPingOcr: Boolean(e.target.checked) } });
+  if (res?.ok) showSettingsStatus('✅ Auto-Ping Summoner-OCR Einstellung gespeichert.');
 });
 
 document.getElementById('setOledPixelShift')?.addEventListener('change', async (e) => {

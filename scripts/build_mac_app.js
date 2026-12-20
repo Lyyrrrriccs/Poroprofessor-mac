@@ -19,12 +19,35 @@ fs.mkdirSync(distDir, { recursive: true });
 // 2. Copy Electron.app bundle preserving symlinks (-R)
 execSync(`cp -R "${electronApp}" "${targetApp}"`);
 
+// 2b. Compile native Apple Vision OCR helper for Chat-Ping Summoner Tracking
+const ocrSrc = path.join(rootDir, 'scripts', 'chat_ocr.swift');
+const binDir = path.join(rootDir, 'bin');
+const ocrBin = path.join(binDir, 'poromac-chat-ocr');
+if (fs.existsSync(ocrSrc)) {
+  try {
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.mkdirSync('/tmp/swift-module-cache', { recursive: true });
+    execSync(`swiftc -O -module-cache-path /tmp/swift-module-cache -framework Vision -framework ImageIO -framework Foundation "${ocrSrc}" -o "${ocrBin}"`);
+    fs.chmodSync(ocrBin, 0o755);
+    console.log('👁  Compiled Apple Vision OCR helper: bin/poromac-chat-ocr');
+  } catch (err) {
+    console.warn('OCR helper compile notice:', err.message);
+  }
+}
+
 // 3. Copy application source into Contents/Resources/app
 const resourcesAppDir = path.join(targetApp, 'Contents', 'Resources', 'app');
 fs.mkdirSync(resourcesAppDir, { recursive: true });
 
 fs.copyFileSync(path.join(rootDir, 'package.json'), path.join(resourcesAppDir, 'package.json'));
 execSync(`cp -R "${path.join(rootDir, 'src')}" "${path.join(resourcesAppDir, 'src')}"`);
+if (fs.existsSync(ocrBin)) {
+  const destBinDir = path.join(resourcesAppDir, 'bin');
+  fs.mkdirSync(destBinDir, { recursive: true });
+  const destOcrBin = path.join(destBinDir, 'poromac-chat-ocr');
+  fs.copyFileSync(ocrBin, destOcrBin);
+  fs.chmodSync(destOcrBin, 0o755);
+}
 if (fs.existsSync(assetsDir)) {
   execSync(`cp -R "${assetsDir}" "${path.join(resourcesAppDir, 'assets')}"`);
   const icnsPath = path.join(assetsDir, 'icon.icns');

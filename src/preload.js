@@ -75,6 +75,10 @@ contextBridge.exposeInMainWorld('poromac', {
     ipcRenderer.send('refocus-game-if-ingame');
   },
   copyToClipboard: (text) => ipcRenderer.invoke('copy-to-clipboard', text),
+  onEnemySpellPingDetected: (callback) => {
+    ipcRenderer.on('enemy-spell-ping-detected', (_event, data) => callback(data));
+  },
+  openScreenRecordingSettings: () => ipcRenderer.invoke('open-screen-recording-settings'),
   quitApp: () => {
     ipcRenderer.send('quit-app');
   }

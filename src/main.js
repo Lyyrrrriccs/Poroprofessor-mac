@@ -6,6 +6,7 @@ const https = require('https');
 const { LcuConnector } = require('./lcu_connector');
 const { AccountStore } = require('./account_store');
 const { AiCoach } = require('./ai_coach');
+const { ChatPingWatcher } = require('./chat_ping_watcher');
 const stackTracker = require('./stack_tracker');
 const analyticsEngine = require('./analytics_engine');
 
@@ -19,6 +20,7 @@ let isCurrentlyInGame = false;
 let forceShowTopbarInGame = false;
 let lastRefocusMs = 0;
 let currentDisplayIndex = 0;
+let latestLiveEnemyPlayers = [];
 let forcePostGameView = false;
 let dismissedEndOfGame = false;
 let forceRoleStatsView = false;
@@ -34,6 +36,38 @@ let activeLiveSession = null;
 const hydratingAccounts = new Set();
 const connector = new LcuConnector();
 const aiCoach = new AiCoach();
+const chatPingWatcher = new ChatPingWatcher(path.join(__dirname, '..', 'bin', 'poromac-chat-ocr'));
+
+function syncChatPingWatcherState() {
+  if (!isCurrentlyInGame) {
+    chatPingWatcher.stop('stopped');
+    return;
+  }
+  const autoPingEnabled = accountStore?.getSettings()?.hud?.autoPingOcr !== false;
+  if (!autoPingEnabled) {
+    chatPingWatcher.stop('disabled');
+    return;
+  }
+  if (process.platform !== 'darwin') {
+    chatPingWatcher.stop('unsupported');
+    return;
+  }
+  chatPingWatcher.start(
+    () => {
+      const displays = screen.getAllDisplays();
+      const targetDisplay = displays[currentDisplayIndex] || screen.getPrimaryDisplay();
+      return {
+        enemyPlayers: latestLiveEnemyPlayers,
+        bounds: targetDisplay?.bounds || { x: 0, y: 0, width: 1920, height: 1080 }
+      };
+    },
+    (ping) => {
+      if (overlayWindow && !overlayWindow.isDestroyed()) {
+        overlayWindow.webContents.send('enemy-spell-ping-detected', ping);
+      }
+    }
+  );
+}
 
 function getAssetsDir() {
   return path.join(__dirname, '..', 'assets');
@@ -599,6 +633,7 @@ async function pollLeagueState() {
   // If user explicitly opened Role Stats Overview, serve live LCU match history role distribution
   if (forceRoleStatsView) {
     isCurrentlyInGame = false;
+    syncChatPingWatcherState();
     try {
       const now = Date.now();
       if (!cachedRoleStats || now - cachedRoleStatsTime > 60000) {
@@ -629,6 +664,7 @@ async function pollLeagueState() {
   // If user explicitly opened Post-Game & Replays view (or is watching a replay from it), keep Post-Game active
   if (forcePostGameView) {
     isCurrentlyInGame = false;
+    syncChatPingWatcherState();
     try {
       const postGameData = await getOrRefreshPostGame(selectedPostGameId);
       overlayWindow.webContents.send('league-state-update', {
@@ -700,10 +736,14 @@ async function pollLeagueState() {
     } catch (e) {}
     dismissedEndOfGame = false;
     isCurrentlyInGame = true;
+    const enemyKey = liveData.myTeamKey === 'CHAOS' ? 'ORDER' : 'CHAOS';
+    latestLiveEnemyPlayers = Array.isArray(liveData.teams?.[enemyKey]) ? liveData.teams[enemyKey] : [];
+    syncChatPingWatcherState();
     overlayWindow.webContents.send('league-state-update', {
       connected: true,
       forcePostGameView: false,
       forceShowTopbarInGame,
+      autoPingStatus: chatPingWatcher.getStatus(),
       isClickThrough,
       ...liveData
     });
@@ -731,6 +771,7 @@ async function pollLeagueState() {
 
     if (phase === 'ChampSelect') {
       isCurrentlyInGame = false;
+      syncChatPingWatcherState();
       cachedPostGame = null; // Invalidate cache for next match
       dismissedEndOfGame = false;
       const champSelectData = await connector.getChampSelectData();
@@ -755,6 +796,7 @@ async function pollLeagueState() {
     // Automatic Post-Game Analysis right when a match finishes!
     if (phase === 'EndOfGame' || phase === 'PreEndOfGame' || phase === 'WaitingForStats') {
       isCurrentlyInGame = false;
+      syncChatPingWatcherState();
       // Also archive the freshly finished match for all saved accounts
       if (pollTick % 6 === 0) {
         syncAllAccountsInBackground('post-game').catch(() => {});
@@ -782,10 +824,14 @@ async function pollLeagueState() {
       cachedPostGame = null;
       dismissedEndOfGame = false;
       const fallbackData = await connector.getLcuInProgressFallback();
+      const enemyKey = fallbackData.myTeamKey === 'CHAOS' ? 'ORDER' : 'CHAOS';
+      latestLiveEnemyPlayers = Array.isArray(fallbackData.teams?.[enemyKey]) ? fallbackData.teams[enemyKey] : [];
+      syncChatPingWatcherState();
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
         forcePostGameView: false,
         forceShowTopbarInGame,
+        autoPingStatus: chatPingWatcher.getStatus(),
         isClickThrough,
         ...fallbackData
       });
@@ -793,6 +839,7 @@ async function pollLeagueState() {
     }
 
     isCurrentlyInGame = false;
+    syncChatPingWatcherState();
     // Connected to League Client, e.g. Lobby / Matchmaking / None
     const currentSummoner = await connector.lcuRequest('/lol-summoner/v1/current-summoner').catch(() => null);
     overlayWindow.webContents.send('league-state-update', {
@@ -807,6 +854,7 @@ async function pollLeagueState() {
   } catch (err) {
     // Neither Live Game nor LCU running
     isCurrentlyInGame = false;
+    syncChatPingWatcherState();
     hasSyncedOnLcuConnect = false;
     overlayWindow.webContents.send('league-state-update', {
       connected: false,
@@ -956,6 +1004,13 @@ app.whenReady().then(() => {
     return { ok: true };
   });
 
+  ipcMain.handle('open-screen-recording-settings', () => {
+    if (process.platform === 'darwin') {
+      shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture').catch(() => {});
+    }
+    return { ok: true };
+  });
+
   ipcMain.on('open-profile-window', () => {
     openProfileWindow();
   });
@@ -1036,6 +1091,9 @@ app.whenReady().then(() => {
     let hotkeyRes = { failed: [] };
     if (patch && patch.hotkeys) {
       hotkeyRes = registerConfiguredHotkeys();
+    }
+    if (patch && patch.hud && 'autoPingOcr' in patch.hud) {
+      syncChatPingWatcherState();
     }
     if (patch && 'launchAtLogin' in patch) {
       applyLaunchAtLogin(updated);
@@ -1261,5 +1319,6 @@ app.whenReady().then(() => {
 });
 
 app.on('will-quit', () => {
+  chatPingWatcher.stop('stopped');
   globalShortcut.unregisterAll();
 });
