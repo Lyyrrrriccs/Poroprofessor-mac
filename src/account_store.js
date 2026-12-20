@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   autoOpenPostGame: true,
   autoImportRunes: false,
   autoOpenSecondScreen: true,
+  autoCopySpellCallout: true,
   wardBaseSound: true,
   launchAtLogin: false,
   language: 'de',

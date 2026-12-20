@@ -568,11 +568,59 @@ function getSpellById(id) {
   return SUMMONER_SPELLS[Number(id)] || null;
 }
 
+const SPELL_LOCALE_ALIASES = [
+  ['teleportupgrade', 12],
+  ['unleashed teleport', 12],
+  ['entfesselte teleportation', 12],
+  ['teleportation', 12],
+  ['teleport', 12],
+  ['blitz', 4],
+  ['flash', 4],
+  ['entzund', 14],
+  ['ignite', 14],
+  ['summonerdot', 14],
+  ['erschopf', 3],
+  ['exhaust', 3],
+  ['barriere', 21],
+  ['barrier', 21],
+  ['heilen', 7],
+  ['heal', 7],
+  ['lauter', 1],
+  ['cleanse', 1],
+  ['summonerboost', 1],
+  ['geist', 6],
+  ['ghost', 6],
+  ['summonerhaste', 6],
+  ['zerschmett', 11],
+  ['smite', 11],
+  ['summonersmite', 11],
+  ['avatar', 11]
+];
+
+function normalizeSpellLookup(raw) {
+  return String(raw || '')
+    .toLowerCase()
+    .replace(/ä/g, 'a')
+    .replace(/ö/g, 'o')
+    .replace(/ü/g, 'u')
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
 function getSpellByRawName(raw) {
   if (!raw) return null;
-  const s = String(raw).toLowerCase();
+  const s = normalizeSpellLookup(raw);
+  if (!s) return null;
   if (SPELL_BY_NAME[s]) return SPELL_BY_NAME[s];
   if (SPELL_BY_KEY[s]) return SPELL_BY_KEY[s];
+  for (const sp of Object.values(SUMMONER_SPELLS)) {
+    if (s.includes(sp.key.toLowerCase())) return sp;
+  }
+  for (const [needle, id] of SPELL_LOCALE_ALIASES) {
+    if (s.includes(needle)) return SUMMONER_SPELLS[id] || null;
+  }
   for (const sp of Object.values(SUMMONER_SPELLS)) {
     if (s.includes(sp.name.toLowerCase())) return sp;
   }

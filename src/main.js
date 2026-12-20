@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell, clipboard } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell, clipboard, desktopCapturer } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -75,17 +75,46 @@ function resetSpellTimers() {
   broadcastSpellTimers();
 }
 
+const ROLE_SHORT_CALLOUT = {
+  TOP: 'TOP',
+  JUNGLE: 'JGL',
+  MIDDLE: 'MID',
+  BOTTOM: 'ADC',
+  UTILITY: 'SUP'
+};
+
+function fmtCalloutMMSS(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function buildActiveSpellCallout(gameTimeSec = 0) {
+  const now = Date.now();
+  const active = Object.values(activeSpellTimers)
+    .filter((t) => t && t.expiresAt > now)
+    .sort((a, b) => a.expiresAt - b.expiresAt);
+  if (!active.length) return '';
+  return active
+    .map((t) => {
+      const rem = Math.max(0, Math.ceil((t.expiresAt - now) / 1000));
+      const role = ROLE_SHORT_CALLOUT[String(t.role || '').toUpperCase()] || '';
+      const label = role ? `${role} ${t.championName}` : t.championName;
+      return `${label} ${t.spellName} ${fmtCalloutMMSS(gameTimeSec + rem)}`;
+    })
+    .join(' | ');
+}
+
 function getGameDisplayForOcr() {
   const displays = screen.getAllDisplays();
   const primary = screen.getPrimaryDisplay();
   if (!displays.length) return primary;
-  const overlayDisp = displays[currentDisplayIndex] || primary;
-  // Never accidentally capture the 2nd-screen companion dashboard's monitor
-  if (secondScreenDisplayId !== null && overlayDisp.id === secondScreenDisplayId) {
+  // Whenever a 2nd-screen dashboard is open on one display, League is on the other display
+  if (displays.length >= 2 && secondScreenDisplayId !== null) {
     const other = displays.find((d) => d.id !== secondScreenDisplayId);
     if (other) return other;
   }
-  return primary || overlayDisp;
+  const overlayDisp = displays[currentDisplayIndex] || primary;
+  return overlayDisp || primary;
 }
 
 function syncChatPingWatcherState() {
@@ -105,9 +134,15 @@ function syncChatPingWatcherState() {
   chatPingWatcher.start(
     () => {
       const targetDisplay = getGameDisplayForOcr();
+      const all = screen.getAllDisplays();
+      const idx = all.findIndex((d) => d.id === targetDisplay?.id);
+      const dispLabel = targetDisplay
+        ? `Monitor ${idx >= 0 ? idx + 1 : 1} (${targetDisplay.bounds.width}×${targetDisplay.bounds.height})`
+        : 'Hauptmonitor';
       return {
         enemyPlayers: latestLiveEnemyPlayers,
-        bounds: targetDisplay?.bounds || { x: 0, y: 0, width: 1920, height: 1080 }
+        bounds: targetDisplay?.bounds || { x: 0, y: 0, width: 1920, height: 1080 },
+        displayLabel: dispLabel
       };
     },
     (ping) => {
@@ -126,11 +161,19 @@ function syncChatPingWatcherState() {
         source: 'ping'
       };
       broadcastSpellTimers();
+      let copiedCallout = '';
+      if (accountStore?.getSettings()?.autoCopySpellCallout !== false) {
+        copiedCallout = buildActiveSpellCallout(lastLiveGameTimeSec);
+        if (copiedCallout) {
+          clipboard.writeText(copiedCallout);
+        }
+      }
+      const pingPayload = copiedCallout ? { ...ping, copiedCallout } : ping;
       if (overlayWindow && !overlayWindow.isDestroyed()) {
-        overlayWindow.webContents.send('enemy-spell-ping-detected', ping);
+        overlayWindow.webContents.send('enemy-spell-ping-detected', pingPayload);
       }
       if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
-        secondScreenWindow.webContents.send('enemy-spell-ping-detected', ping);
+        secondScreenWindow.webContents.send('enemy-spell-ping-detected', pingPayload);
       }
     }
   );
@@ -927,6 +970,7 @@ async function pollLeagueState() {
       forcePostGameView: false,
       forceShowTopbarInGame,
       autoPingStatus: chatPingWatcher.getStatus(),
+      ocrDebug: chatPingWatcher.getDebugInfo(),
       isClickThrough,
       ...liveData
     });
@@ -1018,6 +1062,7 @@ async function pollLeagueState() {
         forcePostGameView: false,
         forceShowTopbarInGame,
         autoPingStatus: chatPingWatcher.getStatus(),
+        ocrDebug: chatPingWatcher.getDebugInfo(),
         isClickThrough,
         ...fallbackData
       });
@@ -1194,8 +1239,12 @@ app.whenReady().then(() => {
     return { ok: true };
   });
 
-  ipcMain.handle('open-screen-recording-settings', () => {
+  ipcMain.handle('open-screen-recording-settings', async () => {
     if (process.platform === 'darwin') {
+      // Trigger macOS to register PoroMac.app in Privacy → Screen Recording before opening System Settings
+      try {
+        await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } });
+      } catch (_e) {}
       shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture').catch(() => {});
     }
     return { ok: true };

@@ -209,10 +209,26 @@ class ChatPingWatcher {
     this.tmpPath = path.join(os.tmpdir(), `poromac-chat-${process.pid}.png`);
     this.getContextFn = null;
     this.onPingFn = null;
+    this.lastDebug = {
+      status: 'stopped',
+      displayLabel: '',
+      bounds: null,
+      lastScanAt: 0,
+      lineCount: 0,
+      sampleLines: [],
+      lastError: null
+    };
   }
 
   getStatus() {
     return this.status;
+  }
+
+  getDebugInfo() {
+    return {
+      ...this.lastDebug,
+      status: this.status
+    };
   }
 
   checkScreenPermission() {
@@ -326,6 +342,7 @@ class ChatPingWatcher {
     if (!this.running || this.inFlight) return;
     if (!this.checkScreenPermission()) {
       this.status = 'no-permission';
+      this.lastDebug = { ...this.lastDebug, status: 'no-permission', lastError: 'Bildschirmaufnahme nicht erlaubt' };
       return;
     }
     const ctx = this.getContextFn ? this.getContextFn() : null;
@@ -334,17 +351,47 @@ class ChatPingWatcher {
     }
 
     if (!this.ensureWorker()) {
+      this.lastDebug = { ...this.lastDebug, status: this.status, lastError: 'OCR-Helper nicht bereit' };
       return;
     }
 
     this.status = 'active';
     this.inFlight = true;
+    const dispLabel = ctx.displayLabel || `${ctx.bounds?.width || 0}×${ctx.bounds?.height || 0}`;
     try {
       const captured = await this.captureChatRegion(ctx.bounds);
-      if (!captured || !this.running) return;
+      if (!captured || !this.running) {
+        this.lastDebug = {
+          ...this.lastDebug,
+          displayLabel: dispLabel,
+          bounds: ctx.bounds || null,
+          lastScanAt: Date.now(),
+          lastError: 'Screenshot fehlgeschlagen (Bildschirmaufnahme prüfen)'
+        };
+        return;
+      }
 
       const ocrRes = await this.runOcrOnFile(this.tmpPath);
-      if (!ocrRes || !ocrRes.ok || !Array.isArray(ocrRes.lines)) return;
+      if (!ocrRes || !ocrRes.ok || !Array.isArray(ocrRes.lines)) {
+        this.lastDebug = {
+          ...this.lastDebug,
+          displayLabel: dispLabel,
+          bounds: ctx.bounds || null,
+          lastScanAt: Date.now(),
+          lastError: ocrRes?.error || 'OCR-Fehler'
+        };
+        return;
+      }
+
+      this.lastDebug = {
+        status: 'active',
+        displayLabel: dispLabel,
+        bounds: ctx.bounds || null,
+        lastScanAt: Date.now(),
+        lineCount: ocrRes.lines.length,
+        sampleLines: ocrRes.lines.slice(-3),
+        lastError: null
+      };
 
       const hits = parseChatLinesForEnemyPings(ocrRes.lines, ctx.enemyPlayers);
       const now = Date.now();

@@ -97,12 +97,23 @@
         <div class="ss-panel-head">
           <div>
             <h2>⚡ GEGNER SUMMONER SPELLS</h2>
-            <div class="ss-head-hint">Ingame <b>TAB</b> halten + Spell anklicken (oder hier klicken) → synchron mit Monitor 1</div>
+            <div class="ss-head-hint">TAB-Klick → Timer + Auto-Copy (im Chat nur <b>Enter → ⌘V → Enter</b>)</div>
           </div>
           <div class="ss-head-btns">
-            <button type="button" class="ss-chip-btn" id="ssCopySpellsBtn" title="Aktive Cooldowns für den LoL-Chat kopieren">📋 In Chat kopieren</button>
+            <button type="button" class="ss-chip-btn" id="ssAutoCopyToggle" title="Kopiert aktive Cooldowns mit In-Game-Timestamp bei jedem TAB-Klick automatisch in die Zwischenablage">📋 Auto-Copy: AN</button>
+            <button type="button" class="ss-chip-btn" id="ssOcrDebugToggle" title="Zeigt welcher Monitor gescannt wird &amp; zuletzt gelesene Chat-Zeilen">🔍 OCR-Info</button>
+            <button type="button" class="ss-chip-btn" id="ssCopySpellsBtn" title="Aktive Cooldowns für den LoL-Chat kopieren">📋 Kopieren</button>
             <button type="button" class="ss-chip-btn" id="ssResetSpellsBtn" title="Alle aktiven Spell-Timer zurücksetzen">↺ Reset</button>
           </div>
+        </div>
+
+        <!-- Optional Live OCR Diagnostic Strip -->
+        <div class="ss-ocr-debug hidden" id="ssOcrDebugBox">
+          <div class="ss-ocr-debug-top">
+            <span id="ssOcrDebugMeta">Scanner: —</span>
+            <button type="button" class="ss-chip-btn" id="ssOcrGrantBtn" style="padding:2px 8px;font-size:10.5px;">🔒 Bildschirmaufnahme öffnen</button>
+          </div>
+          <div class="ss-ocr-debug-lines" id="ssOcrDebugLines">Noch keine Chat-Zeilen gescannt.</div>
         </div>
 
         <!-- Active Cooldowns Strip -->

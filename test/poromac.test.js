@@ -694,4 +694,66 @@ test('chat_ping_watcher: German/English TAB-click lines, sender mirror strip, Nu
     hits.some((h) => h.rawLine.includes('Nunu - Flash') && h.championName === 'Ahri'),
     false
   );
+
+  // German League "hat ... benutzt" & English "used ..." chat formats
+  const extraEnemies = [
+    {
+      championName: 'Jhin',
+      position: 'BOTTOM',
+      summonerSpells: [
+        { name: 'Flash', key: 'SummonerFlash', effectiveCdSec: 300, icon: 'f.png' },
+        { name: 'Ignite', key: 'SummonerDot', effectiveCdSec: 180, icon: 'i.png' }
+      ]
+    }
+  ];
+  const deHits = parseChatLinesForEnemyPings(
+    [
+      'Jhin hat Blitz benutzt',
+      'Jhin used Flash',
+      'Jhin - Entzünden'
+    ],
+    extraEnemies
+  );
+  assert.equal(deHits.filter((h) => h.spellName === 'Flash').length, 2);
+  assert.equal(deHits.filter((h) => h.spellName === 'Ignite').length, 1);
+});
+
+test('rune_recommender & lcu_connector: German spell names and Riot rawDisplayName keys', () => {
+  const { LcuConnector } = require('../src/lcu_connector');
+  const pairs = [
+    ['Blitz', 'Flash'],
+    ['Entzünden', 'Ignite'],
+    ['Entfesselte Teleportation', 'Teleport'],
+    ['Barriere', 'Barrier'],
+    ['Heilen', 'Heal'],
+    ['Erschöpfen', 'Exhaust'],
+    ['Zerschmettern', 'Smite'],
+    ['Geist', 'Ghost'],
+    ['Läuterung', 'Cleanse'],
+    ['SummonerDot', 'Ignite'],
+    ['SummonerHaste', 'Ghost'],
+    ['SummonerBoost', 'Cleanse'],
+    ['S12_SummonerTeleportUpgrade', 'Teleport'],
+    ['S5_SummonerSmitePlayerGanker', 'Smite']
+  ];
+  for (const [raw, expected] of pairs) {
+    const sp = runeRecommender.getSpellByRawName(raw);
+    assert.ok(sp, `Expected spell for "${raw}"`);
+    assert.equal(sp.name, expected, `For "${raw}" expected ${expected}, got ${sp.name}`);
+  }
+
+  const fakeConnector = Object.create(LcuConnector.prototype);
+  fakeConnector.latestDDragonVersion = '16.22.1';
+  fakeConnector.getSummonerSpellIcon = (k) => `icon_${k}.png`;
+  const extracted = fakeConnector.extractSummonerSpells(
+    {
+      summonerSpellOne: { displayName: 'Blitz', rawDisplayName: 'GeneratedTip_SummonerSpell_SummonerFlash_DisplayName' },
+      summonerSpellTwo: { displayName: 'Heilen', rawDisplayName: 'GeneratedTip_SummonerSpell_SummonerHeal_DisplayName' }
+    },
+    [],
+    null
+  );
+  assert.equal(extracted.length, 2);
+  assert.equal(extracted[0].name, 'Flash');
+  assert.equal(extracted[1].name, 'Heal');
 });

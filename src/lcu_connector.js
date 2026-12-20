@@ -421,8 +421,9 @@ class LcuConnector {
     const cdMult = 100 / (100 + haste);
 
     const mapOne = (sp) => {
-      const rawName = sp?.displayName || sp?.rawDisplayName || '';
-      const meta = runeRecommender.getSpellByRawName(rawName);
+      const meta =
+        runeRecommender.getSpellByRawName(sp?.rawDisplayName) ||
+        runeRecommender.getSpellByRawName(sp?.displayName);
       if (!meta) return null;
       return {
         id: meta.id,

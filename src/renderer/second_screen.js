@@ -12,6 +12,8 @@ let syncedTimers = {}; // { [key]: { key, championName, role, spellName, icon, s
 const buffTimers = {}; // { [camp]: expiresAt }
 let soundEnabled = true;
 let oledEnabled = true;
+let autoCopyEnabled = true;
+let ocrDebugOpen = false;
 let oledStep = 0;
 let lastChimedAlertKey = null;
 let lastPingText = '';
@@ -262,6 +264,36 @@ function updateBuffTimersUi() {
   });
 }
 
+function renderOcrDebug(state) {
+  const box = document.getElementById('ssOcrDebugBox');
+  const meta = document.getElementById('ssOcrDebugMeta');
+  const linesEl = document.getElementById('ssOcrDebugLines');
+  const grantBtn = document.getElementById('ssOcrGrantBtn');
+  if (!box || !meta || !linesEl) return;
+  box.classList.toggle('hidden', !ocrDebugOpen);
+  if (!ocrDebugOpen) return;
+
+  const dbg = state?.ocrDebug || {};
+  const disp = dbg.displayLabel || 'Noch kein Scan';
+  const statusTxt = dbg.status === 'active'
+    ? 'AKTIV'
+    : dbg.status === 'no-permission'
+    ? 'KEINE BILDSCHIRMAUFNAHME'
+    : String(dbg.status || 'wartet').toUpperCase();
+  const timeAgo = dbg.lastScanAt ? ` • vor ${Math.max(0, Math.round((Date.now() - dbg.lastScanAt) / 1000))}s` : '';
+  meta.textContent = `Scanner: ${statusTxt} • ${disp}${timeAgo} (${dbg.lineCount || 0} Zeilen)`;
+  if (grantBtn) {
+    grantBtn.classList.toggle('hidden', dbg.status !== 'no-permission');
+  }
+  if (dbg.lastError) {
+    linesEl.textContent = `⚠️ ${dbg.lastError}`;
+  } else if (Array.isArray(dbg.sampleLines) && dbg.sampleLines.length > 0) {
+    linesEl.textContent = dbg.sampleLines.join('\n');
+  } else {
+    linesEl.textContent = 'Noch keine Chat-Zeilen erkannt (stelle sicher, dass League im Borderless-Modus auf dem gescannten Monitor läuft).';
+  }
+}
+
 function renderInGame(state) {
   document.getElementById('ssViewWaiting').classList.add('hidden');
   document.getElementById('ssViewChampSelect').classList.add('hidden');
@@ -270,6 +302,7 @@ function renderInGame(state) {
   document.getElementById('ssPhasePill').textContent = 'LIVE IN-GAME';
   document.getElementById('ssClock').textContent = fmtMMSS(state.gameTime || 0);
   updateTabOcrButton(state.autoPingStatus);
+  renderOcrDebug(state);
   renderWardBanner(state.wardBaseAlert);
   renderActiveTimersStrip();
   renderEnemyCards(state);
@@ -411,7 +444,8 @@ window.poromac.onSummonerTimersSync((timers) => {
 });
 
 window.poromac.onEnemySpellPingDetected((ping) => {
-  lastPingText = `👁 TAB-Klick erkannt: ${ping.championName} ${ping.spellName} (${ping.effectiveCdSec}s CD gestartet)`;
+  const copySuffix = ping.copiedCallout ? ` • 📋 Kopiert: ${ping.copiedCallout}` : '';
+  lastPingText = `👁 TAB-Klick erkannt: ${ping.championName} ${ping.spellName} (${ping.effectiveCdSec}s CD)${copySuffix}`;
   lastPingUntil = Date.now() + 9000;
   const pingBox = document.getElementById('ssLastPingBox');
   if (pingBox) {
@@ -420,11 +454,22 @@ window.poromac.onEnemySpellPingDetected((ping) => {
   }
 });
 
+function updateAutoCopyButtonUi() {
+  const btn = document.getElementById('ssAutoCopyToggle');
+  if (!btn) return;
+  btn.textContent = autoCopyEnabled ? '📋 Auto-Copy: AN' : '📋 Auto-Copy: AUS';
+  btn.classList.toggle('on', autoCopyEnabled);
+}
+
 window.poromac.onSettingsUpdated((settings) => {
   if (typeof settings?.wardBaseSound === 'boolean') {
     soundEnabled = settings.wardBaseSound;
     const btn = document.getElementById('ssSoundToggle');
     if (btn) btn.textContent = soundEnabled ? '🔔 Sound: AN' : '🔕 Sound: AUS';
+  }
+  if (typeof settings?.autoCopySpellCallout === 'boolean') {
+    autoCopyEnabled = settings.autoCopySpellCallout;
+    updateAutoCopyButtonUi();
   }
   if (typeof settings?.hud?.oledPixelShift === 'boolean') {
     oledEnabled = settings.hud.oledPixelShift;
@@ -463,6 +508,21 @@ document.getElementById('ssResetSpellsBtn')?.addEventListener('click', () => {
   window.poromac.clearAllSpellTimers();
 });
 
+document.getElementById('ssAutoCopyToggle')?.addEventListener('click', () => {
+  autoCopyEnabled = !autoCopyEnabled;
+  updateAutoCopyButtonUi();
+  window.poromac.saveSettings({ autoCopySpellCallout: autoCopyEnabled });
+});
+
+document.getElementById('ssOcrDebugToggle')?.addEventListener('click', () => {
+  ocrDebugOpen = !ocrDebugOpen;
+  renderOcrDebug(latestState);
+});
+
+document.getElementById('ssOcrGrantBtn')?.addEventListener('click', () => {
+  window.poromac.openScreenRecordingSettings();
+});
+
 document.getElementById('ssCopySpellsBtn')?.addEventListener('click', async () => {
   const now = Date.now();
   const gt = Number(latestState?.gameTime) || 0;
@@ -481,7 +541,7 @@ document.getElementById('ssCopySpellsBtn')?.addEventListener('click', async () =
   const btn = document.getElementById('ssCopySpellsBtn');
   if (btn) {
     btn.textContent = '✅ Kopiert!';
-    setTimeout(() => { btn.textContent = '📋 In Chat kopieren'; }, 1600);
+    setTimeout(() => { btn.textContent = '📋 Kopieren'; }, 1600);
   }
 });
 
@@ -509,6 +569,10 @@ window.poromac.getSettings().then((s) => {
     const btn = document.getElementById('ssSoundToggle');
     if (btn) btn.textContent = soundEnabled ? '🔔 Sound: AN' : '🔕 Sound: AUS';
   }
+  if (typeof s?.autoCopySpellCallout === 'boolean') {
+    autoCopyEnabled = s.autoCopySpellCallout;
+  }
+  updateAutoCopyButtonUi();
   if (typeof s?.hud?.oledPixelShift === 'boolean') {
     oledEnabled = s.hud.oledPixelShift;
   }
