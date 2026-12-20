@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS = {
     showLiveTeams: true,
     showStackPace: true,
     showEnemySummoners: true,
+    oledPixelShift: true,
     positions: {}
   }
 };

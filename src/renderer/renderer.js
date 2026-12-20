@@ -105,6 +105,7 @@ let hudSettings = {
     showLiveTeams: true,
     showStackPace: true,
     showEnemySummoners: true,
+    oledPixelShift: true,
     positions: {}
   }
 };
@@ -147,6 +148,11 @@ function applySettingsToOverlay(settings) {
   setChk('cfgShowLiveTeams', hud.showLiveTeams !== false);
   setChk('cfgShowStackPace', hud.showStackPace !== false);
   setChk('cfgShowEnemySummoners', hud.showEnemySummoners !== false);
+  setChk('cfgOledShift', hud.oledPixelShift !== false);
+  if (hud.oledPixelShift === false) {
+    document.documentElement.style.setProperty('--oled-x', '0px');
+    document.documentElement.style.setProperty('--oled-y', '0px');
+  }
 
   const opPct = Math.round((hud.opacity ?? 0.92) * 100);
   const scPct = Math.round((hud.scale ?? 1.0) * 100);
@@ -403,6 +409,28 @@ setInterval(() => {
   updateSpellCooldownUI();
 }, 1000);
 
+// Smooth automatic OLED Pixel-Shift (Burn-in protection): gently orbits overlays every 60s
+const OLED_SHIFT_STEPS = [
+  [0, 0], [4, 2], [7, 5], [3, 7], [-2, 6], [-6, 4],
+  [-7, 0], [-5, -4], [-1, -6], [4, -5], [6, -2], [2, 1]
+];
+let oledShiftIdx = 0;
+
+function applyOledPixelShiftStep() {
+  if (hudSettings.hud.oledPixelShift === false) {
+    document.documentElement.style.setProperty('--oled-x', '0px');
+    document.documentElement.style.setProperty('--oled-y', '0px');
+    return;
+  }
+  if (hudDragMode) return;
+  oledShiftIdx = (oledShiftIdx + 1) % OLED_SHIFT_STEPS.length;
+  const [dx, dy] = OLED_SHIFT_STEPS[oledShiftIdx];
+  document.documentElement.style.setProperty('--oled-x', `${dx}px`);
+  document.documentElement.style.setProperty('--oled-y', `${dy}px`);
+}
+
+setInterval(applyOledPixelShiftStep, 60000);
+
 document.getElementById('btnAccountsHub')?.addEventListener('click', () => {
   window.poromac.openProfileWindow();
 });
@@ -425,7 +453,8 @@ document.getElementById('btnCloseHudConfig')?.addEventListener('click', () => {
   ['cfgShowBuildAdvisor', 'showBuildAdvisor'],
   ['cfgShowLiveTeams', 'showLiveTeams'],
   ['cfgShowStackPace', 'showStackPace'],
-  ['cfgShowEnemySummoners', 'showEnemySummoners']
+  ['cfgShowEnemySummoners', 'showEnemySummoners'],
+  ['cfgOledShift', 'oledPixelShift']
 ].forEach(([elId, key]) => {
   document.getElementById(elId)?.addEventListener('change', (e) => {
     saveHudPatch({ [key]: e.target.checked });

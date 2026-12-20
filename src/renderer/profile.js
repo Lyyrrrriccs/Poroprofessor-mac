@@ -1275,6 +1275,7 @@ function applySettingsToModal(settings) {
   setChk('setAutoOpenPostGame', settings.autoOpenPostGame !== false);
   setChk('setAutoImportRunes', settings.autoImportRunes);
   setChk('setLaunchAtLogin', settings.launchAtLogin);
+  setChk('setOledPixelShift', settings.hud?.oledPixelShift !== false);
 
   const hk = settings.hotkeys || {};
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
@@ -2201,6 +2202,11 @@ document.getElementById('btnQuickExportCsv')?.addEventListener('click', async ()
     const res = await window.poromac.saveSettings?.({ [key]: e.target.checked });
     if (res?.ok) showSettingsStatus('✅ Einstellung gespeichert.');
   });
+});
+
+document.getElementById('setOledPixelShift')?.addEventListener('change', async (e) => {
+  const res = await window.poromac.saveSettings?.({ hud: { oledPixelShift: Boolean(e.target.checked) } });
+  if (res?.ok) showSettingsStatus('✅ OLED Pixel-Shift Einstellung gespeichert.');
 });
 
 document.getElementById('btnSaveHotkeys')?.addEventListener('click', async () => {

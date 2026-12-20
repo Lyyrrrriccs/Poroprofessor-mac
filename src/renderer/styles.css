@@ -2146,12 +2146,22 @@ body.ingame-topbar-hidden .ingame-layout {
 :root {
   --hud-opacity: 0.92;
   --hud-scale: 1;
+  --oled-x: 0px;
+  --oled-y: 0px;
 }
 
 .hud-widget {
   opacity: var(--hud-opacity);
-  transform: translate(var(--wx, 0px), var(--wy, 0px)) scale(var(--hud-scale));
+  transform: translate(calc(var(--wx, 0px) + var(--oled-x, 0px)), calc(var(--wy, 0px) + var(--oled-y, 0px))) scale(var(--hud-scale));
   transform-origin: top left;
+  transition: transform 2.4s ease-in-out;
+}
+
+.hud-topbar,
+.overlay-panel,
+.postgame-workspace {
+  transform: translate(var(--oled-x, 0px), var(--oled-y, 0px));
+  transition: transform 2.4s ease-in-out;
 }
 
 body.hud-drag-mode .hud-widget {
@@ -2159,6 +2169,7 @@ body.hud-drag-mode .hud-widget {
   outline: 1.5px dashed rgba(10, 200, 185, 0.85);
   outline-offset: 2px;
   pointer-events: auto !important;
+  transition: none !important;
 }
 
 .hud-config-popover {
