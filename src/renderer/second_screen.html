@@ -165,6 +165,31 @@
           </div>
         </section>
 
+        <!-- Live Minion Wave & Optimal Recall Timer -->
+        <section class="ss-panel ss-wave-panel hidden" id="ssWavePanel">
+          <div class="ss-panel-head">
+            <h2>🌊 WAVE-TIMER &amp; RECALL</h2>
+            <button type="button" class="ss-chip-btn" id="ssWaveLaneToggle" title="Laufzeit der Wave wechseln (Mid 24s / Top &amp; Bot 32s)">Mid (24s)</button>
+          </div>
+          <div class="ss-wave-recall neutral" id="ssWaveRecallBox">
+            <strong id="ssWaveRecallBadge">⚪ NORMALE WAVE</strong>
+            <span id="ssWaveRecallTip">—</span>
+          </div>
+          <div class="ss-wave-timers">
+            <div class="ss-wave-stat">
+              <span>NÄCHSTE WAVE (LANE)</span>
+              <strong id="ssWaveNextLane">00:00</strong>
+              <div class="ss-wave-prog"><div class="ss-wave-prog-fill" id="ssWaveProgressFill" style="width:0%"></div></div>
+            </div>
+            <div class="ss-wave-stat cannon">
+              <span>NÄCHSTE CANNON</span>
+              <strong id="ssWaveNextCannon">00:00</strong>
+              <small id="ssWaveCannonSub">Wave #—</small>
+            </div>
+          </div>
+          <div class="ss-wave-strip" id="ssWaveStrip"></div>
+        </section>
+
         <!-- Personal Live & Ward Status Card -->
         <section class="ss-panel">
           <div class="ss-panel-head">

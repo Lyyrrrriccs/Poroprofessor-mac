@@ -8,6 +8,8 @@ const ROLE_LABELS = {
 };
 
 let latestState = null;
+let lastStateReceivedAt = 0;
+let waveLaneOverride = null; // null = auto from position, 'mid' or 'side'
 let syncedTimers = {}; // { [key]: { key, championName, role, spellName, icon, startedAt, expiresAt, durationSec, source } }
 const buffTimers = {}; // { [camp]: expiresAt }
 let soundEnabled = true;
@@ -294,6 +296,155 @@ function renderOcrDebug(state) {
   }
 }
 
+function getWaveCalcLocal(state, elapsedSec = 0) {
+  const base = state?.waveTimer;
+  if (!base) return null;
+  const gt = Math.max(0, (Number(state.gameTime) || 0) + elapsedSec);
+  const effectiveLane = waveLaneOverride || base.lane || 'mid';
+  const travelSec = effectiveLane === 'side' ? 32 : 24;
+  const firstSpawnSec = Number(base.firstSpawnSec) || 30;
+
+  // Lightweight mirror of src/wave_timer.js so 1-second ticks & lane toggles update instantly
+  let t = firstSpawnSec;
+  let waveNum = 1;
+  let midCnt = 0;
+  const waves = [];
+  while (t <= gt + 180) {
+    const intervalSec = t < 840 ? 30 : t < 1800 ? 25 : 20;
+    let isCannon = false;
+    if (t < 840) isCannon = waveNum % 3 === 0;
+    else if (t < 1500) {
+      isCannon = midCnt % 2 === 0;
+      midCnt++;
+    } else {
+      isCannon = true;
+    }
+    waves.push({ waveNum, spawnSec: t, arriveSec: t + travelSec, isCannon, intervalSec });
+    t += intervalSec;
+    waveNum++;
+  }
+
+  let currentInLane = null;
+  let nextSpawnWave = null;
+  let nextLaneWave = null;
+  let nextCannonWave = null;
+  for (const w of waves) {
+    if (w.arriveSec <= gt) currentInLane = w;
+    if (!nextSpawnWave && w.spawnSec > gt) nextSpawnWave = w;
+    if (!nextLaneWave && w.arriveSec > gt) nextLaneWave = w;
+    if (!nextCannonWave && w.isCannon && w.arriveSec > gt) nextCannonWave = w;
+  }
+
+  const nextLaneIdx = nextLaneWave ? waves.findIndex((w) => w.waveNum === nextLaneWave.waveNum) : -1;
+  const waveAfterNext = nextLaneIdx >= 0 ? waves[nextLaneIdx + 1] || null : null;
+  const nextLaneInSec = nextLaneWave ? Math.max(0, Math.ceil(nextLaneWave.arriveSec - gt)) : 0;
+  const nextCannonArriveInSec = nextCannonWave ? Math.max(0, Math.ceil(nextCannonWave.arriveSec - gt)) : 0;
+  const intervalSec = nextSpawnWave ? nextSpawnWave.intervalSec : (gt < 840 ? 30 : gt < 1800 ? 25 : 20);
+  const nextLaneProgressPct = Math.round(
+    Math.max(0, Math.min(100, ((intervalSec - Math.min(intervalSec, nextLaneInSec)) / Math.max(1, intervalSec)) * 100))
+  );
+
+  const goldVal = Math.floor(Number(state?.activePlayer?.currentGold) || 0);
+  const goldHint = goldVal >= 800 ? ` • 💰 ${goldVal}g bereit!` : '';
+  const isDead = Boolean(state?.activePlayer?.isDead);
+
+  let recallBadge = '⚪ NORMALE WAVE';
+  let recallSeverity = 'neutral';
+  let recallTip = nextCannonWave ? `Nächstes optimales Cannon-Recall-Fenster in ${fmtMMSS(nextCannonArriveInSec)}.` : 'Wave sauber kontrollieren.';
+
+  if (gt < firstSpawnSec) {
+    recallBadge = '⏱️ VOR DEM SPAWN';
+    recallSeverity = 'info';
+    recallTip = `Erste Wave spawnt in ${Math.max(0, Math.ceil(firstSpawnSec - gt))}s (Ankunft: ${fmtMMSS(firstSpawnSec + travelSec)}).`;
+  } else if (isDead) {
+    recallBadge = '💀 TOT / RESPAWN';
+    recallSeverity = 'neutral';
+    recallTip = nextCannonWave ? `Nächste Cannon-Wave erreicht die Lane in ${fmtMMSS(nextCannonArriveInSec)}.` : 'Nutze die Zeit für Items & Wards.';
+  } else if (nextLaneWave && nextLaneWave.isCannon && nextLaneInSec >= 6 && nextLaneInSec <= 32) {
+    recallBadge = '🟢 OPTIMALER RECALL';
+    recallSeverity = 'good';
+    recallTip = `Cannon-Wave kommt in ${nextLaneInSec}s — aktuelle Wave crashen & sofort basen (0 CS Verlust)!${goldHint}`;
+  } else if (
+    waveAfterNext &&
+    waveAfterNext.isCannon &&
+    !(currentInLane && currentInLane.isCannon) &&
+    waveAfterNext.arriveSec - gt >= 20 &&
+    waveAfterNext.arriveSec - gt <= 55
+  ) {
+    recallBadge = '🟡 JETZT FAST-PUSHEN';
+    recallSeverity = 'warn';
+    recallTip = `Cannon-Wave kommt danach (in ${fmtMMSS(waveAfterNext.arriveSec - gt)}) — jetzt unter den Turm pushen, dann Recallen!`;
+  } else if (
+    currentInLane &&
+    currentInLane.isCannon &&
+    gt - currentInLane.arriveSec <= 22 &&
+    !(nextLaneWave && nextLaneWave.isCannon)
+  ) {
+    recallBadge = '🔴 NICHT RECALLEN';
+    recallSeverity = 'danger';
+    recallTip = 'Cannon-Wave ist aktiv in der Lane — erst Cannon sichern & crashen!';
+  }
+
+  const startWaveNum = currentInLane ? currentInLane.waveNum : (nextSpawnWave ? nextSpawnWave.waveNum : 1);
+  const startIdx = Math.max(0, waves.findIndex((w) => w.waveNum === startWaveNum));
+  const upcomingWaves = waves.slice(startIdx, startIdx + 4).map((w) => ({
+    ...w,
+    state: w.arriveSec <= gt ? 'in-lane' : w.spawnSec <= gt ? 'walking' : 'next'
+  }));
+
+  return {
+    lane: effectiveLane,
+    travelSec,
+    nextLaneInSec,
+    nextLaneProgressPct,
+    nextCannonWaveNum: nextCannonWave ? nextCannonWave.waveNum : null,
+    nextCannonArriveInSec,
+    recallBadge,
+    recallSeverity,
+    recallTip,
+    upcomingWaves
+  };
+}
+
+function renderWavePanel(state) {
+  const panel = document.getElementById('ssWavePanel');
+  if (!panel) return;
+  const elapsed = lastStateReceivedAt ? Math.min(3, Math.max(0, (Date.now() - lastStateReceivedAt) / 1000)) : 0;
+  const w = getWaveCalcLocal(state, elapsed);
+  if (!w) {
+    panel.classList.add('hidden');
+    return;
+  }
+  panel.classList.remove('hidden');
+
+  const laneBtn = document.getElementById('ssWaveLaneToggle');
+  if (laneBtn) {
+    laneBtn.textContent = w.lane === 'side' ? 'Top·Bot (32s)' : 'Mid (24s)';
+  }
+  const recallBox = document.getElementById('ssWaveRecallBox');
+  if (recallBox) recallBox.className = `ss-wave-recall ${w.recallSeverity}`;
+  document.getElementById('ssWaveRecallBadge').textContent = w.recallBadge;
+  document.getElementById('ssWaveRecallTip').textContent = w.recallTip;
+  document.getElementById('ssWaveNextLane').textContent = fmtMMSS(w.nextLaneInSec);
+  document.getElementById('ssWaveProgressFill').style.width = `${w.nextLaneProgressPct}%`;
+  document.getElementById('ssWaveNextCannon').textContent = fmtMMSS(w.nextCannonArriveInSec);
+  document.getElementById('ssWaveCannonSub').textContent = w.nextCannonWaveNum ? `Wave #${w.nextCannonWaveNum}` : '—';
+
+  const stripEl = document.getElementById('ssWaveStrip');
+  if (stripEl) {
+    stripEl.innerHTML = w.upcomingWaves
+      .map((item) => {
+        const stLabel = item.state === 'in-lane' ? 'LANE' : item.state === 'walking' ? 'läuft' : fmtMMSS(item.arriveSec);
+        return `<div class="ss-wave-pill ${item.isCannon ? 'cannon' : ''} ${item.state}">
+          <strong>#${item.waveNum} ${item.isCannon ? '🛡️' : '•'}</strong>
+          <span>${item.isCannon ? 'CANNON' : 'Normal'}</span>
+          <span>${stLabel}</span>
+        </div>`;
+      })
+      .join('');
+  }
+}
+
 function renderInGame(state) {
   document.getElementById('ssViewWaiting').classList.add('hidden');
   document.getElementById('ssViewChampSelect').classList.add('hidden');
@@ -304,6 +455,7 @@ function renderInGame(state) {
   updateTabOcrButton(state.autoPingStatus);
   renderOcrDebug(state);
   renderWardBanner(state.wardBaseAlert);
+  renderWavePanel(state);
   renderActiveTimersStrip();
   renderEnemyCards(state);
 
@@ -420,12 +572,14 @@ setInterval(() => {
     renderActiveTimersStrip();
     renderEnemyCards(latestState);
     updateBuffTimersUi();
+    renderWavePanel(latestState);
   }
 }, 1000);
 
 // Events from main process
 window.poromac.onLeagueStateUpdate((state) => {
   latestState = state;
+  lastStateReceivedAt = Date.now();
   if (state.phase === 'InProgress') {
     renderInGame(state);
   } else if (state.phase === 'ChampSelect') {
@@ -494,6 +648,12 @@ document.getElementById('ssOledToggle')?.addEventListener('click', () => {
   oledEnabled = !oledEnabled;
   updateOledShift();
   window.poromac.saveSettings({ hud: { oledPixelShift: oledEnabled } });
+});
+
+document.getElementById('ssWaveLaneToggle')?.addEventListener('click', () => {
+  const cur = waveLaneOverride || latestState?.waveTimer?.lane || 'mid';
+  waveLaneOverride = cur === 'side' ? 'mid' : 'side';
+  if (latestState) renderWavePanel(latestState);
 });
 
 document.getElementById('ssSummonerPadBtn')?.addEventListener('click', () => {

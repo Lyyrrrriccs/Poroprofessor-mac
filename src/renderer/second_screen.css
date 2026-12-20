@@ -739,3 +739,145 @@ html, body {
   border-color: rgba(52, 211, 153, 0.5);
   color: #6ee7b7;
 }
+
+/* Live Minion Wave & Optimal Recall Timer Card */
+.ss-wave-recall {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.ss-wave-recall strong {
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.ss-wave-recall.good {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.85);
+  color: #d1fae5;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.25);
+}
+
+.ss-wave-recall.warn {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(251, 191, 36, 0.8);
+  color: #fef3c7;
+}
+
+.ss-wave-recall.danger {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(248, 113, 113, 0.8);
+  color: #fee2e2;
+}
+
+.ss-wave-recall.info {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
+.ss-wave-timers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ss-wave-stat {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: center;
+}
+
+.ss-wave-stat.cannon {
+  border-color: rgba(251, 191, 36, 0.38);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.ss-wave-stat span {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+}
+
+.ss-wave-stat strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.ss-wave-stat.cannon strong {
+  color: #fde68a;
+}
+
+.ss-wave-stat small {
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.ss-wave-prog {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.ss-wave-prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #34d399);
+  transition: width 0.3s linear;
+}
+
+.ss-wave-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.ss-wave-pill {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 7px;
+  padding: 5px 4px;
+  text-align: center;
+  font-size: 9.5px;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ss-wave-pill strong {
+  font-size: 10px;
+  color: #fff;
+}
+
+.ss-wave-pill.cannon {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef08a;
+}
+
+.ss-wave-pill.in-lane {
+  border-color: rgba(52, 211, 153, 0.65);
+}
+
+.ss-wave-pill.walking {
+  border-style: dashed;
+  border-color: rgba(56, 189, 248, 0.65);
+}

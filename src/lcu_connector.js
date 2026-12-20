@@ -9,6 +9,7 @@ const runeRecommender = require('./rune_recommender');
 const draftAdvisor = require('./draft_advisor');
 const wardAnalyzer = require('./ward_analyzer');
 const objectiveNotifier = require('./objective_notifier');
+const waveTimer = require('./wave_timer');
 
 const httpsAgent = new https.Agent({
   rejectUnauthorized: false
@@ -742,6 +743,14 @@ class LcuConnector {
       objectives,
       activePlayer: activePlayerObj
     });
+    const waveData = waveTimer.computeWaveTimer({
+      gameTime,
+      gameMode: allData?.gameData?.gameMode || 'CLASSIC',
+      events,
+      position: me.position || 'MIDDLE',
+      currentGold,
+      isDead: Boolean(me.isDead)
+    });
 
     return {
       phase: 'InProgress',
@@ -751,6 +760,7 @@ class LcuConnector {
       liveStackPace,
       laneDiff,
       wardBaseAlert,
+      waveTimer: waveData,
       activePlayer: activePlayerObj,
       buildAnalysis,
       objectives,

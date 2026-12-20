@@ -12,6 +12,7 @@ const analyticsEngine = require('../src/analytics_engine');
 const draftAdvisor = require('../src/draft_advisor');
 const wardAnalyzer = require('../src/ward_analyzer');
 const objectiveNotifier = require('../src/objective_notifier');
+const waveTimer = require('../src/wave_timer');
 const { parseChatLinesForEnemyPings } = require('../src/chat_ping_watcher');
 
 test('AccountStore: atomic save, settings deep-merge, HUD reset, LP dedupe & JSON/CSV backup', () => {
@@ -756,4 +757,65 @@ test('rune_recommender & lcu_connector: German spell names and Riot rawDisplayNa
   assert.equal(extracted.length, 2);
   assert.equal(extracted[0].name, 'Flash');
   assert.equal(extracted[1].name, 'Heal');
+});
+
+test('wave_timer: Season 2026 spawn, MinionsSpawning override, intervals, cannon cadence, lanes & recall phases', () => {
+  // 1. ARAM returns null
+  assert.equal(waveTimer.computeWaveTimer({ gameTime: 300, gameMode: 'ARAM' }), null);
+
+  // 2. Default Season 2026 spawn at 0:30, 30s interval, every 3rd wave cannon <14m
+  const earlyWaves = waveTimer.generateWaves(180, 30, 24);
+  assert.equal(earlyWaves[0].spawnSec, 30);
+  assert.equal(earlyWaves[0].isCannon, false);
+  assert.equal(earlyWaves[2].spawnSec, 90);
+  assert.equal(earlyWaves[2].isCannon, true);
+  assert.equal(earlyWaves[2].arriveSec, 114);
+
+  // 3. Mid (24s) vs Side (32s) travel time & MinionsSpawning override (65s)
+  const midOverride = waveTimer.computeWaveTimer({
+    gameTime: 70,
+    position: 'MIDDLE',
+    events: [{ EventName: 'MinionsSpawning', EventTime: 65 }]
+  });
+  assert.equal(midOverride.firstSpawnSec, 65);
+  assert.equal(midOverride.lane, 'mid');
+  assert.equal(midOverride.travelSec, 24);
+  assert.equal(midOverride.nextLaneInSec, 19); // 65 + 24 - 70
+
+  const sideRes = waveTimer.computeWaveTimer({ gameTime: 40, position: 'BOTTOM' });
+  assert.equal(sideRes.lane, 'side');
+  assert.equal(sideRes.travelSec, 32);
+
+  // 4. Interval acceleration (25s at 14:00, 20s at 30:00) & cannon cadence (every 2nd 14-25m, every wave 25m+)
+  const allWaves = waveTimer.generateWaves(1900, 30, 24);
+  const w15 = allWaves.find((w) => w.spawnSec >= 900);
+  assert.equal(w15.intervalSec, 25);
+  const midCannons = allWaves.filter((w) => w.spawnSec >= 840 && w.spawnSec < 1500);
+  assert.equal(midCannons[0].isCannon, true);
+  assert.equal(midCannons[1].isCannon, false);
+  assert.equal(midCannons[2].isCannon, true);
+  const lateWaves = allWaves.filter((w) => w.spawnSec >= 1500);
+  assert.ok(lateWaves.every((w) => w.isCannon));
+  const superLate = allWaves.find((w) => w.spawnSec >= 1800);
+  assert.equal(superLate.intervalSec, 20);
+
+  // 5. Recall phases
+  const preSpawn = waveTimer.computeWaveTimer({ gameTime: 10, position: 'MIDDLE' });
+  assert.equal(preSpawn.recallPhase, 'PRE_SPAWN');
+
+  // Wave #3 (cannon) spawns at 90s, arrives mid at 114s. At 96s -> arrives in 18s -> RECALL_NOW
+  const recallNow = waveTimer.computeWaveTimer({ gameTime: 96, position: 'MIDDLE', currentGold: 1200 });
+  assert.equal(recallNow.recallPhase, 'RECALL_NOW');
+  assert.equal(recallNow.recallSeverity, 'good');
+  assert.ok(recallNow.recallTip.includes('1200g'));
+
+  // At 68s: Wave #2 arrives at 84s (normal), Wave #3 (cannon) arrives at 114s (46s away) -> PUSH_NOW
+  const pushNow = waveTimer.computeWaveTimer({ gameTime: 68, position: 'MIDDLE' });
+  assert.equal(pushNow.recallPhase, 'PUSH_NOW');
+  assert.equal(pushNow.recallSeverity, 'warn');
+
+  // At 120s: Wave #3 (cannon) just arrived at 114s -> HOLD_CANNON
+  const holdCannon = waveTimer.computeWaveTimer({ gameTime: 120, position: 'MIDDLE' });
+  assert.equal(holdCannon.recallPhase, 'HOLD_CANNON');
+  assert.equal(holdCannon.recallSeverity, 'danger');
 });
