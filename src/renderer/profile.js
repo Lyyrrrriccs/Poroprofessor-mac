@@ -794,11 +794,48 @@ function renderOpggWardsTab(m) {
   };
 
   if (allWards.length === 0) {
+    const reason = wa.missingWardEventsReason;
+    const placedStat = m.wardsPlaced || wa.wardsPlacedStat || 0;
+    if (reason === 'lcu_stripped_needs_riot_key') {
+      return `
+        <div class="ward-empty-box">
+          <div>
+            <strong>🔑 Riot API Key für einzelne Ward-Positionen benötigt</strong>
+            <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">
+              Du hast in diesem Spiel <strong>${placedStat} Wards</strong> platziert (Vision Score ${m.visionScore || 0}) — der lokale League Client (LCU) liefert aber leider keine einzelnen <code>WARD_PLACED</code>-Events in seiner Timeline.
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:4px;">
+              Trage links unter <strong>🔑 Riot API Key</strong> einen kostenlosen Key von <strong>developer.riotgames.com</strong> ein und klicke auf <strong>🔄 Timeline &amp; Wards laden</strong> — danach wird jeder einzelne Ward auf der Minimap mit <strong>★ Besserer Spot</strong>-Markierung ausgewertet.
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn secondary ward-open-riot-key-btn">🔑 Riot API Key eintragen</button>
+            <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">🔄 Timeline &amp; Wards laden</button>
+          </div>
+        </div>
+      `;
+    }
+    if (reason === 'riot_key_invalid') {
+      return `
+        <div class="ward-empty-box">
+          <div>
+            <strong>⚠️ Riot API Key abgelaufen oder ungültig</strong>
+            <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">
+              Riot Dev-API-Keys laufen nach 24 Stunden ab. Bitte trage einen neuen Key ein, um alle <strong>${placedStat} Wards</strong> aus der Match-V5 Timeline zu laden.
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn secondary ward-open-riot-key-btn">🔑 Neuen Riot API Key eintragen</button>
+            <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">↻ Erneut versuchen</button>
+          </div>
+        </div>
+      `;
+    }
     return `
       <div class="ward-empty-box">
         <div>
           <strong>👁️ Keine platzierten Wards in der Timeline gefunden</strong>
-          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Entweder wurden in diesem Spiel keine Wards gesetzt oder die Riot-Timeline enthält keine WARD_PLACED-Events.</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Entweder wurden in diesem Spiel keine Wards gesetzt oder die Match-Timeline enthält keine <code>WARD_PLACED</code>-Events.</div>
         </div>
         <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">↻ Neu laden</button>
       </div>
@@ -1796,7 +1833,9 @@ function renderMatchHistory() {
       activeMatchTabByGameId[gid] = nextTab;
       if (nextTab === 'wards') {
         const matchObj = (currentProfile.matches || []).find((x) => String(x.gameId) === gid);
-        if (matchObj && !matchObj.wardAnalysis && !wardAutoHydrated.has(gid)) {
+        const missingReason = matchObj?.wardAnalysis?.missingWardEventsReason;
+        const canAutoUpgradeWithKey = Boolean(missingReason && appState.hasRiotApiKey);
+        if (matchObj && (!matchObj.wardAnalysis || canAutoUpgradeWithKey) && !wardAutoHydrated.has(gid)) {
           wardAutoHydrated.add(gid);
           renderMatchHistory();
           hydrateMatchInline(gid, true);
@@ -1808,6 +1847,19 @@ function renderMatchHistory() {
   });
 
   // Ward Placement Analysis controls
+  listEl.querySelectorAll('.ward-open-riot-key-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const details = document.getElementById('riotApiKeyDetails');
+      const input = document.getElementById('inputRiotApiKey');
+      if (details) {
+        details.open = true;
+        details.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (input) setTimeout(() => input.focus(), 120);
+    });
+  });
+
   listEl.querySelectorAll('.ward-reload-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2442,6 +2494,8 @@ document.getElementById('btnSaveApiKey')?.addEventListener('click', async () => 
   const key = document.getElementById('inputRiotApiKey').value;
   const res = await window.poromac.setRiotApiKey(key);
   if (res.ok) {
+    appState.hasRiotApiKey = Boolean(res.hasRiotApiKey);
+    wardAutoHydrated.clear();
     showSidebarMsg(res.hasRiotApiKey ? 'Riot API Key gespeichert! Starte Auto-Sync...' : 'Riot API Key entfernt.');
     document.getElementById('inputRiotApiKey').value = '';
   }

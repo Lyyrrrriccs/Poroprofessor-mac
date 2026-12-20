@@ -498,4 +498,63 @@ test('ward_analyzer: recall guard, objective timing, dupes, facecheck, exposed p
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+
+  // 4. Support item UNDEFINED & legacy VISION_WARD normalization
+  const suppRes = wardAnalyzer.analyzeMatchWards({
+    timelineData: {
+      frames: [
+        {
+          timestamp: 180000,
+          participantFrames: { '10': { position: { x: 10580, y: 4450 } } },
+          events: [
+            { type: 'WARD_PLACED', timestamp: 185000, creatorId: 10, wardType: 'UNDEFINED' },
+            { type: 'WARD_PLACED', timestamp: 260000, creatorId: 10, wardType: 'VISION_WARD', position: { x: 10450, y: 3100 } }
+          ]
+        }
+      ]
+    },
+    myParticipantId: 10,
+    myTeamId: 200,
+    myRole: 'UTILITY',
+    hasSupportItem: true,
+    championName: 'Senna',
+    wardsPlacedStat: 24,
+    timelineSource: 'match-v5',
+    hasRiotApiKey: true
+  });
+  assert.equal(suppRes.summary.totalWards, 2);
+  assert.equal(suppRes.wards[0].wardType, 'SIGHT_WARD');
+  assert.equal(suppRes.wards[1].wardType, 'CONTROL_WARD');
+  assert.equal(suppRes.missingWardEventsReason, null);
+
+  // 5. LCU-stripped timeline diagnostics
+  const strippedRes = wardAnalyzer.analyzeMatchWards({
+    timelineData: {
+      frames: [
+        {
+          timestamp: 60000,
+          participantFrames: { '10': { position: { x: 12000, y: 3000 } } },
+          events: [{ type: 'CHAMPION_KILL', timestamp: 65000, killerId: 10, victimId: 4, position: { x: 12000, y: 3000 } }]
+        }
+      ]
+    },
+    myParticipantId: 10,
+    myTeamId: 200,
+    myRole: 'UTILITY',
+    wardsPlacedStat: 24,
+    timelineSource: 'lcu',
+    hasRiotApiKey: false
+  });
+  assert.equal(strippedRes.summary.totalWards, 0);
+  assert.equal(strippedRes.missingWardEventsReason, 'lcu_stripped_needs_riot_key');
+
+  const invalidKeyRes = wardAnalyzer.analyzeMatchWards({
+    timelineData: { frames: [{ timestamp: 60000, participantFrames: {}, events: [] }] },
+    myParticipantId: 10,
+    wardsPlacedStat: 24,
+    timelineSource: 'lcu',
+    hasRiotApiKey: true,
+    timelineUpgradeError: 'riot_key_invalid'
+  });
+  assert.equal(invalidKeyRes.missingWardEventsReason, 'riot_key_invalid');
 });

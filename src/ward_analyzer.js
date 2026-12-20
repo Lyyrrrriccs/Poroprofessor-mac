@@ -654,6 +654,24 @@ function computeGrade(avgScore) {
   return 'D';
 }
 
+const TRAP_CHAMPS = new Set(['teemo', 'jhin', 'shaco', 'nidalee', 'caitlyn']);
+
+function normalizeWardType(rawType, { myRole = 'OTHER', hasSupportItem = false, championName = '' } = {}) {
+  const t = String(rawType || '').toUpperCase();
+  if (t === 'TEEMO_MUSHROOM') return null;
+  if (t === 'VISION_WARD') return 'CONTROL_WARD';
+  if (t === 'YELLOW_TRINKET_UPGRADE') return 'YELLOW_TRINKET';
+  if (VALID_WARD_TYPES.has(t)) return t;
+  if (t === 'UNDEFINED' || t === 'SIGHT_WARD') {
+    const roleUp = String(myRole || '').toUpperCase();
+    const champKey = String(championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (roleUp === 'UTILITY' || hasSupportItem || !TRAP_CHAMPS.has(champKey)) {
+      return 'SIGHT_WARD';
+    }
+  }
+  return null;
+}
+
 function analyzeMatchWards({
   timelineData,
   myParticipantId,
@@ -662,7 +680,13 @@ function analyzeMatchWards({
   gameMode = 'CLASSIC',
   queueId = 0,
   durationSec = 0,
-  ddragonVersion = '16.22.1'
+  ddragonVersion = '16.22.1',
+  hasSupportItem = false,
+  championName = '',
+  wardsPlacedStat = 0,
+  timelineSource = 'lcu',
+  hasRiotApiKey = false,
+  timelineUpgradeError = null
 } = {}) {
   const q = Number(queueId) || 0;
   const mode = String(gameMode || '').toUpperCase();
@@ -684,6 +708,7 @@ function analyzeMatchWards({
   const objectiveEvents = [];
   const killEvents = [];
   const rawWards = [];
+  let totalWardEventsAnyPlayer = 0;
 
   for (const frame of timelineData.frames) {
     const frameTs = Number(frame.timestamp) || 0;
@@ -754,10 +779,13 @@ function analyzeMatchWards({
             source: 'event'
           });
         }
-      } else if (ev.type === 'WARD_PLACED' && Number(ev.creatorId) === myPid) {
-        const wType = String(ev.wardType || '').toUpperCase();
-        if (VALID_WARD_TYPES.has(wType)) {
-          rawWards.push({ ev, ts, wardType: wType });
+      } else if (ev.type === 'WARD_PLACED') {
+        totalWardEventsAnyPlayer++;
+        if (Number(ev.creatorId) === myPid) {
+          const normalized = normalizeWardType(ev.wardType, { myRole: roleUp, hasSupportItem, championName });
+          if (normalized) {
+            rawWards.push({ ev, ts, wardType: normalized });
+          }
         }
       }
     }
@@ -1032,10 +1060,24 @@ function analyzeMatchWards({
     }
   }
 
+  let missingWardEventsReason = null;
+  if (totalWards === 0 && totalWardEventsAnyPlayer === 0 && Number(wardsPlacedStat) > 0) {
+    if (timelineUpgradeError === 'riot_key_invalid') {
+      missingWardEventsReason = 'riot_key_invalid';
+    } else if (!hasRiotApiKey) {
+      missingWardEventsReason = 'lcu_stripped_needs_riot_key';
+    } else {
+      missingWardEventsReason = 'timeline_no_ward_events';
+    }
+  }
+
   return {
     mapUrl: `https://ddragon.leagueoflegends.com/cdn/${ddragonVersion}/img/map/map11.png`,
     myTeamId: teamId,
     myRole: roleUp,
+    timelineSource,
+    wardsPlacedStat: Number(wardsPlacedStat) || 0,
+    missingWardEventsReason,
     positionSourceSummary:
       estimatedCount === 0 && exactCount > 0
         ? 'exact'

@@ -1254,10 +1254,57 @@ class LcuConnector {
     }
   }
 
+  timelineHasWardEvents(timelineData) {
+    if (!timelineData || !Array.isArray(timelineData.frames)) return false;
+    for (const f of timelineData.frames) {
+      for (const ev of f.events || []) {
+        if (ev && ev.type === 'WARD_PLACED') return true;
+      }
+    }
+    return false;
+  }
+
+  async upgradeTimelineViaMatchV5(gameId, gameDetails, timelineData, account = null, riotApiKey = '', existingMatch = null) {
+    if (this.timelineHasWardEvents(timelineData)) {
+      return { timelineData, timelineSource: 'lcu', timelineUpgradeError: null };
+    }
+    if (!riotApiKey) {
+      return { timelineData, timelineSource: 'lcu', timelineUpgradeError: null };
+    }
+    try {
+      const platform = String(account?.region || gameDetails?.platformId || 'EUW1').toUpperCase();
+      const regional = this.getRegionalRouting(platform);
+      const matchId = existingMatch?.matchId || `${platform}_${gameId}`;
+      const tlDoc = await this.fetchJson(
+        `https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`,
+        { headers: { 'X-Riot-Token': riotApiKey } }
+      );
+      if (tlDoc?.info?.frames?.length > 0) {
+        return { timelineData: tlDoc.info, timelineSource: 'match-v5', timelineUpgradeError: null };
+      }
+      return { timelineData, timelineSource: 'lcu', timelineUpgradeError: 'empty_match_v5_timeline' };
+    } catch (err) {
+      const msg = String(err?.message || '');
+      const isInvalidKey = /\b(401|403)\b|unauthorized|forbidden/i.test(msg);
+      return {
+        timelineData,
+        timelineSource: 'lcu',
+        timelineUpgradeError: isInvalidKey ? 'riot_key_invalid' : (msg || 'match_v5_error')
+      };
+    }
+  }
+
+  hasSupportItemInList(items = []) {
+    return (Array.isArray(items) ? items : []).some((it) => {
+      const id = Number(typeof it === 'object' ? it?.id || it?.itemID : it) || 0;
+      return id >= 3850 && id <= 3877;
+    });
+  }
+
   /**
    * Builds a full Porofessor-style Post-Game Analysis for a specific gameId (or latest match)
    */
-  async getPostGameAnalysis(targetGameId = null) {
+  async getPostGameAnalysis(targetGameId = null, riotApiKey = '') {
     const recentMatches = await this.getRecentMatches(8);
     if (recentMatches.length === 0) {
       throw new Error('Keine aktuellen Matches in der Match-History gefunden');
@@ -1269,12 +1316,24 @@ class LcuConnector {
     const mySummonerId = currentSummoner?.summonerId || null;
 
     // Fetch full match details + timeline + replay status in parallel
-    const [gameDetails, timelineData, replayStatus, replayPlayback] = await Promise.all([
+    let [gameDetails, timelineData, replayStatus, replayPlayback] = await Promise.all([
       this.lcuRequest(`/lol-match-history/v1/games/${selectedGameId}`),
       this.lcuRequest(`/lol-match-history/v1/game-timelines/${selectedGameId}`).catch(() => null),
       this.getReplayStatus(selectedGameId),
       this.getReplayPlaybackState()
     ]);
+
+    const upgraded = await this.upgradeTimelineViaMatchV5(
+      selectedGameId,
+      gameDetails,
+      timelineData,
+      null,
+      riotApiKey,
+      null
+    );
+    timelineData = upgraded.timelineData;
+    const timelineSource = upgraded.timelineSource;
+    const timelineUpgradeError = upgraded.timelineUpgradeError;
 
     const durationSec = gameDetails.gameDuration || 1;
     const mins = Math.max(1, durationSec / 60);
@@ -1364,7 +1423,13 @@ class LcuConnector {
       gameMode: gameDetails.gameMode,
       queueId: gameDetails.queueId,
       durationSec,
-      ddragonVersion: this.latestDDragonVersion
+      ddragonVersion: this.latestDDragonVersion,
+      hasSupportItem: this.hasSupportItemInList(me.items),
+      championName: me.champion?.name || '',
+      wardsPlacedStat: me.wardsPlaced || 0,
+      timelineSource,
+      hasRiotApiKey: Boolean(riotApiKey),
+      timelineUpgradeError
     });
 
     // Compute Grade & Coaching Insights
@@ -2382,6 +2447,8 @@ class LcuConnector {
   async fetchMatchDeepDetails(gameId, account = null, riotApiKey = '', existingMatch = null) {
     let gameDetails = null;
     let timelineData = null;
+    let timelineSource = 'lcu';
+    let timelineUpgradeError = null;
 
     // 1. Prefer local LCU Match History API
     try {
@@ -2391,6 +2458,19 @@ class LcuConnector {
       ]);
       gameDetails = gd;
       timelineData = tl;
+      // LCU timelines strip WARD_PLACED / ITEM_PURCHASED / SKILL_LEVEL_UP events.
+      // Automatically upgrade via Match-V5 whenever a Riot API key is configured.
+      const upgraded = await this.upgradeTimelineViaMatchV5(
+        gameId,
+        gameDetails,
+        timelineData,
+        account,
+        riotApiKey,
+        existingMatch
+      );
+      timelineData = upgraded.timelineData;
+      timelineSource = upgraded.timelineSource;
+      timelineUpgradeError = upgraded.timelineUpgradeError;
     } catch (lcuErr) {
       // 2. Optional Riot Match-V5 fallback when API key is configured
       if (riotApiKey && account?.region) {
@@ -2399,9 +2479,14 @@ class LcuConnector {
         const matchId = existingMatch?.matchId || `${account.region.toUpperCase()}_${gameId}`;
         const [doc, tlDoc] = await Promise.all([
           this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}`, { headers }),
-          this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`, { headers }).catch(() => null)
+          this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`, { headers }).catch((err) => {
+            const msg = String(err?.message || '');
+            timelineUpgradeError = /\b(401|403)\b|unauthorized|forbidden/i.test(msg) ? 'riot_key_invalid' : (msg || 'match_v5_error');
+            return null;
+          })
         ]);
         if (doc?.info) {
+          timelineSource = tlDoc?.info ? 'match-v5' : 'none';
           // Adapt Match-V5 info shape into LCU-like structure for unified extraction
           gameDetails = {
             gameDuration: doc.info.gameDuration || 1,
@@ -2722,7 +2807,13 @@ class LcuConnector {
       gameMode: gameDetails.gameMode,
       queueId: gameDetails.queueId,
       durationSec,
-      ddragonVersion: this.latestDDragonVersion
+      ddragonVersion: this.latestDDragonVersion,
+      hasSupportItem: this.hasSupportItemInList(meEntry.items),
+      championName: meEntry.championName || '',
+      wardsPlacedStat: meEntry.wardsPlaced || 0,
+      timelineSource,
+      hasRiotApiKey: Boolean(riotApiKey),
+      timelineUpgradeError
     });
 
     return {

@@ -876,7 +876,7 @@ async function getOrRefreshPostGame(gameId) {
     return cachedPostGame;
   }
 
-  const fresh = await connector.getPostGameAnalysis(gameId);
+  const fresh = await connector.getPostGameAnalysis(gameId, accountStore.getRiotApiKey());
   cachedPostGame = fresh;
   selectedPostGameId = fresh.gameId;
   return fresh;
