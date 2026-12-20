@@ -15,6 +15,8 @@ let profileWindow = null;
 let secondScreenWindow = null;
 let secondScreenDisplayId = null;
 let hasAutoOpenedSecondScreen = false;
+let summonerPadWindow = null;
+let hasAutoOpenedSummonerPad = false;
 let activeSpellTimers = {}; // Single source of truth synced to Monitor 1 & Monitor 2
 let lastLiveGameTimeSec = 0;
 let lastBroadcastState = null;
@@ -45,12 +47,19 @@ const aiCoach = new AiCoach();
 const chatPingWatcher = new ChatPingWatcher(path.join(__dirname, '..', 'bin', 'poromac-chat-ocr'));
 
 function broadcastLeagueState(payload) {
-  lastBroadcastState = payload;
+  const enriched = {
+    ...payload,
+    summonerPadOpen: Boolean(summonerPadWindow && !summonerPadWindow.isDestroyed())
+  };
+  lastBroadcastState = enriched;
   if (overlayWindow && !overlayWindow.isDestroyed()) {
-    overlayWindow.webContents.send('league-state-update', payload);
+    overlayWindow.webContents.send('league-state-update', enriched);
   }
   if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
-    secondScreenWindow.webContents.send('league-state-update', payload);
+    secondScreenWindow.webContents.send('league-state-update', enriched);
+  }
+  if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+    summonerPadWindow.webContents.send('league-state-update', enriched);
   }
 }
 
@@ -66,6 +75,9 @@ function broadcastSpellTimers() {
   }
   if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
     secondScreenWindow.webContents.send('summoner-timers-sync', activeSpellTimers);
+  }
+  if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+    summonerPadWindow.webContents.send('summoner-timers-sync', activeSpellTimers);
   }
 }
 
@@ -281,6 +293,128 @@ function maybeAutoOpenSecondScreen() {
   }
 }
 
+function getSafeSummonerPadBounds() {
+  const disp = getGameDisplayForOcr() || screen.getPrimaryDisplay();
+  const db = disp?.bounds || { x: 0, y: 0, width: 1920, height: 1080 };
+  const saved = accountStore?.getSettings()?.hud?.summonerPadBounds;
+  const defaultBounds = {
+    x: Math.round(db.x + 16),
+    y: Math.round(db.y + db.height * 0.34),
+    width: 268,
+    height: 278
+  };
+  if (
+    saved &&
+    Number.isFinite(saved.x) &&
+    Number.isFinite(saved.y) &&
+    Number.isFinite(saved.width) &&
+    Number.isFinite(saved.height)
+  ) {
+    const w = Math.max(195, Math.min(480, Math.round(saved.width)));
+    const h = Math.max(190, Math.min(480, Math.round(saved.height)));
+    const onAnyDisplay = screen.getAllDisplays().some((d) => {
+      const b = d.bounds;
+      return saved.x + 60 > b.x && saved.x < b.x + b.width - 40 && saved.y + 40 > b.y && saved.y < b.y + b.height - 40;
+    });
+    if (onAnyDisplay) {
+      return { x: Math.round(saved.x), y: Math.round(saved.y), width: w, height: h };
+    }
+  }
+  return defaultBounds;
+}
+
+function assertSummonerPadOnTop() {
+  if (!summonerPadWindow || summonerPadWindow.isDestroyed()) return;
+  if (process.platform === 'darwin') {
+    summonerPadWindow.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true
+    });
+  }
+  summonerPadWindow.setAlwaysOnTop(true, 'screen-saver', 2);
+  summonerPadWindow.showInactive();
+}
+
+function createSummonerPadWindow() {
+  if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+    assertSummonerPadOnTop();
+    updateTrayMenu();
+    return summonerPadWindow;
+  }
+
+  const bounds = getSafeSummonerPadBounds();
+  summonerPadWindow = new BrowserWindow({
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
+    frame: false,
+    transparent: true,
+    focusable: false,
+    acceptFirstMouse: true,
+    hasShadow: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    resizable: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  if (process.platform === 'darwin') {
+    summonerPadWindow.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true
+    });
+  }
+  summonerPadWindow.setAlwaysOnTop(true, 'screen-saver', 2);
+  summonerPadWindow.loadFile(path.join(__dirname, 'renderer', 'summoner_pad.html'));
+
+  summonerPadWindow.webContents.once('did-finish-load', () => {
+    if (!summonerPadWindow || summonerPadWindow.isDestroyed()) return;
+    if (lastBroadcastState) {
+      summonerPadWindow.webContents.send('league-state-update', { ...lastBroadcastState, summonerPadOpen: true });
+    }
+    summonerPadWindow.webContents.send('summoner-timers-sync', activeSpellTimers);
+    if (accountStore) {
+      summonerPadWindow.webContents.send('settings-updated', accountStore.getSettings());
+    }
+    assertSummonerPadOnTop();
+  });
+
+  summonerPadWindow.on('closed', () => {
+    summonerPadWindow = null;
+    updateTrayMenu();
+    if (lastBroadcastState) {
+      broadcastLeagueState(lastBroadcastState);
+    }
+  });
+
+  updateTrayMenu();
+  if (lastBroadcastState) {
+    broadcastLeagueState(lastBroadcastState);
+  }
+  return summonerPadWindow;
+}
+
+function toggleSummonerPadWindow() {
+  if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+    summonerPadWindow.close();
+  } else {
+    createSummonerPadWindow();
+  }
+}
+
+function maybeAutoOpenSummonerPad() {
+  if (hasAutoOpenedSummonerPad) return;
+  if (summonerPadWindow && !summonerPadWindow.isDestroyed()) return;
+  if (accountStore?.getSettings()?.autoOpenSummonerPad === false) return;
+  hasAutoOpenedSummonerPad = true;
+  createSummonerPadWindow();
+}
+
 function getAssetsDir() {
   return path.join(__dirname, '..', 'assets');
 }
@@ -355,6 +489,9 @@ function broadcastSettings(settings) {
   if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
     secondScreenWindow.webContents.send('settings-updated', payload);
   }
+  if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+    summonerPadWindow.webContents.send('settings-updated', payload);
+  }
 }
 
 function applyLaunchAtLogin(settings) {
@@ -379,7 +516,8 @@ function registerConfiguredHotkeys() {
     [hk.openHub || 'CommandOrControl+Shift+P', () => openProfileWindow()],
     [hk.toggleClickThrough || 'CommandOrControl+Shift+L', () => setClickThrough(!isClickThrough)],
     [hk.nextMonitor || 'CommandOrControl+Shift+M', () => moveOverlayToDisplay(currentDisplayIndex + 1)],
-    [hk.toggleSecondScreen || 'CommandOrControl+Shift+2', () => toggleSecondScreenWindow()]
+    [hk.toggleSecondScreen || 'CommandOrControl+Shift+2', () => toggleSecondScreenWindow()],
+    [hk.toggleSummonerPad || 'CommandOrControl+Shift+S', () => toggleSummonerPadWindow()]
   ];
   const failed = [];
   for (const [accel, handler] of bindings) {
@@ -419,6 +557,10 @@ function updateTrayMenu() {
     {
       label: secondScreenWindow && !secondScreenWindow.isDestroyed() ? '🖥️ 2. Bildschirm schließen' : '🖥️ 2. Bildschirm Dashboard öffnen',
       click: () => toggleSecondScreenWindow()
+    },
+    {
+      label: summonerPadWindow && !summonerPadWindow.isDestroyed() ? '⚡ In-Game Summoner Clickpad schließen' : '⚡ In-Game Summoner Clickpad öffnen',
+      click: () => toggleSummonerPadWindow()
     },
     {
       label: 'Accounts & Stats Hub öffnen',
@@ -718,6 +860,7 @@ function assertOverlayOnTop() {
   }
   overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
   overlayWindow.showInactive();
+  assertSummonerPadOnTop();
   overlayWindow.moveTop();
 }
 
@@ -965,6 +1108,7 @@ async function pollLeagueState() {
     latestLiveEnemyPlayers = Array.isArray(liveData.teams?.[enemyKey]) ? liveData.teams[enemyKey] : [];
     syncChatPingWatcherState();
     maybeAutoOpenSecondScreen();
+    maybeAutoOpenSummonerPad();
     broadcastLeagueState({
       connected: true,
       forcePostGameView: false,
@@ -1284,6 +1428,7 @@ app.whenReady().then(() => {
     if (!key) return;
     const now = Date.now();
     const existing = activeSpellTimers[key];
+    let started = false;
     if (payload.forceStart || !existing || existing.expiresAt <= now) {
       const durationSec = Math.max(15, Number(payload.durationSec || 300));
       activeSpellTimers[key] = {
@@ -1297,10 +1442,49 @@ app.whenReady().then(() => {
         durationSec,
         source: payload.source || 'manual'
       };
+      started = true;
     } else {
       delete activeSpellTimers[key];
     }
     broadcastSpellTimers();
+    if (started && accountStore?.getSettings()?.autoCopySpellCallout !== false) {
+      const callout = buildActiveSpellCallout(lastLiveGameTimeSec);
+      if (callout) clipboard.writeText(callout);
+    }
+  });
+
+  ipcMain.on('open-summoner-pad', () => {
+    createSummonerPadWindow();
+  });
+
+  ipcMain.on('toggle-summoner-pad', () => {
+    toggleSummonerPadWindow();
+  });
+
+  ipcMain.on('close-summoner-pad', () => {
+    if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+      summonerPadWindow.close();
+    }
+  });
+
+  ipcMain.handle('summoner-pad-get-bounds', () => {
+    if (!summonerPadWindow || summonerPadWindow.isDestroyed()) return null;
+    return summonerPadWindow.getBounds();
+  });
+
+  ipcMain.on('summoner-pad-set-bounds', (_event, patch = {}) => {
+    if (!summonerPadWindow || summonerPadWindow.isDestroyed()) return;
+    const cur = summonerPadWindow.getBounds();
+    const next = {
+      x: Number.isFinite(patch.x) ? Math.round(patch.x) : cur.x,
+      y: Number.isFinite(patch.y) ? Math.round(patch.y) : cur.y,
+      width: Number.isFinite(patch.width) ? Math.max(195, Math.min(480, Math.round(patch.width))) : cur.width,
+      height: Number.isFinite(patch.height) ? Math.max(190, Math.min(480, Math.round(patch.height))) : cur.height
+    };
+    summonerPadWindow.setBounds(next);
+    if (patch.save && accountStore) {
+      accountStore.saveSettings({ hud: { summonerPadBounds: next } });
+    }
   });
 
   ipcMain.on('clear-all-spell-timers', () => {

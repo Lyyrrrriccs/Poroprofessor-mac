@@ -9,12 +9,14 @@ const DEFAULT_SETTINGS = {
     openHub: 'CommandOrControl+Shift+P',
     toggleClickThrough: 'CommandOrControl+Shift+L',
     nextMonitor: 'CommandOrControl+Shift+M',
-    toggleSecondScreen: 'CommandOrControl+Shift+2'
+    toggleSecondScreen: 'CommandOrControl+Shift+2',
+    toggleSummonerPad: 'CommandOrControl+Shift+S'
   },
   autoAcceptQueue: false,
   autoOpenPostGame: true,
   autoImportRunes: false,
   autoOpenSecondScreen: true,
+  autoOpenSummonerPad: true,
   autoCopySpellCallout: true,
   wardBaseSound: true,
   launchAtLogin: false,
@@ -23,6 +25,7 @@ const DEFAULT_SETTINGS = {
     opacity: 0.92,
     scale: 1.0,
     summonerScale: 1.0,
+    summonerPadBounds: null,
     showJungle: true,
     showPersonal: true,
     showBuildAdvisor: true,

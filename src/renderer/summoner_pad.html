@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoroMac Summoner Clickpad</title>
+  <link rel="stylesheet" href="summoner_pad.css" />
+</head>
+<body>
+  <div class="pad-shell" id="padShell">
+    <header class="pad-header" id="padDragHeader" title="Ziehen zum Verschieben">
+      <div class="pad-title">⚡ SUMMONERS</div>
+      <div class="pad-controls">
+        <button type="button" class="pad-icon-btn" id="padSizeDown" tabindex="-1" title="Kleiner">−</button>
+        <span class="pad-size-pill" id="padSizePill">100%</span>
+        <button type="button" class="pad-icon-btn" id="padSizeUp" tabindex="-1" title="Größer">+</button>
+        <button type="button" class="pad-icon-btn pad-close" id="padCloseBtn" tabindex="-1" title="Clickpad schließen (⌘+⇧+S)">✕</button>
+      </div>
+    </header>
+
+    <div class="pad-list" id="padList">
+      <div class="pad-waiting" id="padWaiting">
+        <strong>Bereit für In-Game</strong>
+        <span>Platziere &amp; skaliere dieses Fenster frei.<br/>Ein Klick auf einen Spell startet sofort den Timer auf dem <b>2. Bildschirm</b>.</span>
+      </div>
+    </div>
+
+    <div class="pad-resize-grip" id="padResizeGrip" title="Ziehen zum Vergrößern / Verkleinern"></div>
+  </div>
+
+  <script src="summoner_pad.js"></script>
+</body>
+</html>

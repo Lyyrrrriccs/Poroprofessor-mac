@@ -496,6 +496,10 @@ document.getElementById('ssOledToggle')?.addEventListener('click', () => {
   window.poromac.saveSettings({ hud: { oledPixelShift: oledEnabled } });
 });
 
+document.getElementById('ssSummonerPadBtn')?.addEventListener('click', () => {
+  window.poromac.toggleSummonerPad();
+});
+
 document.getElementById('ssMoveMonitorBtn')?.addEventListener('click', () => {
   window.poromac.moveSecondScreenNextDisplay();
 });

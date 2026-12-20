@@ -496,6 +496,11 @@ bindNoFocusPress(document.getElementById('autoPingStatusPill'), () => {
   }
 });
 
+// Topbar button: Open / toggle standalone In-Game Summoner Clickpad
+document.getElementById('btnSummonerPad')?.addEventListener('click', () => {
+  window.poromac.toggleSummonerPad?.();
+});
+
 // Topbar button: Open / toggle 2nd-screen Live Companion dashboard
 document.getElementById('btnSecondScreen')?.addEventListener('click', () => {
   window.poromac.toggleSecondScreen?.();
@@ -1552,7 +1557,11 @@ function renderInGame(data) {
       pingPill.title = 'Klick auf einen Spell startet den Timer';
     }
   }
-  if (jungleSpellsList && showSpells) {
+  const sumBoxEl = document.getElementById('summonerOverlayWidget');
+  if (sumBoxEl) {
+    sumBoxEl.classList.toggle('hidden', !showSpells || Boolean(data.summonerPadOpen));
+  }
+  if (jungleSpellsList && showSpells && !data.summonerPadOpen) {
     jungleSpellsList.innerHTML = latestEnemyPlayers
       .map((p) => {
         const roleKey = String(p.position || 'NONE').toUpperCase();

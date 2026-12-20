@@ -1,0 +1,257 @@
+:root {
+  --pad-scale: 1;
+  --oled-x: 0px;
+  --oled-y: 0px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  user-select: none;
+}
+
+.pad-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: calc(7px * var(--pad-scale));
+  background: rgba(9, 14, 26, 0.84);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(200, 170, 110, 0.55);
+  border-radius: 12px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  transform: translate(var(--oled-x), var(--oled-y));
+  transition: transform 2.4s ease-in-out;
+}
+
+.pad-shell.interacting {
+  transition: none !important;
+}
+
+.pad-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: calc(5px * var(--pad-scale));
+  margin-bottom: calc(6px * var(--pad-scale));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: grab;
+  flex-shrink: 0;
+}
+
+.pad-header:active {
+  cursor: grabbing;
+}
+
+.pad-title {
+  font-size: calc(10px * var(--pad-scale));
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+.pad-controls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.pad-icon-btn {
+  width: calc(18px * var(--pad-scale));
+  height: calc(18px * var(--pad-scale));
+  min-width: 16px;
+  min-height: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: calc(11px * var(--pad-scale));
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pad-icon-btn:hover {
+  border-color: rgba(251, 191, 36, 0.7);
+  background: rgba(251, 191, 36, 0.22);
+}
+
+.pad-icon-btn.pad-close:hover {
+  border-color: rgba(248, 113, 113, 0.8);
+  background: rgba(239, 68, 68, 0.3);
+}
+
+.pad-size-pill {
+  font-size: calc(8.5px * var(--pad-scale));
+  font-weight: 800;
+  color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  min-width: calc(28px * var(--pad-scale));
+  text-align: center;
+}
+
+.pad-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: calc(4px * var(--pad-scale));
+}
+
+.pad-waiting {
+  margin: auto;
+  text-align: center;
+  padding: 8px;
+  color: #cbd5e1;
+  font-size: calc(11px * var(--pad-scale));
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pad-waiting strong {
+  color: #fde68a;
+  font-size: calc(12px * var(--pad-scale));
+}
+
+.pad-row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(6px * var(--pad-scale));
+  padding: calc(3px * var(--pad-scale)) calc(6px * var(--pad-scale));
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  min-height: 0;
+}
+
+.pad-row.dead {
+  opacity: 0.6;
+}
+
+.pad-meta {
+  display: flex;
+  align-items: center;
+  gap: calc(5px * var(--pad-scale));
+  min-width: 0;
+  flex: 1;
+}
+
+.pad-role {
+  font-size: calc(8.5px * var(--pad-scale));
+  font-weight: 900;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+  padding: 1px 4px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.pad-champ {
+  font-size: calc(11.5px * var(--pad-scale));
+  font-weight: 800;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pad-spells {
+  display: flex;
+  align-items: center;
+  gap: calc(5px * var(--pad-scale));
+  flex-shrink: 0;
+}
+
+.pad-spell-btn {
+  position: relative;
+  width: calc(32px * var(--pad-scale));
+  height: calc(32px * var(--pad-scale));
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1.5px solid rgba(52, 211, 153, 0.6);
+  background: #0f172a;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.12s ease;
+}
+
+.pad-spell-btn:hover {
+  transform: scale(1.06);
+  border-color: #fbbf24;
+}
+
+.pad-spell-btn img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.pad-spell-btn.on-cd {
+  border-color: #f87171;
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.45);
+}
+
+.pad-spell-btn.on-cd.soon {
+  border-color: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.55);
+}
+
+.pad-spell-btn.on-cd img {
+  filter: grayscale(0.8) brightness(0.45);
+}
+
+.pad-cd-ov {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: calc(10px * var(--pad-scale));
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+
+.pad-resize-grip {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  opacity: 0.65;
+  border-radius: 0 0 10px 0;
+  background:
+    linear-gradient(135deg, transparent 48%, rgba(251, 191, 36, 0.8) 48%, rgba(251, 191, 36, 0.8) 58%, transparent 58%),
+    linear-gradient(135deg, transparent 70%, rgba(251, 191, 36, 0.95) 70%, rgba(251, 191, 36, 0.95) 82%, transparent 82%);
+}
+
+.pad-shell:hover .pad-resize-grip {
+  opacity: 1;
+}
