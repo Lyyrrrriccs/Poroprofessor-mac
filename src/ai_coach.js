@@ -1,3 +1,20 @@
+const VALID_STYLE_IDS = new Set([8000, 8100, 8200, 8300, 8400]);
+
+const RUNE_ID_CATALOG =
+  'STYLE IDs: Precision=8000, Domination=8100, Sorcery=8200, Inspiration=8300, Resolve=8400.\n' +
+  'KEYSTONES: 8005(PTA),8008(LethalTempo),8021(Fleet),8010(Conqueror) | ' +
+  '8112(Electrocute),8128(DarkHarvest),9923(HailOfBlades) | ' +
+  '8214(Aery),8229(Comet),8230(PhaseRush) | ' +
+  '8351(Glacial),8360(Spellbook),8369(FirstStrike) | ' +
+  '8437(Grasp),8439(Aftershock),8465(Guardian).\n' +
+  'PRECISION: Row1[9101(AbsorbLife),9111(Triumph),8009(PoM)] Row2[9104(Alacrity),9105(Haste),9103(Bloodline)] Row3[8014(Coup),8017(CutDown),8299(LastStand)].\n' +
+  'DOMINATION: Row1[8126(CheapShot),8139(TasteOfBlood),8143(SuddenImpact)] Row2[8137(SixthSense),8140(GrislyMementos),8141(DeepWard)] Row3[8135(TreasureHunter),8105(Relentless),8106(UltimateHunter)].\n' +
+  'SORCERY: Row1[8224(AxiomArcanist),8226(Manaflow),8275(Nimbus)] Row2[8210(Transcendence),8234(Celerity),8233(AbsoluteFocus)] Row3[8237(Scorch),8232(Waterwalking),8236(GatheringStorm)].\n' +
+  'INSPIRATION: Row1[8306(Hexflash),8304(MagicalFootwear),8321(CashBack)] Row2[8313(TripleTonic),8352(TimeWarp),8345(Biscuit)] Row3[8347(CosmicInsight),8410(ApproachVelocity),8316(JackOfAllTrades)].\n' +
+  'RESOLVE: Row1[8446(Demolish),8463(FontOfLife),8401(ShieldBash)] Row2[8429(Conditioning),8444(SecondWind),8473(BonePlating)] Row3[8451(Overgrowth),8453(Revitalize),8242(Unflinching)].\n' +
+  'STAT SHARDS (3 IDs): Row1[5008(Adaptive),5005(AS),5007(Haste)] Row2[5008(Adaptive),5010(MS),5001(HPScaling)] Row3[5011(HPFlat),5013(Tenacity),5001(HPScaling)].\n' +
+  'SPELLS: 4(Flash),14(Ignite),12(Teleport),21(Barrier),7(Heal),3(Exhaust),11(Smite),6(Ghost),1(Cleanse).';
+
 class AiCoach {
   constructor() {
     this.defaultModels = {
@@ -76,16 +93,20 @@ class AiCoach {
         return {
           systemPrompt,
           userPrompt:
-            `Ich wurde in der League of Legends Champ Select ggf. gecountert und brauche die OPTIMALEN ANTI-COUNTER RUNEN & LANE-ANPASSUNGEN!\n` +
+            `Ich brauche für meine League of Legends Champ Select die OPTIMALEN ANTI-COUNTER RUNEN (bau eine direkt importierbare Runenseite!):\n` +
             `Meine Rolle: ${myRole}\n` +
             `Mein Champion: ${myChamp}\n` +
             `Gegner-Team: ${enemies}\n` +
             `Mein Team: ${allies}\n\n` +
-            `Gib mir eine präzise Anti-Counter-Runen- & Setup-Empfehlung (max. 220 Wörter):\n` +
-            `1. ⚠️ **Matchup-Einschätzung**: Welcher Gegner countert ${myChamp} am härtesten und warum?\n` +
-            `2. 🛡️ **Optimale Anti-Counter Runen** (exakter Primary-Tree + Keystone + Secondary-Tree, z.B. Bone Plating vs Burst / Second Wind vs Poke / Unflinching vs CC + exakte 3 Stat-Shards)\n` +
-            `3. ✨ **Summoner Spells & Start-Item** (z.B. Exhaust/Cleanse/Barrier/TP, Doran's Shield, frühe Boots)\n` +
-            `4. 🧠 **Lane-Plan (Lv. 1–6)**: Wie überlebe/drehe ich das Matchup?`
+            `Nutze NUR echte IDs aus diesem Riot-Katalog:\n${RUNE_ID_CATALOG}\n\n` +
+            `Antworte zuerst kompakt auf Deutsch (max. 160 Wörter):\n` +
+            `1. ⚠️ **Matchup-Gefahr**: Wer countert ${myChamp} am härtesten?\n` +
+            `2. 🛡️ **Warum diese AI-Runenseite**: Kurze Erklärung der Anpassung (z.B. Second Wind vs Poke, Bone Plating vs Burst, Unflinching vs CC)\n` +
+            `3. ✨ **Spells & Start-Item** + **Lv. 1–6 Lane-Plan**\n\n` +
+            `Füge GANZ AM ENDE exakt diesen JSON-Block an (9 gültige Perk-IDs: [Keystone, P1, P2, P3, S1, S2, Shard1, Shard2, Shard3]):\n` +
+            `\`\`\`json\n` +
+            `{"name":"PoroMac: AI ${myChamp.slice(0, 12)}","primaryStyleId":8400,"subStyleId":8200,"selectedPerkIds":[8465,8463,8473,8453,8226,8210,5007,5008,5011],"spell1Id":4,"spell2Id":3,"summary":"Resolve / Sorcery • Anti-Burst"}\n` +
+            `\`\`\``
         };
       }
 
@@ -280,29 +301,71 @@ class AiCoach {
     };
   }
 
+  extractValidatedRunePage(rawText, champName = 'AI') {
+    if (!rawText) return { cleanText: '', aiRunePage: null };
+    const jsonMatch = rawText.match(/```json\s*([\s\S]*?)\s*```/i) || rawText.match(/(\{[\s\S]*"selectedPerkIds"[\s\S]*\})/);
+    if (!jsonMatch) return { cleanText: rawText.trim(), aiRunePage: null };
+
+    const cleanText = rawText.replace(jsonMatch[0], '').trim();
+    try {
+      const parsed = JSON.parse(jsonMatch[1]);
+      const pStyle = Number(parsed.primaryStyleId);
+      const sStyle = Number(parsed.subStyleId);
+      const perks = Array.isArray(parsed.selectedPerkIds) ? parsed.selectedPerkIds.map((n) => Number(n)) : [];
+
+      if (
+        VALID_STYLE_IDS.has(pStyle) &&
+        VALID_STYLE_IDS.has(sStyle) &&
+        pStyle !== sStyle &&
+        perks.length === 9 &&
+        perks.every((id) => Number.isInteger(id) && id > 4000)
+      ) {
+        const s1 = Number(parsed.spell1Id) || 4;
+        const s2 = Number(parsed.spell2Id) || 0;
+        return {
+          cleanText,
+          aiRunePage: {
+            name: String(parsed.name || `PoroMac: AI ${champName}`).slice(0, 25),
+            primaryStyleId: pStyle,
+            subStyleId: sStyle,
+            selectedPerkIds: perks,
+            summary: String(parsed.summary || 'AI-optimierte Runenseite'),
+            spells: s2 > 0 && s2 !== s1 ? { spell1Id: s1, spell2Id: s2 } : null
+          }
+        };
+      }
+    } catch (e) {
+      // Malformed JSON — still return clean coaching text
+    }
+    return { cleanText, aiRunePage: null };
+  }
+
   async analyze(type, payload, rawConfig) {
     const cfg = this.normalizeConfig(rawConfig);
     const { systemPrompt, userPrompt } = this.buildPrompt(type, payload);
 
+    let result;
     if (cfg.provider === 'gemini') {
       if (!cfg.geminiApiKey) {
         throw new Error('Kein Gemini API Key hinterlegt. Bitte in PoroMac Hub (👤 Accounts → 🤖 AI Coach Einstellungen) eintragen.');
       }
-      return this.callGemini(cfg, systemPrompt, userPrompt);
-    }
-
-    if (cfg.provider === 'openai') {
+      result = await this.callGemini(cfg, systemPrompt, userPrompt);
+    } else if (cfg.provider === 'openai') {
       if (!cfg.openaiApiKey) {
         throw new Error('Kein OpenAI API Key hinterlegt. Bitte in PoroMac Hub (👤 Accounts → 🤖 AI Coach Einstellungen) eintragen.');
       }
-      return this.callOpenAI(cfg, systemPrompt, userPrompt);
+      result = await this.callOpenAI(cfg, systemPrompt, userPrompt);
+    } else if (cfg.provider === 'ollama') {
+      result = await this.callOllama(cfg, systemPrompt, userPrompt);
+    } else {
+      throw new Error(`Unbekannter AI-Anbieter: ${cfg.provider}`);
     }
 
-    if (cfg.provider === 'ollama') {
-      return this.callOllama(cfg, systemPrompt, userPrompt);
+    if (type === 'champSelectRunes' && result?.text) {
+      const { cleanText, aiRunePage } = this.extractValidatedRunePage(result.text, payload?.myChampion?.name || 'AI');
+      return { ...result, text: cleanText, aiRunePage };
     }
-
-    throw new Error(`Unbekannter AI-Anbieter: ${cfg.provider}`);
+    return result;
   }
 
   async fetchWithTimeout(url, options = {}, timeoutMs = 20000) {

@@ -558,13 +558,59 @@ async function triggerOverlayAiCoach(type, payload, btnEl, resultEl) {
       <div class="ai-coach-error">${formatAiMarkdown(res?.error || 'Unbekannter Fehler')}</div>
     `;
   } else {
+    const runeBarHtml = res.aiRunePage
+      ? `
+        <div class="ai-rune-import-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(167,139,250,0.28);flex-wrap:wrap;">
+          <span style="font-size:10px;color:#fde68a;font-weight:700;">⚡ ${formatAiMarkdown(res.aiRunePage.summary || res.aiRunePage.name)}</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="btn-replay primary ai-import-runes-btn" style="padding:4px 9px;font-size:10px;">⚡ AI-Runen in LoL importieren</button>
+            ${res.aiRunePage.spells ? `<button type="button" class="btn-replay secondary ai-import-spells-btn" style="padding:4px 9px;font-size:10px;">✨ AI-Spells setzen</button>` : ''}
+          </div>
+          <div class="ai-import-feedback" style="width:100%;font-size:10px;color:#34d399;display:none;"></div>
+        </div>
+      `
+      : '';
+
     resultEl.innerHTML = `
       <div class="ai-coach-head">
         <span>✨ AI COACH (${res.provider} • ${res.model})</span>
         <button class="ai-coach-close" title="Ausblenden">✕</button>
       </div>
       <div class="ai-coach-body">${formatAiMarkdown(res.text)}</div>
+      ${runeBarHtml}
     `;
+
+    if (res.aiRunePage) {
+      const fbEl = resultEl.querySelector('.ai-import-feedback');
+      const showFb = (msg, isErr = false) => {
+        if (!fbEl) return;
+        fbEl.style.display = 'block';
+        fbEl.style.color = isErr ? '#f87171' : '#34d399';
+        fbEl.textContent = msg;
+      };
+
+      resultEl.querySelector('.ai-import-runes-btn')?.addEventListener('click', async () => {
+        showFb('⏳ Importiere AI-Runenseite in den League Client...');
+        const imp = await window.poromac.importRunes(res.aiRunePage);
+        if (imp?.ok) {
+          showFb(`✅ "${res.aiRunePage.name}" direkt in League of Legends importiert & aktiviert!`);
+        } else {
+          showFb(`❌ Import fehlgeschlagen: ${imp?.error || 'League Client nicht bereit'}`, true);
+        }
+      });
+
+      if (res.aiRunePage.spells) {
+        resultEl.querySelector('.ai-import-spells-btn')?.addEventListener('click', async () => {
+          showFb('⏳ Setze Summoner Spells...');
+          const sp = await window.poromac.importSpells(res.aiRunePage.spells);
+          if (sp?.ok) {
+            showFb('✅ AI Summoner Spells direkt in der Champ Select gesetzt!');
+          } else {
+            showFb(`❌ Spells konnten nicht gesetzt werden: ${sp?.error || 'Fehler'}`, true);
+          }
+        });
+      }
+    }
   }
 
   resultEl.querySelector('.ai-coach-close')?.addEventListener('click', () => {
