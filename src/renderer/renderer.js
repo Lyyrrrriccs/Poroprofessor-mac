@@ -1642,14 +1642,21 @@ function renderPostGameWards(wa) {
 
   if (wards.length === 0) {
     const reason = wa.missingWardEventsReason;
-    if (reason === 'lcu_stripped_needs_riot_key' || reason === 'riot_key_invalid') {
+    if (reason === 'lcu_stripped_needs_riot_key' || reason === 'riot_key_invalid' || reason === 'riot_rate_limited') {
       sec.classList.remove('hidden');
-      badge.textContent = reason === 'riot_key_invalid' ? '🔑 API Key abgelaufen' : '🔑 Riot API Key nötig';
+      badge.textContent =
+        reason === 'riot_key_invalid'
+          ? '🔑 API Key abgelaufen'
+          : reason === 'riot_rate_limited'
+          ? '⏳ Rate-Limit — kurz warten'
+          : '🔑 Riot API Key nötig';
       toggleBtn.textContent = pgWardExpanded ? 'Schließen' : 'Info';
       body.classList.toggle('hidden', !pgWardExpanded);
       body.innerHTML = `<div class="pg-ward-card ok"><div class="pg-ward-reason">${
         reason === 'riot_key_invalid'
           ? 'Dein gespeicherter Riot API Key ist abgelaufen (Dev-Keys gelten 24h). Bitte im PoroMac Hub einen neuen eintragen.'
+          : reason === 'riot_rate_limited'
+          ? 'Riot API Rate-Limit kurz erreicht. Bitte 10–20 Sekunden warten und erneut öffnen.'
           : `Der lokale League Client liefert keine einzelnen WARD_PLACED-Events (${wa.wardsPlacedStat || 0} Wards platziert). Trage im PoroMac Hub einen kostenlosen Riot API Key (developer.riotgames.com) ein.`
       }</div></div>`;
       return;

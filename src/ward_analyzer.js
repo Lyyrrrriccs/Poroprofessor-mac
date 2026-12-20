@@ -1064,6 +1064,8 @@ function analyzeMatchWards({
   if (totalWards === 0 && totalWardEventsAnyPlayer === 0 && Number(wardsPlacedStat) > 0) {
     if (timelineUpgradeError === 'riot_key_invalid') {
       missingWardEventsReason = 'riot_key_invalid';
+    } else if (timelineUpgradeError === 'riot_rate_limited') {
+      missingWardEventsReason = 'riot_rate_limited';
     } else if (!hasRiotApiKey) {
       missingWardEventsReason = 'lcu_stripped_needs_riot_key';
     } else {

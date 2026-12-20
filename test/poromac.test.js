@@ -557,4 +557,14 @@ test('ward_analyzer: recall guard, objective timing, dupes, facecheck, exposed p
     timelineUpgradeError: 'riot_key_invalid'
   });
   assert.equal(invalidKeyRes.missingWardEventsReason, 'riot_key_invalid');
+
+  const rateLimitRes = wardAnalyzer.analyzeMatchWards({
+    timelineData: { frames: [{ timestamp: 60000, participantFrames: {}, events: [] }] },
+    myParticipantId: 10,
+    wardsPlacedStat: 24,
+    timelineSource: 'lcu',
+    hasRiotApiKey: true,
+    timelineUpgradeError: 'riot_rate_limited'
+  });
+  assert.equal(rateLimitRes.missingWardEventsReason, 'riot_rate_limited');
 });

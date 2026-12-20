@@ -352,7 +352,7 @@ async function backfillMissingMatchDetails(account) {
       const m = missing[i];
       const riotApiKey = accountStore.getRiotApiKey();
       try {
-        const deep = await connector.fetchMatchDeepDetails(m.gameId, account, riotApiKey, m);
+        const deep = await connector.fetchMatchDeepDetails(m.gameId, account, riotApiKey, m, { allowRiotTimelineUpgrade: false });
         const saved = accountStore.saveMatchDetails(account.id, m.gameId, deep);
         hydratedCount++;
         consecutiveFailures = 0;

@@ -831,6 +831,19 @@ function renderOpggWardsTab(m) {
         </div>
       `;
     }
+    if (reason === 'riot_rate_limited') {
+      return `
+        <div class="ward-empty-box">
+          <div>
+            <strong>⏳ Riot API Rate-Limit erreicht — kurz warten &amp; erneut klicken</strong>
+            <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">
+              Riot begrenzt kostenlose Development Keys auf wenige Anfragen pro Sekunde / 2 Minuten. Warte kurz und lade die <strong>${placedStat} Wards</strong> aus der Match-V5 Timeline erneut.
+            </div>
+          </div>
+          <button type="button" class="btn secondary ward-reload-btn" data-gid="${gid}">🔄 Timeline &amp; Wards laden</button>
+        </div>
+      `;
+    }
     return `
       <div class="ward-empty-box">
         <div>

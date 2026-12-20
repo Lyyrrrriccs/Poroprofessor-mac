@@ -80,9 +80,10 @@ class LcuConnector {
         headers['Content-Length'] = Buffer.byteLength(payload);
       }
 
+      const reqOptions = { ...options, headers, agent: httpsAgent, timeout: options.timeout || 10000 };
       const req = https.request(
         url,
-        { ...options, headers, agent: httpsAgent, timeout: 4000 },
+        reqOptions,
         (res) => {
           let data = '';
           res.on('data', (chunk) => (data += chunk));
@@ -97,7 +98,10 @@ class LcuConnector {
                 resolve({ ok: true, raw: data });
               }
             } else {
-              reject(new Error(`HTTP ${res.statusCode}`));
+              const err = new Error(`HTTP ${res.statusCode}`);
+              err.statusCode = res.statusCode;
+              err.retryAfterSec = Number(res.headers['retry-after']) || 0;
+              reject(err);
             }
           });
         }
@@ -1271,27 +1275,38 @@ class LcuConnector {
     if (!riotApiKey) {
       return { timelineData, timelineSource: 'lcu', timelineUpgradeError: null };
     }
-    try {
-      const platform = String(account?.region || gameDetails?.platformId || 'EUW1').toUpperCase();
-      const regional = this.getRegionalRouting(platform);
-      const matchId = existingMatch?.matchId || `${platform}_${gameId}`;
-      const tlDoc = await this.fetchJson(
-        `https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`,
-        { headers: { 'X-Riot-Token': riotApiKey } }
-      );
-      if (tlDoc?.info?.frames?.length > 0) {
-        return { timelineData: tlDoc.info, timelineSource: 'match-v5', timelineUpgradeError: null };
+    const platform = String(account?.region || gameDetails?.platformId || 'EUW1').toUpperCase();
+    const regional = this.getRegionalRouting(platform);
+    const matchId = existingMatch?.matchId || `${platform}_${gameId}`;
+    const url = `https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const tlDoc = await this.fetchJson(url, { headers: { 'X-Riot-Token': riotApiKey }, timeout: 12000 });
+        if (tlDoc?.info?.frames?.length > 0) {
+          return { timelineData: tlDoc.info, timelineSource: 'match-v5', timelineUpgradeError: null };
+        }
+        return { timelineData, timelineSource: 'lcu', timelineUpgradeError: 'empty_match_v5_timeline' };
+      } catch (err) {
+        const status = Number(err?.statusCode) || 0;
+        const msg = String(err?.message || '');
+        if (status === 429 || /\b429\b/.test(msg)) {
+          if (attempt === 0) {
+            const waitSec = Math.min(6, Math.max(2, Number(err?.retryAfterSec) || 2));
+            await new Promise((r) => setTimeout(r, waitSec * 1000));
+            continue;
+          }
+          return { timelineData, timelineSource: 'lcu', timelineUpgradeError: 'riot_rate_limited' };
+        }
+        const isInvalidKey = status === 401 || status === 403 || /\b(401|403)\b|unauthorized|forbidden/i.test(msg);
+        return {
+          timelineData,
+          timelineSource: 'lcu',
+          timelineUpgradeError: isInvalidKey ? 'riot_key_invalid' : (msg || 'match_v5_error')
+        };
       }
-      return { timelineData, timelineSource: 'lcu', timelineUpgradeError: 'empty_match_v5_timeline' };
-    } catch (err) {
-      const msg = String(err?.message || '');
-      const isInvalidKey = /\b(401|403)\b|unauthorized|forbidden/i.test(msg);
-      return {
-        timelineData,
-        timelineSource: 'lcu',
-        timelineUpgradeError: isInvalidKey ? 'riot_key_invalid' : (msg || 'match_v5_error')
-      };
     }
+    return { timelineData, timelineSource: 'lcu', timelineUpgradeError: 'riot_rate_limited' };
   }
 
   hasSupportItemInList(items = []) {
@@ -2444,7 +2459,8 @@ class LcuConnector {
    * Fetches full deep match details, 10-player scoreboard, minute-by-minute timeline
    * frames, build order & stack progression for any archived match!
    */
-  async fetchMatchDeepDetails(gameId, account = null, riotApiKey = '', existingMatch = null) {
+  async fetchMatchDeepDetails(gameId, account = null, riotApiKey = '', existingMatch = null, options = {}) {
+    const allowRiotTimelineUpgrade = options.allowRiotTimelineUpgrade !== false;
     let gameDetails = null;
     let timelineData = null;
     let timelineSource = 'lcu';
@@ -2459,18 +2475,20 @@ class LcuConnector {
       gameDetails = gd;
       timelineData = tl;
       // LCU timelines strip WARD_PLACED / ITEM_PURCHASED / SKILL_LEVEL_UP events.
-      // Automatically upgrade via Match-V5 whenever a Riot API key is configured.
-      const upgraded = await this.upgradeTimelineViaMatchV5(
-        gameId,
-        gameDetails,
-        timelineData,
-        account,
-        riotApiKey,
-        existingMatch
-      );
-      timelineData = upgraded.timelineData;
-      timelineSource = upgraded.timelineSource;
-      timelineUpgradeError = upgraded.timelineUpgradeError;
+      // Automatically upgrade via Match-V5 on user-triggered requests when a Riot API key is configured.
+      if (allowRiotTimelineUpgrade) {
+        const upgraded = await this.upgradeTimelineViaMatchV5(
+          gameId,
+          gameDetails,
+          timelineData,
+          account,
+          riotApiKey,
+          existingMatch
+        );
+        timelineData = upgraded.timelineData;
+        timelineSource = upgraded.timelineSource;
+        timelineUpgradeError = upgraded.timelineUpgradeError;
+      }
     } catch (lcuErr) {
       // 2. Optional Riot Match-V5 fallback when API key is configured
       if (riotApiKey && account?.region) {
@@ -2479,9 +2497,16 @@ class LcuConnector {
         const matchId = existingMatch?.matchId || `${account.region.toUpperCase()}_${gameId}`;
         const [doc, tlDoc] = await Promise.all([
           this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}`, { headers }),
-          this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`, { headers }).catch((err) => {
+          this.fetchJson(`https://${regional}.api.riotgames.com/lol/match/v5/matches/${matchId}/timeline`, { headers, timeout: 12000 }).catch((err) => {
+            const status = Number(err?.statusCode) || 0;
             const msg = String(err?.message || '');
-            timelineUpgradeError = /\b(401|403)\b|unauthorized|forbidden/i.test(msg) ? 'riot_key_invalid' : (msg || 'match_v5_error');
+            if (status === 429 || /\b429\b/.test(msg)) {
+              timelineUpgradeError = 'riot_rate_limited';
+            } else {
+              timelineUpgradeError = status === 401 || status === 403 || /\b(401|403)\b|unauthorized|forbidden/i.test(msg)
+                ? 'riot_key_invalid'
+                : (msg || 'match_v5_error');
+            }
             return null;
           })
         ]);
