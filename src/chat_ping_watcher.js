@@ -216,6 +216,7 @@ class ChatPingWatcher {
       lastScanAt: 0,
       lineCount: 0,
       sampleLines: [],
+      captureMethod: null,
       lastError: null
     };
   }
@@ -319,6 +320,39 @@ class ChatPingWatcher {
     });
   }
 
+  async captureChatViaDesktopCapturer(bounds, displayId) {
+    try {
+      const { desktopCapturer } = require('electron');
+      if (!desktopCapturer || typeof desktopCapturer.getSources !== 'function') {
+        return false;
+      }
+      const thumbW = Math.max(1280, Math.min(2560, Math.round(bounds?.width || 1920)));
+      const thumbH = Math.max(720, Math.min(1440, Math.round(bounds?.height || 1080)));
+      const sources = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: { width: thumbW, height: thumbH }
+      });
+      if (!Array.isArray(sources) || sources.length === 0) return false;
+      const chosen =
+        (displayId != null && sources.find((s) => String(s.display_id) === String(displayId))) ||
+        sources[0];
+      if (!chosen || !chosen.thumbnail || chosen.thumbnail.isEmpty()) return false;
+      const sz = chosen.thumbnail.getSize();
+      if (!sz || sz.width < 100 || sz.height < 100) return false;
+      const cropped = chosen.thumbnail.crop({
+        x: 0,
+        y: Math.round(sz.height * 0.46),
+        width: Math.max(200, Math.round(sz.width * 0.42)),
+        height: Math.max(150, Math.round(sz.height * 0.46))
+      });
+      if (cropped.isEmpty()) return false;
+      fs.writeFileSync(this.tmpPath, cropped.toPNG());
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
   captureChatRegion(bounds) {
     return new Promise((resolve) => {
       if (!bounds) return resolve(false);
@@ -359,13 +393,19 @@ class ChatPingWatcher {
     this.inFlight = true;
     const dispLabel = ctx.displayLabel || `${ctx.bounds?.width || 0}×${ctx.bounds?.height || 0}`;
     try {
-      const captured = await this.captureChatRegion(ctx.bounds);
+      let captureMethod = 'screenCaptureKit';
+      let captured = await this.captureChatViaDesktopCapturer(ctx.bounds, ctx.displayId);
+      if (!captured) {
+        captureMethod = 'screencapture';
+        captured = await this.captureChatRegion(ctx.bounds);
+      }
       if (!captured || !this.running) {
         this.lastDebug = {
           ...this.lastDebug,
           displayLabel: dispLabel,
           bounds: ctx.bounds || null,
           lastScanAt: Date.now(),
+          captureMethod,
           lastError: 'Screenshot fehlgeschlagen (Bildschirmaufnahme prüfen)'
         };
         return;
@@ -378,6 +418,7 @@ class ChatPingWatcher {
           displayLabel: dispLabel,
           bounds: ctx.bounds || null,
           lastScanAt: Date.now(),
+          captureMethod,
           lastError: ocrRes?.error || 'OCR-Fehler'
         };
         return;
@@ -390,6 +431,7 @@ class ChatPingWatcher {
         lastScanAt: Date.now(),
         lineCount: ocrRes.lines.length,
         sampleLines: ocrRes.lines.slice(-3),
+        captureMethod,
         lastError: null
       };
 

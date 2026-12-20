@@ -68,6 +68,9 @@ try {
   // Set LSUIElement so macOS allows the panel window to float over Fullscreen Spaces & Games
   execSync(`/usr/libexec/PlistBuddy -c "Delete :LSUIElement" "${plistPath}" 2>/dev/null || true`);
   execSync(`/usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "${plistPath}"`);
+  // Describe Screen Recording usage for macOS Privacy & Security (TAB-click OCR)
+  execSync(`/usr/libexec/PlistBuddy -c "Delete :NSScreenCaptureUsageDescription" "${plistPath}" 2>/dev/null || true`);
+  execSync(`/usr/libexec/PlistBuddy -c "Add :NSScreenCaptureUsageDescription string 'PoroMac liest lokal den LoL-Chatbereich aus, um Summoner-Spell-Pings per TAB-Klick automatisch zu erkennen.'" "${plistPath}"`);
 } catch (err) {
   console.warn('Plist update notice:', err.message);
 }

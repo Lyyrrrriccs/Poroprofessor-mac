@@ -154,6 +154,7 @@ function syncChatPingWatcherState() {
       return {
         enemyPlayers: latestLiveEnemyPlayers,
         bounds: targetDisplay?.bounds || { x: 0, y: 0, width: 1920, height: 1080 },
+        displayId: targetDisplay?.id ?? null,
         displayLabel: dispLabel
       };
     },
