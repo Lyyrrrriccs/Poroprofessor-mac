@@ -304,9 +304,22 @@ function getWaveCalcLocal(state, elapsedSec = 0) {
   const travelSec = effectiveLane === 'side' ? 32 : 24;
   const firstSpawnSec = Number(base.firstSpawnSec) || 30;
   const moveSpeed = Math.max(280, Math.min(700, Math.round(Number(state?.activePlayer?.moveSpeed || base.moveSpeed || 335) || 335)));
-  const homeguardActive = gt >= 840;
-  const walkDist = effectiveLane === 'side' ? 10300 : 7200;
-  const walkBackSec = Math.max(10, Math.round(walkDist / moveSpeed - (homeguardActive ? 4.5 : 2.5)));
+  const applySoftCap = (r) => (r <= 415 ? r : r <= 490 ? 415 + (r - 415) * 0.8 : 475 + (r - 490) * 0.5);
+  const laneDist = effectiveLane === 'side' ? 10300 : 7200;
+  const isLateHg = gt >= 840;
+  const hgDist = isLateHg ? Math.max(0, laneDist - 2000) : (effectiveLane === 'side' ? 8300 : 5600);
+  const rampSpeed = applySoftCap(moveSpeed * (isLateHg ? 2.075 : 1.6));
+  const sustainSpeed = applySoftCap(moveSpeed * (isLateHg ? 1.65 : 1.4));
+  const baseSpeed = applySoftCap(moveSpeed);
+  const rampDist = Math.min(hgDist, rampSpeed * 4);
+  const seg1 = rampDist / rampSpeed;
+  const seg2 = Math.max(0, hgDist - rampDist) / sustainSpeed;
+  const seg3 = Math.max(0, laneDist - hgDist) / baseSpeed;
+  const exactWalk = seg1 + seg2 + seg3;
+  const walkBackSec = Math.max(8, Math.round(exactWalk));
+  const homeguardSavedSec = Math.max(1, Math.round(laneDist / baseSpeed - exactWalk));
+  const homeguardActive = true;
+  const homeguardLabel = isLateHg ? '⚡ Homeguard+' : '⚡ Homeguard';
   const totalReturnSec = 10 + walkBackSec;
   const hasTeleport = Boolean(state?.activePlayer?.hasTeleport ?? base.hasTeleport);
 
@@ -414,6 +427,8 @@ function getWaveCalcLocal(state, elapsedSec = 0) {
     walkBackSec,
     totalReturnSec,
     homeguardActive,
+    homeguardLabel,
+    homeguardSavedSec,
     hasTeleport,
     nextLaneInSec,
     nextLaneProgressPct,
@@ -448,7 +463,7 @@ function renderWavePanel(state) {
   const retEl = document.getElementById('ssWaveReturnBar');
   if (retEl) {
     const badges = [
-      w.homeguardActive ? '<span class="ss-ret-badge hg">⚡ Homeguard</span>' : '',
+      `<span class="ss-ret-badge hg" title="Spart dir ~${w.homeguardSavedSec}s Laufweg durch permanenten Season 2026 Homeguard">${w.homeguardLabel} (-${w.homeguardSavedSec}s)</span>`,
       w.hasTeleport ? '<span class="ss-ret-badge tp">🌀 TP</span>' : ''
     ].filter(Boolean).join(' ');
     retEl.innerHTML = `<span>🏃 Rückweg: <strong>${w.totalReturnSec}s</strong> (10s Base + ${w.walkBackSec}s Lauf • ${w.moveSpeed} MS)</span>${badges ? `<span>${badges}</span>` : ''}`;

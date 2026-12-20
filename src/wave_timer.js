@@ -12,23 +12,60 @@ const LANE_WALK_DIST = {
   mid: 7200,
   side: 10300
 };
+const HG_DIST_EARLY = {
+  mid: 5600,
+  side: 8300
+};
 const TRAVEL_TIME_SEC = {
   mid: 24,
   side: 32
 };
 
+function applyMsSoftCap(rawMs) {
+  if (rawMs <= 415) return rawMs;
+  if (rawMs <= 490) return 415 + (rawMs - 415) * 0.8;
+  return 475 + (rawMs - 490) * 0.5;
+}
+
+/**
+ * Exact Season 2026 (Patch 26.1+) permanent Homeguard return-time physics:
+ * - Pre-14:00: always active on base exit — +80%→+40% over 4s, then +40% to outer turret.
+ * - Post-14:00: upgraded Homeguard+ — +150%→+65% over 4s, then +65% up to 2000 units before wave.
+ */
 function computeReturnTiming({ lane = 'mid', moveSpeed = 335, gameTime = 0 } = {}) {
   const key = lane === 'side' ? 'side' : 'mid';
   const ms = Math.max(280, Math.min(700, Math.round(Number(moveSpeed) || 335)));
-  const homeguardActive = Number(gameTime) >= 840;
-  const homeguardSavedSec = homeguardActive ? 4.5 : 2.5;
-  const walkBackSec = Math.max(10, Math.round(LANE_WALK_DIST[key] / ms - homeguardSavedSec));
+  const laneDist = LANE_WALK_DIST[key];
+  const isLateHg = Number(gameTime) >= 840;
+  const hgDist = isLateHg ? Math.max(0, laneDist - 2000) : HG_DIST_EARLY[key];
+
+  // Segment 1: 4s ramp-down boost
+  const rampAvgMult = isLateHg ? 2.075 : 1.6; // avg(+150%,+65%) vs avg(+80%,+40%)
+  const sustainMult = isLateHg ? 1.65 : 1.4;
+  const rampSpeed = applyMsSoftCap(ms * rampAvgMult);
+  const sustainSpeed = applyMsSoftCap(ms * sustainMult);
+  const baseSpeed = applyMsSoftCap(ms);
+
+  const rampDist = Math.min(hgDist, rampSpeed * 4);
+  const seg1Time = rampDist / rampSpeed;
+  const seg2Dist = Math.max(0, hgDist - rampDist);
+  const seg2Time = seg2Dist / sustainSpeed;
+  const seg3Dist = Math.max(0, laneDist - hgDist);
+  const seg3Time = seg3Dist / baseSpeed;
+
+  const walkBackSec = Math.max(8, Math.round(seg1Time + seg2Time + seg3Time));
+  const noHgWalkSec = laneDist / baseSpeed;
+  const homeguardSavedSec = Math.max(1, Math.round(noHgWalkSec - (seg1Time + seg2Time + seg3Time)));
+
   return {
     moveSpeed: ms,
     recallShopSec: RECALL_AND_SHOP_SEC,
     walkBackSec,
     totalReturnSec: RECALL_AND_SHOP_SEC + walkBackSec,
-    homeguardActive
+    homeguardActive: true,
+    homeguardTier: isLateHg ? 'late' : 'early',
+    homeguardLabel: isLateHg ? '⚡ Homeguard+' : '⚡ Homeguard',
+    homeguardSavedSec
   };
 }
 
@@ -244,6 +281,9 @@ function computeWaveTimer({
     walkBackSec: returnTiming.walkBackSec,
     totalReturnSec: returnTiming.totalReturnSec,
     homeguardActive: returnTiming.homeguardActive,
+    homeguardTier: returnTiming.homeguardTier,
+    homeguardLabel: returnTiming.homeguardLabel,
+    homeguardSavedSec: returnTiming.homeguardSavedSec,
     hasTeleport: Boolean(hasTeleport),
     backInLaneAtSec: Math.round(gt + returnTiming.totalReturnSec),
     firstSpawnSec,
