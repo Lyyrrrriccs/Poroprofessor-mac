@@ -30,6 +30,18 @@ const drawerDraftStacks = {};
 const autoHydratedOnce = new Set();
 const singleMatchAiCache = {}; // { [gameId]: { loading, ok, provider, model, text, error } }
 
+function isRankedSoloOrFlex(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  const qid = Number(obj.queueId || 0);
+  if (qid > 0) {
+    return qid === 420 || qid === 440;
+  }
+  const cat = String(obj.queueCategory || '').toUpperCase();
+  const label = String(obj.queueLabel || '').toLowerCase();
+  if (label.includes('clash')) return false;
+  return cat === 'SOLO' || cat === 'FLEX';
+}
+
 function formatNumDE(n) {
   return (Number(n) || 0).toLocaleString('de-DE');
 }
@@ -681,7 +693,7 @@ async function runSingleMatchAiAnalysis(gameId) {
   const gid = String(gameId);
   if (!currentProfile) return;
   let matchObj = (currentProfile.matches || []).find((x) => String(x.gameId) === gid);
-  if (!matchObj) return;
+  if (!matchObj || !isRankedSoloOrFlex(matchObj)) return;
 
   expandedMatchIds.add(gid);
   activeMatchTabByGameId[gid] = 'ai';
@@ -731,13 +743,18 @@ async function runSingleMatchAiAnalysis(gameId) {
 
 function renderOpggDrawer(m) {
   const gid = String(m.gameId);
-  const tab = activeMatchTabByGameId[gid] || 'overview';
+  const canAi = isRankedSoloOrFlex(m);
+  let tab = activeMatchTabByGameId[gid] || 'overview';
+  if (!canAi && tab === 'ai') {
+    tab = 'overview';
+    activeMatchTabByGameId[gid] = 'overview';
+  }
   let contentHtml = '';
   if (tab === 'overview') contentHtml = renderOpggOverviewTab(m);
   else if (tab === 'opscore') contentHtml = renderOpggOpScoreTab(m);
   else if (tab === 'team') contentHtml = renderOpggTeamAnalysisTab(m);
   else if (tab === 'build') contentHtml = renderOpggBuildTab(m);
-  else if (tab === 'ai') contentHtml = renderOpggAiTab(m);
+  else if (tab === 'ai' && canAi) contentHtml = renderOpggAiTab(m);
   else contentHtml = renderOpggMiscTab(m);
 
   return `
@@ -748,7 +765,7 @@ function renderOpggDrawer(m) {
         <button type="button" class="opgg-tab ${tab === 'team' ? 'active' : ''}" data-gid="${gid}" data-tab="team">Team-Analyse</button>
         <button type="button" class="opgg-tab ${tab === 'build' ? 'active' : ''}" data-gid="${gid}" data-tab="build">Build</button>
         <button type="button" class="opgg-tab ${tab === 'misc' ? 'active' : ''}" data-gid="${gid}" data-tab="misc">Sonstiges</button>
-        <button type="button" class="opgg-tab opgg-tab-ai ${tab === 'ai' ? 'active' : ''}" data-gid="${gid}" data-tab="ai">✨ AI Analyse</button>
+        ${canAi ? `<button type="button" class="opgg-tab opgg-tab-ai ${tab === 'ai' ? 'active' : ''}" data-gid="${gid}" data-tab="ai">✨ AI Analyse</button>` : ''}
       </div>
       <div class="opgg-note-bar">
         <span class="opgg-note-ico">📝</span>
@@ -1478,7 +1495,7 @@ function renderMatchHistory() {
             <div>CS ${m.cs} (${m.csPerMin})</div>
             <div style="display:flex;gap:4px;margin-top:2px;">
               <button type="button" class="mr-replay-btn opgg-replay-sm" data-gid="${gid}">▶ Replay</button>
-              <button type="button" class="opgg-ai-quick-btn" data-gid="${gid}" title="Einzelspiel AI-Analyse starten (Gut &amp; Schlecht)">✨ AI</button>
+              ${isRankedSoloOrFlex(m) ? `<button type="button" class="opgg-ai-quick-btn" data-gid="${gid}" title="Einzelspiel AI-Analyse starten (Gut &amp; Schlecht)">✨ AI</button>` : ''}
             </div>
           </div>
 
@@ -2561,18 +2578,33 @@ document.getElementById('btnHubAiProfile')?.addEventListener('click', async () =
     return true;
   });
 
+  const rankedMatches = filteredMatches.filter(isRankedSoloOrFlex);
+  const excludedCount = filteredMatches.length - rankedMatches.length;
+
   const filterParts = [];
   if (mhFilters.queue !== 'ALL') filterParts.push(mhFilters.queue);
+  else filterParts.push('Nur Solo/Flex Ranked');
   if (mhFilters.season !== 'ALL') filterParts.push(mhFilters.season);
   if (mhFilters.year !== 'ALL') filterParts.push(mhFilters.year);
   if (mhFilters.month !== 'ALL') filterParts.push(`Monat ${mhFilters.month}`);
   if (mhFilters.role !== 'ALL') filterParts.push(mhFilters.role);
   if (mhFilters.search) filterParts.push(mhFilters.search);
 
+  if (rankedMatches.length === 0) {
+    resBox.classList.remove('hidden');
+    resBox.innerHTML = `<div class="ai-hub-result-head"><span>ℹ️ KEINE RANKED-SPIELE GEFUNDEN</span><button type="button" class="btn ghost" style="padding:2px 8px;font-size:10px;" id="btnCloseHubAi">Ausblenden</button></div><div style="color:#cbd5e1;font-size:12px;">In der aktuellen Filterauswahl befinden sich keine <strong>Ranked Solo/Duo-</strong> oder <strong>Ranked Flex-Spiele</strong>. Normals, ARAM, Arena &amp; Clash werden automatisch von der AI-Analyse ausgeschlossen.</div>`;
+    document.getElementById('btnCloseHubAi')?.addEventListener('click', () => {
+      resBox.classList.add('hidden');
+    });
+    return;
+  }
+
+  const excludedNote = excludedCount > 0 ? ` • ${excludedCount} Non-Ranked ignoriert` : '';
+
   btn.disabled = true;
   btn.textContent = '⏳ AI analysiert...';
   resBox.classList.remove('hidden');
-  resBox.innerHTML = `<div class="ai-hub-result-head"><span>🤖 AI PROFIL-COACH ANALYSIERT ${filteredMatches.length} SPIELE...</span></div><div style="color:#94a3b8;">Erstelle individuelle Stärken-/Schwächen- &amp; Climb-Analyse...</div>`;
+  resBox.innerHTML = `<div class="ai-hub-result-head"><span>🤖 AI PROFIL-COACH ANALYSIERT ${rankedMatches.length} RANKED-SPIELE${excludedNote}...</span></div><div style="color:#94a3b8;">Erstelle individuelle Stärken-/Schwächen- &amp; Climb-Analyse...</div>`;
 
   let res;
   try {
@@ -2582,8 +2614,8 @@ document.getElementById('btnHubAiProfile')?.addEventListener('click', async () =
         riotId: currentProfile.riotId,
         soloRank: currentProfile.soloQueue?.rankText || 'Unranked',
         flexRank: currentProfile.flexQueue?.rankText || 'Unranked',
-        filterDesc: filterParts.length ? filterParts.join(' • ') : 'Alle Spiele',
-        matches: filteredMatches
+        filterDesc: filterParts.join(' • '),
+        matches: rankedMatches
       }
     });
   } catch (err) {
@@ -2596,7 +2628,7 @@ document.getElementById('btnHubAiProfile')?.addEventListener('click', async () =
   if (!res?.ok) {
     resBox.innerHTML = `<div class="ai-hub-result-head"><span>⚠️ AI COACH NICHT KONFIGURIERT / FEHLER</span></div><div class="ai-hub-result-err">${formatHubAiMarkdown(res?.error || 'Unbekannter Fehler')}</div>`;
   } else {
-    resBox.innerHTML = `<div class="ai-hub-result-head"><span>✨ AI PROFIL-COACH (${res.provider} • ${res.model} • ${filteredMatches.length} Spiele)</span><button type="button" class="btn ghost" style="padding:2px 8px;font-size:10px;" id="btnCloseHubAi">Ausblenden</button></div><div>${formatHubAiMarkdown(res.text)}</div>`;
+    resBox.innerHTML = `<div class="ai-hub-result-head"><span>✨ AI PROFIL-COACH (${res.provider} • ${res.model} • ${rankedMatches.length} Ranked-Spiele${excludedNote})</span><button type="button" class="btn ghost" style="padding:2px 8px;font-size:10px;" id="btnCloseHubAi">Ausblenden</button></div><div>${formatHubAiMarkdown(res.text)}</div>`;
     document.getElementById('btnCloseHubAi')?.addEventListener('click', () => {
       resBox.classList.add('hidden');
     });

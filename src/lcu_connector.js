@@ -1357,12 +1357,16 @@ class LcuConnector {
 
     // Compute Grade & Coaching Insights
     const { grade, insights } = this.computePostGameInsights(me, keyMoments, mins);
+    const qMeta = this.getQueueMeta(gameDetails.queueId, gameDetails.gameMode);
 
     return {
       phase: 'PostGame',
       gameId: selectedGameId,
       gameDuration: durationSec,
       gameMode: gameDetails.gameMode || 'CLASSIC',
+      queueId: gameDetails.queueId || 0,
+      queueCategory: qMeta.category,
+      queueLabel: qMeta.label,
       win: me.win,
       grade,
       me,
@@ -1396,6 +1400,9 @@ class LcuConnector {
       gameId: localRofls[0]?.gameId || 0,
       gameDuration: replayPlayback.length || 0,
       gameMode: 'LOCAL 3D REPLAYS',
+      queueId: 0,
+      queueCategory: 'OTHER',
+      queueLabel: 'Offline Replay',
       win: true,
       grade: '3D',
       me: {

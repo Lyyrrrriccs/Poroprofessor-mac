@@ -200,6 +200,18 @@ class AiCoach {
     };
   }
 
+  isRankedSoloOrFlex(obj) {
+    if (!obj || typeof obj !== 'object') return false;
+    const qid = Number(obj.queueId || 0);
+    if (qid > 0) {
+      return qid === 420 || qid === 440;
+    }
+    const cat = String(obj.queueCategory || '').toUpperCase();
+    const label = String(obj.queueLabel || '').toLowerCase();
+    if (label.includes('clash')) return false;
+    return cat === 'SOLO' || cat === 'FLEX';
+  }
+
   hasSupportItemInMatch(m) {
     const items = Array.isArray(m?.items) ? m.items : [];
     return items.some((it) => {
@@ -320,6 +332,11 @@ class AiCoach {
 
     if (type === 'singleMatch') {
       const m = payload.match || {};
+      if (!this.isRankedSoloOrFlex(m)) {
+        throw new Error(
+          `Die Einzelspiel AI-Analyse ist nur für Ranked Solo/Duo und Ranked Flex verfügbar (dieses Match ist: ${m.queueLabel || m.queueCategory || 'Unbekannt'}).`
+        );
+      }
       const isSupport = this.isSupportMatchObj(m);
       const roleLabel = isSupport ? 'SUPPORT (UTILITY — CS ist NICHT relevant!)' : String(m.role || 'Unbekannt').toUpperCase();
       const durMin = Math.round((m.gameDuration || 0) / 60);
@@ -366,6 +383,14 @@ class AiCoach {
     }
 
     if (type === 'postGame') {
+      if (!this.isRankedSoloOrFlex(payload)) {
+        throw new Error(
+          `Die Post-Game AI-Analyse ist nur für Ranked Solo/Duo und Ranked Flex verfügbar (aktuelles Match: ${payload.queueLabel || payload.queueCategory || payload.gameMode || 'Unbekannt'}).`
+        );
+      }
+      const queueLabel =
+        payload.queueLabel ||
+        (Number(payload.queueId) === 420 ? 'Ranked Solo/Duo' : 'Ranked Flex 5v5');
       const me = payload.me || {};
       const rawRole = String(me.role || me.position || '').toUpperCase();
       const isSupport = this.isSupportMatchObj(me);
@@ -388,7 +413,7 @@ class AiCoach {
       return {
         systemPrompt,
         userPrompt:
-          `Analysiere dieses abgeschlossene League of Legends Match:\n` +
+          `Analysiere dieses abgeschlossene League of Legends Ranked-Match (${queueLabel}):\n` +
           `Ergebnis: ${payload.win ? 'SIEG' : 'NIEDERLAGE'} (${Math.round((payload.gameDuration || 0) / 60)} Min.)\n` +
           `Spieler: ${me.champion?.name} | Rolle: ${roleLabel}\n` +
           `KDA: ${me.kills}/${me.deaths}/${me.assists} (${me.kdaRatio}) | ${csLine} | ` +
@@ -404,8 +429,19 @@ class AiCoach {
     }
 
     if (type === 'profile') {
-      const matches = (payload.matches || []).slice(0, 30);
+      const matches = (payload.matches || [])
+        .filter((m) => this.isRankedSoloOrFlex(m))
+        .slice(0, 30);
+      if (matches.length === 0) {
+        throw new Error(
+          'Keine Ranked Solo/Duo- oder Ranked Flex-Spiele für die AI-Analyse vorhanden. Normals, ARAM, Arena & Clash werden automatisch ausgeschlossen.'
+        );
+      }
       const total = matches.length;
+      const soloCount = matches.filter(
+        (m) => Number(m.queueId) === 420 || (!Number(m.queueId) && String(m.queueCategory || '').toUpperCase() === 'SOLO')
+      ).length;
+      const flexCount = total - soloCount;
       const wins = matches.filter((m) => m.win).length;
       const wr = total > 0 ? Math.round((wins / total) * 100) : 0;
       const kills = matches.reduce((s, m) => s + (m.kills || 0), 0);
@@ -474,7 +510,7 @@ class AiCoach {
         userPrompt:
           `Analysiere den Spieler-Trend für ${payload.riotId || 'Summoner'} ` +
           `(SoloQ: ${payload.soloRank || 'Unranked'}, Flex: ${payload.flexRank || 'Unranked'}, Filter: ${payload.filterDesc || 'Alle Spiele'}):\n` +
-          `Stichprobe: ${total} Spiele | Winrate: ${wr}% (${wins}W/${total - wins}L) | Ø KDA: ${kda} | ${farmMetricLine}\n` +
+          `Stichprobe: ${total} Ranked-Spiele (${soloCount} Solo/Duo, ${flexCount} Flex) | Winrate: ${wr}% (${wins}W/${total - wins}L) | Ø KDA: ${kda} | ${farmMetricLine}\n` +
           `Rollen-Verteilung: ${roleLines || 'keine'}\n` +
           `Top Champions: ${champLines || 'keine'}\n\n` +
           `Gib eine präzise Profil- & Climb-Analyse (max. 210 Wörter) in 4 Punkten:\n` +

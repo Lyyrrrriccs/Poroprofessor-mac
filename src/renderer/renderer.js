@@ -724,6 +724,18 @@ document.getElementById('btnEnableReplayApi')?.addEventListener('click', async (
   }
 });
 
+function isRankedSoloOrFlex(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  const qid = Number(obj.queueId || 0);
+  if (qid > 0) {
+    return qid === 420 || qid === 440;
+  }
+  const cat = String(obj.queueCategory || '').toUpperCase();
+  const label = String(obj.queueLabel || '').toLowerCase();
+  if (label.includes('clash')) return false;
+  return cat === 'SOLO' || cat === 'FLEX';
+}
+
 // On-Demand AI Coach Helpers (never auto-runs, only on explicit click!)
 function formatAiMarkdown(text) {
   const safe = String(text || '')
@@ -844,7 +856,7 @@ document.getElementById('btnAiChampRunes')?.addEventListener('click', () => {
 });
 
 document.getElementById('btnAiPostCoach')?.addEventListener('click', () => {
-  if (!currentPostGameState) return;
+  if (!currentPostGameState || !isRankedSoloOrFlex(currentPostGameState)) return;
   triggerOverlayAiCoach(
     'postGame',
     currentPostGameState,
@@ -1616,6 +1628,21 @@ function renderBuildAdvisor(build) {
 function renderPostGame(data) {
   currentPostGameState = data;
   const me = data.me || {};
+
+  // Allow Post-Game AI Coach ONLY for Ranked Solo/Duo & Ranked Flex
+  const aiPostBtn = document.getElementById('btnAiPostCoach');
+  const aiPostRes = document.getElementById('aiPostResult');
+  const canPostAi = isRankedSoloOrFlex(data);
+  if (aiPostBtn) {
+    aiPostBtn.disabled = !canPostAi;
+    aiPostBtn.textContent = canPostAi ? '✨ AI Analyse starten' : '🔒 AI nur für Solo/Flex Ranked';
+    aiPostBtn.title = canPostAi
+      ? 'Dieses Ranked-Spiel per AI analysieren lassen'
+      : 'AI-Analyse ist ausschließlich für Ranked Solo/Duo und Ranked Flex aktiviert';
+  }
+  if (!canPostAi && aiPostRes) {
+    aiPostRes.classList.add('hidden');
+  }
 
   // Header
   const outcomeEl = document.getElementById('pgOutcomeBadge');
