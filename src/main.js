@@ -1,4 +1,5 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell, clipboard } = require('electron');
+const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
@@ -14,6 +15,9 @@ let tray = null;
 let accountStore = null;
 let isClickThrough = true;
 let isVisible = true;
+let isCurrentlyInGame = false;
+let forceShowTopbarInGame = false;
+let lastRefocusMs = 0;
 let currentDisplayIndex = 0;
 let forcePostGameView = false;
 let dismissedEndOfGame = false;
@@ -152,6 +156,14 @@ function updateTrayMenu() {
     {
       label: isClickThrough ? 'Click-Through: AN (Gesperrt)' : 'Click-Through: AUS',
       click: () => setClickThrough(!isClickThrough)
+    },
+    {
+      label: forceShowTopbarInGame ? 'Topbar In-Game: SICHTBAR' : 'Topbar In-Game: AUSGEBLENDET',
+      click: () => {
+        forceShowTopbarInGame = !forceShowTopbarInGame;
+        updateTrayMenu();
+        pollLeagueState();
+      }
     },
     { type: 'separator' },
     {
@@ -483,10 +495,17 @@ function createOverlayWindow() {
     fullscreenable: false,
     skipTaskbar: true,
     focusable: false,
+    acceptFirstMouse: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false
+    }
+  });
+
+  overlayWindow.on('focus', () => {
+    if (isCurrentlyInGame && overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.blur();
     }
   });
 
@@ -579,6 +598,7 @@ async function pollLeagueState() {
 
   // If user explicitly opened Role Stats Overview, serve live LCU match history role distribution
   if (forceRoleStatsView) {
+    isCurrentlyInGame = false;
     try {
       const now = Date.now();
       if (!cachedRoleStats || now - cachedRoleStatsTime > 60000) {
@@ -608,6 +628,7 @@ async function pollLeagueState() {
 
   // If user explicitly opened Post-Game & Replays view (or is watching a replay from it), keep Post-Game active
   if (forcePostGameView) {
+    isCurrentlyInGame = false;
     try {
       const postGameData = await getOrRefreshPostGame(selectedPostGameId);
       overlayWindow.webContents.send('league-state-update', {
@@ -678,9 +699,11 @@ async function pollLeagueState() {
       }
     } catch (e) {}
     dismissedEndOfGame = false;
+    isCurrentlyInGame = true;
     overlayWindow.webContents.send('league-state-update', {
       connected: true,
       forcePostGameView: false,
+      forceShowTopbarInGame,
       isClickThrough,
       ...liveData
     });
@@ -707,6 +730,7 @@ async function pollLeagueState() {
     }
 
     if (phase === 'ChampSelect') {
+      isCurrentlyInGame = false;
       cachedPostGame = null; // Invalidate cache for next match
       dismissedEndOfGame = false;
       const champSelectData = await connector.getChampSelectData();
@@ -730,6 +754,7 @@ async function pollLeagueState() {
 
     // Automatic Post-Game Analysis right when a match finishes!
     if (phase === 'EndOfGame' || phase === 'PreEndOfGame' || phase === 'WaitingForStats') {
+      isCurrentlyInGame = false;
       // Also archive the freshly finished match for all saved accounts
       if (pollTick % 6 === 0) {
         syncAllAccountsInBackground('post-game').catch(() => {});
@@ -753,18 +778,21 @@ async function pollLeagueState() {
 
     // Fallback if LCU reports InProgress / GameStart while Port 2999 is still initializing (Loading Screen)
     if (phase === 'InProgress' || phase === 'GameStart') {
+      isCurrentlyInGame = true;
       cachedPostGame = null;
       dismissedEndOfGame = false;
       const fallbackData = await connector.getLcuInProgressFallback();
       overlayWindow.webContents.send('league-state-update', {
         connected: true,
         forcePostGameView: false,
+        forceShowTopbarInGame,
         isClickThrough,
         ...fallbackData
       });
       return;
     }
 
+    isCurrentlyInGame = false;
     // Connected to League Client, e.g. Lobby / Matchmaking / None
     const currentSummoner = await connector.lcuRequest('/lol-summoner/v1/current-summoner').catch(() => null);
     overlayWindow.webContents.send('league-state-update', {
@@ -778,6 +806,7 @@ async function pollLeagueState() {
     });
   } catch (err) {
     // Neither Live Game nor LCU running
+    isCurrentlyInGame = false;
     hasSyncedOnLcuConnect = false;
     overlayWindow.webContents.send('league-state-update', {
       connected: false,
@@ -904,6 +933,27 @@ app.whenReady().then(() => {
     } else {
       overlayWindow.setIgnoreMouseEvents(false);
     }
+  });
+
+  ipcMain.on('refocus-game-if-ingame', () => {
+    if (!isCurrentlyInGame) return;
+    if (overlayWindow && !overlayWindow.isDestroyed()) {
+      overlayWindow.blur();
+    }
+    const now = Date.now();
+    if (now - lastRefocusMs < 250) return;
+    lastRefocusMs = now;
+    if (process.platform === 'darwin') {
+      const lolGameApp = '/Applications/League of Legends.app/Contents/LoL/Game/LeagueofLegends.app';
+      if (fs.existsSync(lolGameApp)) {
+        execFile('open', [lolGameApp], () => {});
+      }
+    }
+  });
+
+  ipcMain.handle('copy-to-clipboard', (_event, text) => {
+    clipboard.writeText(String(text || ''));
+    return { ok: true };
   });
 
   ipcMain.on('open-profile-window', () => {

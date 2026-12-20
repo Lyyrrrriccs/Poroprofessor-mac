@@ -46,6 +46,49 @@ const campTimers = {};
 const epicManualOverrides = {};
 // Interactive Enemy Summoner Spell Timers State ({ [key]: expirationMs })
 const spellTimers = {};
+let latestInGameTimeSec = 0;
+let latestEnemyPlayers = [];
+
+const SPELL_SHORT_NAMES = {
+  Flash: 'F',
+  Teleport: 'TP',
+  Ignite: 'Ign',
+  Heal: 'Heal',
+  Exhaust: 'Exh',
+  Barrier: 'Bar',
+  Cleanse: 'Cleanse',
+  Ghost: 'Ghost',
+  Smite: 'Smite'
+};
+
+const ROLE_SHORT_LABELS = {
+  TOP: 'TOP',
+  JUNGLE: 'JGL',
+  MIDDLE: 'MID',
+  BOTTOM: 'ADC',
+  UTILITY: 'SUP',
+  NONE: '—'
+};
+
+/**
+ * Triggers timer actions on mousedown with preventDefault so clicking NEVER steals focus
+ * or tabs out of League of Legends Borderless!
+ */
+function bindNoFocusPress(el, handler) {
+  if (!el) return;
+  el.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || hudDragMode) return;
+    e.preventDefault();
+    e.stopPropagation();
+    handler(e);
+    window.poromac.refocusGameIfInGame?.();
+  });
+  el.addEventListener('click', (e) => {
+    if (hudDragMode) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+}
 let hudSettings = {
   hotkeys: {
     toggleOverlay: 'CommandOrControl+Shift+O',
@@ -138,6 +181,11 @@ function applySettingsToOverlay(settings) {
     }
   });
 
+  const enemySpellsSec = document.getElementById('jungleEnemySpellsSection');
+  if (enemySpellsSec) {
+    enemySpellsSec.classList.toggle('hidden', hud.showEnemySummoners === false);
+  }
+
   // Update dynamic hotkey pills
   const hkO = document.getElementById('hkToggleOverlayPill');
   if (hkO) hkO.textContent = `${formatAccelShort(hudSettings.hotkeys.toggleOverlay)} Ein/Aus`;
@@ -222,14 +270,14 @@ enableInteractiveHover(document.getElementById('btnAiChampRunes'));
 enableInteractiveHover(document.getElementById('aiChampResult'));
 initHudDragging();
 
-// Setup click handlers for Jungle Camp buttons
+// Setup non-focus-stealing press handlers for Jungle Camp buttons
 document.querySelectorAll('.camp-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
+  bindNoFocusPress(btn, () => {
     const campKey = btn.dataset.camp;
     const cooldownSec = parseInt(btn.dataset.cd, 10) || 300;
     const now = Date.now();
 
-    // If already running and clicked again within 2s -> reset to ALIVE, else restart timer
+    // If already running and clicked again -> reset to ALIVE, else start timer
     if (campTimers[campKey] && campTimers[campKey] > now) {
       delete campTimers[campKey];
     } else {
@@ -239,15 +287,58 @@ document.querySelectorAll('.camp-btn').forEach((btn) => {
   });
 });
 
-// Allow clicking Epic Objective boxes (Drake, Pit, Baron) to manually start/reset their timer if killed out of vision
-document.getElementById('dragonBox')?.addEventListener('click', () => {
+// Allow pressing Epic Objective boxes (Drake, Pit, Baron) to manually start/reset their timer without tabbing out
+bindNoFocusPress(document.getElementById('dragonBox'), () => {
   toggleManualEpicTimer('dragon', 300);
 });
-document.getElementById('pitBox')?.addEventListener('click', () => {
+bindNoFocusPress(document.getElementById('pitBox'), () => {
   toggleManualEpicTimer('topPit', 240);
 });
-document.getElementById('baronBox')?.addEventListener('click', () => {
+bindNoFocusPress(document.getElementById('baronBox'), () => {
   toggleManualEpicTimer('baron', 360);
+});
+
+// 1-Click Chat Callout Copy for active Enemy Summoner Spell timers
+bindNoFocusPress(document.getElementById('btnCopyEnemySpells'), async () => {
+  const btn = document.getElementById('btnCopyEnemySpells');
+  const now = Date.now();
+  const entries = [];
+  for (const p of latestEnemyPlayers) {
+    const roleKey = String(p.position || 'NONE').toUpperCase();
+    const roleShort = ROLE_SHORT_LABELS[roleKey] || p.championName;
+    for (const sp of p.summonerSpells || []) {
+      const key = `${p.championName}_${sp.name}`;
+      const exp = spellTimers[key];
+      if (exp && exp > now) {
+        const remSec = Math.ceil((exp - now) / 1000);
+        const upSec = Math.max(0, Math.floor(latestInGameTimeSec) + remSec);
+        const spShort = SPELL_SHORT_NAMES[sp.name] || sp.name;
+        entries.push(`${roleShort} ${spShort} ${formatSeconds(upSec)}`);
+      }
+    }
+  }
+
+  const origLabel = '📋 Chat';
+  if (entries.length === 0) {
+    if (btn) {
+      btn.textContent = 'Keine aktiv';
+      clearTimeout(btn._resetTimer);
+      btn._resetTimer = setTimeout(() => { btn.textContent = origLabel; }, 1600);
+    }
+    return;
+  }
+
+  const callout = entries.join(' | ');
+  try {
+    await window.poromac.copyToClipboard?.(callout);
+    if (btn) {
+      btn.textContent = '✓ Kopiert';
+      clearTimeout(btn._resetTimer);
+      btn._resetTimer = setTimeout(() => { btn.textContent = origLabel; }, 1800);
+    }
+  } catch (_e) {
+    if (btn) btn.textContent = 'Fehler';
+  }
 });
 
 function toggleManualEpicTimer(key, cdSec) {
@@ -1153,8 +1244,46 @@ function renderInGame(data) {
 
   updateJungleCampUI();
 
-  // Live Teams Table (with live item inventories, scouting badges & clickable Summoner Spells!)
+  // Live Teams Table & Enemy Summoners inside Jungle Timer Widget
+  latestInGameTimeSec = Number(data.gameTime) || 0;
+  const enemyTeamKey = data.myTeamKey === 'CHAOS' ? 'ORDER' : 'CHAOS';
+  latestEnemyPlayers = data.teams?.[enemyTeamKey] || [];
   const showSpells = hudSettings.hud.showEnemySummoners !== false;
+
+  const jungleSpellsSec = document.getElementById('jungleEnemySpellsSection');
+  const jungleSpellsList = document.getElementById('jungleEnemySpellsList');
+  if (jungleSpellsSec) {
+    jungleSpellsSec.classList.toggle('hidden', !showSpells);
+  }
+  if (jungleSpellsList && showSpells) {
+    jungleSpellsList.innerHTML = latestEnemyPlayers
+      .map((p) => {
+        const roleKey = String(p.position || 'NONE').toUpperCase();
+        const roleLbl = ROLE_SHORT_LABELS[roleKey] || '—';
+        const btns = (p.summonerSpells || [])
+          .map((sp) => {
+            const key = `${p.championName}_${sp.name}`;
+            const exp = spellTimers[key];
+            const onCd = exp && exp > Date.now();
+            const rem = onCd ? Math.ceil((exp - Date.now()) / 1000) : 0;
+            const txt = onCd ? (rem >= 60 ? `${Math.ceil(rem / 60)}m` : `${rem}`) : '';
+            return `<button type="button" tabindex="-1" class="spell-cd-btn lg ${onCd ? 'on-cd' : ''}" data-spell-key="${key}" data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}" title="${p.championName} ${sp.name} (${sp.effectiveCdSec || sp.baseCooldown}s CD${sp.hasHaste ? ' inkl. Haste' : ''}) — Klick startet Timer">
+              <img src="${sp.icon}" alt="${sp.name}" />
+              <span class="spell-cd-overlay">${txt}</span>
+            </button>`;
+          })
+          .join('');
+        return `<div class="j-enemy-row">
+          <div class="j-enemy-meta">
+            <span class="j-enemy-role">${roleLbl}</span>
+            <span class="j-enemy-champ">${p.championName}</span>
+          </div>
+          <div class="j-enemy-btns">${btns}</div>
+        </div>`;
+      })
+      .join('');
+  }
+
   const renderTeamRows = (players, isChaos) =>
     (players || [])
       .map((p) => {
@@ -1180,7 +1309,7 @@ function renderInGame(data) {
                   const onCd = exp && exp > Date.now();
                   const rem = onCd ? Math.ceil((exp - Date.now()) / 1000) : 0;
                   const txt = onCd ? (rem >= 60 ? `${Math.ceil(rem / 60)}m` : `${rem}`) : '';
-                  return `<button type="button" class="spell-cd-btn ${onCd ? 'on-cd' : ''}" data-spell-key="${key}" data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}" title="${sp.name} (${sp.effectiveCdSec || sp.baseCooldown}s CD${sp.hasHaste ? ' inkl. Haste' : ''}) — Klick startet Timer">
+                  return `<button type="button" tabindex="-1" class="spell-cd-btn ${onCd ? 'on-cd' : ''}" data-spell-key="${key}" data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}" title="${sp.name} (${sp.effectiveCdSec || sp.baseCooldown}s CD${sp.hasHaste ? ' inkl. Haste' : ''}) — Klick startet Timer">
                     <img src="${sp.icon}" alt="${sp.name}" />
                     <span class="spell-cd-overlay">${txt}</span>
                   </button>`;
@@ -1212,8 +1341,7 @@ function renderInGame(data) {
   document.getElementById('chaosTeamCol').innerHTML = renderTeamRows(data.teams?.CHAOS, true);
 
   document.querySelectorAll('.spell-cd-btn').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
+    bindNoFocusPress(btn, () => {
       const key = btn.dataset.spellKey;
       const cdSec = Number(btn.dataset.cd) || 300;
       if (spellTimers[key] && spellTimers[key] > Date.now()) {
@@ -1794,6 +1922,14 @@ window.poromac.onLeagueStateUpdate((state) => {
   if (state.phase !== 'PostGame' && replay2d.playing) {
     replay2d.playing = false;
     update2dTransportUI();
+  }
+
+  // Auto-hide the PoroMac Topbar while In-Game for a clean Borderless HUD
+  const hideBar = state.phase === 'InProgress' && !state.forceShowTopbarInGame;
+  topbar.classList.toggle('hidden', hideBar);
+  document.body.classList.toggle('ingame-topbar-hidden', hideBar);
+  if (hideBar) {
+    document.getElementById('hudConfigPopover')?.classList.add('hidden');
   }
 
   if (state.phase === 'ChampSelect') {

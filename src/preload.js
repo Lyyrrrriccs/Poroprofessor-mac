@@ -71,6 +71,10 @@ contextBridge.exposeInMainWorld('poromac', {
   setIgnoreMouseEvents: (ignore) => {
     ipcRenderer.send('set-ignore-mouse-events', ignore);
   },
+  refocusGameIfInGame: () => {
+    ipcRenderer.send('refocus-game-if-ingame');
+  },
+  copyToClipboard: (text) => ipcRenderer.invoke('copy-to-clipboard', text),
   quitApp: () => {
     ipcRenderer.send('quit-app');
   }

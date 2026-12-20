@@ -470,6 +470,10 @@ kbd {
   pointer-events: none;
 }
 
+body.ingame-topbar-hidden .ingame-layout {
+  height: 100vh;
+}
+
 .hud-widget {
   pointer-events: auto;
   background: var(--bg-glass);
@@ -731,7 +735,7 @@ kbd {
 /* Live Matchup / Scoreboard Widget (Below Jungle Tracker on Left) */
 .live-teams-widget {
   position: absolute;
-  top: 280px;
+  top: 435px;
   left: 16px;
   width: 340px;
 }
@@ -2400,6 +2404,102 @@ body.hud-drag-mode .hud-widget {
   overflow: hidden;
   background: #0f172a;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+.spell-cd-btn.lg {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border-color: rgba(200, 170, 110, 0.35);
+}
+
+.spell-cd-btn.lg .spell-cd-overlay {
+  font-size: 9px;
+}
+
+/* Enemy Summoner Spells Section inside Jungle Timer Window */
+.enemy-spells-section {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.enemy-spells-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.btn-copy-spells {
+  background: rgba(10, 200, 185, 0.14);
+  border: 1px solid rgba(10, 200, 185, 0.4);
+  color: #67e8f9;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.btn-copy-spells:hover {
+  background: rgba(10, 200, 185, 0.28);
+  color: #fff;
+}
+
+.jungle-enemy-spells-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.j-enemy-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid #ef4444;
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+
+.j-enemy-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.j-enemy-role {
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.16);
+  padding: 1px 4px;
+  border-radius: 4px;
+  min-width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.j-enemy-champ {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.j-enemy-btns {
+  display: flex;
+  gap: 4px;
   flex-shrink: 0;
 }
 

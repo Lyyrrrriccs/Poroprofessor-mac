@@ -206,56 +206,56 @@
       <div class="camps-section">
         <div class="camps-subtitle">BUFFS & CAMPS (KLICK STARTET COUNTDOWN)</div>
         <div class="camps-grid" id="campsGrid">
-          <button class="camp-btn ally-camp" data-camp="allyBlue" data-cd="300">
+          <button class="camp-btn ally-camp" tabindex="-1" data-camp="allyBlue" data-cd="300">
             <span class="camp-dot blue">🔵</span>
             <div class="camp-info">
               <span class="camp-label">Own Blue</span>
               <span class="camp-time" id="timer_allyBlue">ALIVE</span>
             </div>
           </button>
-          <button class="camp-btn ally-camp" data-camp="allyRed" data-cd="300">
+          <button class="camp-btn ally-camp" tabindex="-1" data-camp="allyRed" data-cd="300">
             <span class="camp-dot red">🔴</span>
             <div class="camp-info">
               <span class="camp-label">Own Red</span>
               <span class="camp-time" id="timer_allyRed">ALIVE</span>
             </div>
           </button>
-          <button class="camp-btn enemy-camp" data-camp="enemyBlue" data-cd="300">
+          <button class="camp-btn enemy-camp" tabindex="-1" data-camp="enemyBlue" data-cd="300">
             <span class="camp-dot blue">🔵</span>
             <div class="camp-info">
               <span class="camp-label">Enemy Blue</span>
               <span class="camp-time" id="timer_enemyBlue">ALIVE</span>
             </div>
           </button>
-          <button class="camp-btn enemy-camp" data-camp="enemyRed" data-cd="300">
+          <button class="camp-btn enemy-camp" tabindex="-1" data-camp="enemyRed" data-cd="300">
             <span class="camp-dot red">🔴</span>
             <div class="camp-info">
               <span class="camp-label">Enemy Red</span>
               <span class="camp-time" id="timer_enemyRed">ALIVE</span>
             </div>
           </button>
-          <button class="camp-btn river-camp" data-camp="topScuttle" data-cd="150">
+          <button class="camp-btn river-camp" tabindex="-1" data-camp="topScuttle" data-cd="150">
             <span class="camp-dot">🦀</span>
             <div class="camp-info">
               <span class="camp-label">Top Scuttle</span>
               <span class="camp-time" id="timer_topScuttle">ALIVE</span>
             </div>
           </button>
-          <button class="camp-btn river-camp" data-camp="botScuttle" data-cd="150">
+          <button class="camp-btn river-camp" tabindex="-1" data-camp="botScuttle" data-cd="150">
             <span class="camp-dot">🦀</span>
             <div class="camp-info">
               <span class="camp-label">Bot Scuttle</span>
               <span class="camp-time" id="timer_botScuttle">ALIVE</span>
             </div>
           </button>
-          <button class="camp-btn minor-camp" data-camp="enemyRaptors" data-cd="135">
+          <button class="camp-btn minor-camp" tabindex="-1" data-camp="enemyRaptors" data-cd="135">
             <span class="camp-dot">🪶</span>
             <div class="camp-info">
               <span class="camp-label">En. Raptors</span>
               <span class="camp-time" id="timer_enemyRaptors">2:15</span>
             </div>
           </button>
-          <button class="camp-btn minor-camp" data-camp="enemyGromp" data-cd="135">
+          <button class="camp-btn minor-camp" tabindex="-1" data-camp="enemyGromp" data-cd="135">
             <span class="camp-dot">🐸</span>
             <div class="camp-info">
               <span class="camp-label">En. Gromp</span>
@@ -263,6 +263,15 @@
             </div>
           </button>
         </div>
+      </div>
+
+      <!-- Enemy Summoner Spells Tracker (Directly inside Jungle Timer Window) -->
+      <div class="enemy-spells-section" id="jungleEnemySpellsSection">
+        <div class="enemy-spells-header">
+          <span class="camps-subtitle" style="margin-bottom:0;">GEGNER SUMMONERS (KLICK = TIMER)</span>
+          <button type="button" class="btn-copy-spells" id="btnCopyEnemySpells" tabindex="-1" title="Aktive Gegner-Spell-Timer für den Team-Chat kopieren">📋 Chat</button>
+        </div>
+        <div class="jungle-enemy-spells-list" id="jungleEnemySpellsList"></div>
       </div>
     </div>
 
