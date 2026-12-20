@@ -303,6 +303,12 @@ function getWaveCalcLocal(state, elapsedSec = 0) {
   const effectiveLane = waveLaneOverride || base.lane || 'mid';
   const travelSec = effectiveLane === 'side' ? 32 : 24;
   const firstSpawnSec = Number(base.firstSpawnSec) || 30;
+  const moveSpeed = Math.max(280, Math.min(700, Math.round(Number(state?.activePlayer?.moveSpeed || base.moveSpeed || 335) || 335)));
+  const homeguardActive = gt >= 840;
+  const walkDist = effectiveLane === 'side' ? 10300 : 7200;
+  const walkBackSec = Math.max(10, Math.round(walkDist / moveSpeed - (homeguardActive ? 4.5 : 2.5)));
+  const totalReturnSec = 10 + walkBackSec;
+  const hasTeleport = Boolean(state?.activePlayer?.hasTeleport ?? base.hasTeleport);
 
   // Lightweight mirror of src/wave_timer.js so 1-second ticks & lane toggles update instantly
   let t = firstSpawnSec;
@@ -347,10 +353,14 @@ function getWaveCalcLocal(state, elapsedSec = 0) {
   const goldVal = Math.floor(Number(state?.activePlayer?.currentGold) || 0);
   const goldHint = goldVal >= 800 ? ` • 💰 ${goldVal}g bereit!` : '';
   const isDead = Boolean(state?.activePlayer?.isDead);
+  const recallWindowMaxSec = Math.min(42, Math.max(26, totalReturnSec));
+  const recallWindowMinSec = effectiveLane === 'side' ? 8 : 5;
+  const pushWindowMinSec = Math.max(18, recallWindowMaxSec - 6);
+  const pushWindowMaxSec = recallWindowMaxSec + intervalSec;
 
   let recallBadge = '⚪ NORMALE WAVE';
   let recallSeverity = 'neutral';
-  let recallTip = nextCannonWave ? `Nächstes optimales Cannon-Recall-Fenster in ${fmtMMSS(nextCannonArriveInSec)}.` : 'Wave sauber kontrollieren.';
+  let recallTip = nextCannonWave ? `Nächstes optimales Cannon-Recall-Fenster in ${fmtMMSS(nextCannonArriveInSec)} (~${totalReturnSec}s Rückweg).` : 'Wave sauber kontrollieren.';
 
   if (gt < firstSpawnSec) {
     recallBadge = '⏱️ VOR DEM SPAWN';
@@ -360,20 +370,25 @@ function getWaveCalcLocal(state, elapsedSec = 0) {
     recallBadge = '💀 TOT / RESPAWN';
     recallSeverity = 'neutral';
     recallTip = nextCannonWave ? `Nächste Cannon-Wave erreicht die Lane in ${fmtMMSS(nextCannonArriveInSec)}.` : 'Nutze die Zeit für Items & Wards.';
-  } else if (nextLaneWave && nextLaneWave.isCannon && nextLaneInSec >= 6 && nextLaneInSec <= 32) {
+  } else if (
+    nextCannonWave &&
+    !(currentInLane && currentInLane.isCannon) &&
+    nextCannonArriveInSec >= recallWindowMinSec &&
+    nextCannonArriveInSec <= recallWindowMaxSec
+  ) {
     recallBadge = '🟢 OPTIMALER RECALL';
     recallSeverity = 'good';
-    recallTip = `Cannon-Wave kommt in ${nextLaneInSec}s — aktuelle Wave crashen & sofort basen (0 CS Verlust)!${goldHint}`;
+    recallTip = `Cannon kommt in ${nextCannonArriveInSec}s — crashen & sofort basen (Zurück in ~${totalReturnSec}s, 0 CS Verlust)!${goldHint}`;
   } else if (
     waveAfterNext &&
     waveAfterNext.isCannon &&
     !(currentInLane && currentInLane.isCannon) &&
-    waveAfterNext.arriveSec - gt >= 20 &&
-    waveAfterNext.arriveSec - gt <= 55
+    waveAfterNext.arriveSec - gt >= pushWindowMinSec &&
+    waveAfterNext.arriveSec - gt <= pushWindowMaxSec
   ) {
     recallBadge = '🟡 JETZT FAST-PUSHEN';
     recallSeverity = 'warn';
-    recallTip = `Cannon-Wave kommt danach (in ${fmtMMSS(waveAfterNext.arriveSec - gt)}) — jetzt unter den Turm pushen, dann Recallen!`;
+    recallTip = `Cannon kommt danach (in ${fmtMMSS(waveAfterNext.arriveSec - gt)}) — jetzt unter den Turm pushen, dann Recallen (~${totalReturnSec}s Rückweg)!`;
   } else if (
     currentInLane &&
     currentInLane.isCannon &&
@@ -395,6 +410,11 @@ function getWaveCalcLocal(state, elapsedSec = 0) {
   return {
     lane: effectiveLane,
     travelSec,
+    moveSpeed,
+    walkBackSec,
+    totalReturnSec,
+    homeguardActive,
+    hasTeleport,
     nextLaneInSec,
     nextLaneProgressPct,
     nextCannonWaveNum: nextCannonWave ? nextCannonWave.waveNum : null,
@@ -425,6 +445,14 @@ function renderWavePanel(state) {
   if (recallBox) recallBox.className = `ss-wave-recall ${w.recallSeverity}`;
   document.getElementById('ssWaveRecallBadge').textContent = w.recallBadge;
   document.getElementById('ssWaveRecallTip').textContent = w.recallTip;
+  const retEl = document.getElementById('ssWaveReturnBar');
+  if (retEl) {
+    const badges = [
+      w.homeguardActive ? '<span class="ss-ret-badge hg">⚡ Homeguard</span>' : '',
+      w.hasTeleport ? '<span class="ss-ret-badge tp">🌀 TP</span>' : ''
+    ].filter(Boolean).join(' ');
+    retEl.innerHTML = `<span>🏃 Rückweg: <strong>${w.totalReturnSec}s</strong> (10s Base + ${w.walkBackSec}s Lauf • ${w.moveSpeed} MS)</span>${badges ? `<span>${badges}</span>` : ''}`;
+  }
   document.getElementById('ssWaveNextLane').textContent = fmtMMSS(w.nextLaneInSec);
   document.getElementById('ssWaveProgressFill').style.width = `${w.nextLaneProgressPct}%`;
   document.getElementById('ssWaveNextCannon').textContent = fmtMMSS(w.nextCannonArriveInSec);

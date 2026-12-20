@@ -7,10 +7,30 @@
  */
 
 const DEFAULT_FIRST_SPAWN_SEC = 30;
+const RECALL_AND_SHOP_SEC = 10; // 8s recall channel + 2s buy
+const LANE_WALK_DIST = {
+  mid: 7200,
+  side: 10300
+};
 const TRAVEL_TIME_SEC = {
   mid: 24,
   side: 32
 };
+
+function computeReturnTiming({ lane = 'mid', moveSpeed = 335, gameTime = 0 } = {}) {
+  const key = lane === 'side' ? 'side' : 'mid';
+  const ms = Math.max(280, Math.min(700, Math.round(Number(moveSpeed) || 335)));
+  const homeguardActive = Number(gameTime) >= 840;
+  const homeguardSavedSec = homeguardActive ? 4.5 : 2.5;
+  const walkBackSec = Math.max(10, Math.round(LANE_WALK_DIST[key] / ms - homeguardSavedSec));
+  return {
+    moveSpeed: ms,
+    recallShopSec: RECALL_AND_SHOP_SEC,
+    walkBackSec,
+    totalReturnSec: RECALL_AND_SHOP_SEC + walkBackSec,
+    homeguardActive
+  };
+}
 
 function formatMMSS(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -86,7 +106,9 @@ function computeWaveTimer({
   lane = null,
   position = 'MIDDLE',
   currentGold = 0,
-  isDead = false
+  isDead = false,
+  moveSpeed = 335,
+  hasTeleport = false
 } = {}) {
   const mode = String(gameMode || 'CLASSIC').toUpperCase();
   if (mode === 'ARAM' || mode === 'CHERRY' || mode === 'ARENA') {
@@ -96,6 +118,7 @@ function computeWaveTimer({
   const gt = Math.max(0, Number(gameTime) || 0);
   const resolvedLane = resolveLaneKey(lane, position);
   const travelSec = TRAVEL_TIME_SEC[resolvedLane];
+  const returnTiming = computeReturnTiming({ lane: resolvedLane, moveSpeed, gameTime: gt });
   const firstSpawnSec = detectFirstSpawnSec(events);
   const waves = generateWaves(gt + 180, firstSpawnSec, travelSec);
 
@@ -134,7 +157,11 @@ function computeWaveTimer({
     Math.max(0, Math.min(100, ((intervalSec - Math.min(intervalSec, nextLaneInSec)) / Math.max(1, intervalSec)) * 100))
   );
 
-  // Recall Phase Logic
+  // Recall Phase Logic calibrated to live lane + Move Speed + Homeguard return time
+  const recallWindowMaxSec = Math.min(42, Math.max(26, returnTiming.totalReturnSec));
+  const recallWindowMinSec = resolvedLane === 'side' ? 8 : 5;
+  const pushWindowMinSec = Math.max(18, recallWindowMaxSec - 6);
+  const pushWindowMaxSec = recallWindowMaxSec + intervalSec;
   let recallPhase = 'NORMAL';
   let recallBadge = '⚪ NORMALE WAVE';
   let recallSeverity = 'neutral';
@@ -153,22 +180,27 @@ function computeWaveTimer({
     var recallTip = nextCannonWave
       ? `Nächste Cannon-Wave erreicht die Lane in ${formatMMSS(nextCannonArriveInSec)}.`
       : 'Nutze die Zeit für deinen Item- & Ward-Kauf.';
-  } else if (nextLaneWave && nextLaneWave.isCannon && nextLaneInSec >= 6 && nextLaneInSec <= 32) {
+  } else if (
+    nextCannonWave &&
+    !(currentInLane && currentInLane.isCannon) &&
+    nextCannonArriveInSec >= recallWindowMinSec &&
+    nextCannonArriveInSec <= recallWindowMaxSec
+  ) {
     recallPhase = 'RECALL_NOW';
     recallBadge = '🟢 OPTIMALER RECALL';
     recallSeverity = 'good';
-    var recallTip = `Cannon-Wave kommt in ${nextLaneInSec}s — aktuelle Wave crashen & sofort basen (0 CS Verlust)!${goldHint}`;
+    var recallTip = `Cannon kommt in ${nextCannonArriveInSec}s — crashen & sofort basen (Zurück in ~${returnTiming.totalReturnSec}s, 0 CS Verlust)!${goldHint}`;
   } else if (
     waveAfterNext &&
     waveAfterNext.isCannon &&
     !(currentInLane && currentInLane.isCannon) &&
-    waveAfterNext.arriveSec - gt >= 20 &&
-    waveAfterNext.arriveSec - gt <= 55
+    waveAfterNext.arriveSec - gt >= pushWindowMinSec &&
+    waveAfterNext.arriveSec - gt <= pushWindowMaxSec
   ) {
     recallPhase = 'PUSH_NOW';
     recallBadge = '🟡 JETZT FAST-PUSHEN';
     recallSeverity = 'warn';
-    var recallTip = `Nächste Wave nach dieser ist eine Cannon (in ${formatMMSS(waveAfterNext.arriveSec - gt)}) — jetzt unter den Turm pushen, dann Recallen!`;
+    var recallTip = `Cannon kommt danach (in ${formatMMSS(waveAfterNext.arriveSec - gt)}) — jetzt unter den Turm pushen, dann Recallen (~${returnTiming.totalReturnSec}s Rückweg)!`;
   } else if (
     currentInLane &&
     currentInLane.isCannon &&
@@ -184,7 +216,7 @@ function computeWaveTimer({
     recallBadge = '⚪ NORMALE WAVE';
     recallSeverity = 'neutral';
     var recallTip = nextCannonWave
-      ? `Nächstes optimales Cannon-Recall-Fenster in ${formatMMSS(nextCannonArriveInSec)}.`
+      ? `Nächstes optimales Cannon-Recall-Fenster in ${formatMMSS(nextCannonArriveInSec)} (~${returnTiming.totalReturnSec}s Rückweg).`
       : 'Wave sauber kontrollieren und vor dem nächsten Objective basen.';
   }
 
@@ -207,6 +239,13 @@ function computeWaveTimer({
   return {
     lane: resolvedLane,
     travelSec,
+    moveSpeed: returnTiming.moveSpeed,
+    recallShopSec: returnTiming.recallShopSec,
+    walkBackSec: returnTiming.walkBackSec,
+    totalReturnSec: returnTiming.totalReturnSec,
+    homeguardActive: returnTiming.homeguardActive,
+    hasTeleport: Boolean(hasTeleport),
+    backInLaneAtSec: Math.round(gt + returnTiming.totalReturnSec),
     firstSpawnSec,
     intervalSec,
     nextSpawnSec: nextSpawnWave ? nextSpawnWave.spawnSec : 0,
@@ -227,7 +266,9 @@ function computeWaveTimer({
 
 module.exports = {
   computeWaveTimer,
+  computeReturnTiming,
   generateWaves,
   DEFAULT_FIRST_SPAWN_SEC,
-  TRAVEL_TIME_SEC
+  TRAVEL_TIME_SEC,
+  LANE_WALK_DIST
 };

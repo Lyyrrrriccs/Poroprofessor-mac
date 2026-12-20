@@ -685,7 +685,8 @@ class LcuConnector {
           maxHealth: Math.round(activePlayer.championStats.maxHealth || 0),
           armor: Math.round(activePlayer.championStats.armor || 0),
           attackSpeed: Number((activePlayer.championStats.attackSpeed || 0).toFixed(2)),
-          abilityHaste: Math.round(activePlayer.championStats.abilityHaste || 0)
+          abilityHaste: Math.round(activePlayer.championStats.abilityHaste || 0),
+          moveSpeed: Math.round(activePlayer.championStats.moveSpeed || 335)
         }
       : null;
 
@@ -718,12 +719,17 @@ class LcuConnector {
       const id = Number(it?.itemID || it?.id) || 0;
       return id >= 3850 && id <= 3877;
     });
+    const mySpells = this.extractSummonerSpells(me.summonerSpells || {}, myItemsRaw, me.runes || null);
+    const hasTeleport = mySpells.some((sp) => sp.name === 'Teleport');
+    const liveMoveSpeed = Math.round(activePlayer.championStats?.moveSpeed || 335);
     const activePlayerObj = {
       name: me.riotId || me.summonerName || activeName || 'Summoner',
       championName: me.championName || 'Champion',
       position: me.position || 'MIDDLE',
       level: activePlayer.level || me.level || 1,
       currentGold,
+      moveSpeed: liveMoveSpeed,
+      hasTeleport,
       isDead: Boolean(me.isDead),
       respawnTimer: Math.ceil(me.respawnTimer || 0),
       hasControlWard,
@@ -749,7 +755,9 @@ class LcuConnector {
       events,
       position: me.position || 'MIDDLE',
       currentGold,
-      isDead: Boolean(me.isDead)
+      isDead: Boolean(me.isDead),
+      moveSpeed: liveMoveSpeed,
+      hasTeleport
     });
 
     return {

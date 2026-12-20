@@ -818,4 +818,23 @@ test('wave_timer: Season 2026 spawn, MinionsSpawning override, intervals, cannon
   const holdCannon = waveTimer.computeWaveTimer({ gameTime: 120, position: 'MIDDLE' });
   assert.equal(holdCannon.recallPhase, 'HOLD_CANNON');
   assert.equal(holdCannon.recallSeverity, 'danger');
+
+  // 6. Live walk-back math: Side vs Mid, Boots MS, Homeguard & calibrated RECALL_NOW
+  const retMidBase = waveTimer.computeReturnTiming({ lane: 'mid', moveSpeed: 335, gameTime: 300 });
+  const retSideBase = waveTimer.computeReturnTiming({ lane: 'side', moveSpeed: 335, gameTime: 300 });
+  const retSideBoots = waveTimer.computeReturnTiming({ lane: 'side', moveSpeed: 385, gameTime: 300 });
+  const retSideHg = waveTimer.computeReturnTiming({ lane: 'side', moveSpeed: 385, gameTime: 900 });
+  assert.ok(retSideBase.walkBackSec > retMidBase.walkBackSec, 'Side lane walk-back must exceed Mid');
+  assert.ok(retSideBase.totalReturnSec > retMidBase.totalReturnSec);
+  assert.ok(retSideBoots.walkBackSec < retSideBase.walkBackSec, 'Boots MS must shorten walk-back');
+  assert.equal(retSideHg.homeguardActive, true);
+  assert.ok(retSideHg.walkBackSec < retSideBoots.walkBackSec, 'Homeguard must shorten walk-back after 14m');
+
+  // Side Cannon #3 arrives at 90+32=122s -> at 88s (34s left) Side 335MS is RECALL_NOW (totalReturnSec=38)
+  const sideEarlyRecall = waveTimer.computeWaveTimer({ gameTime: 88, position: 'BOTTOM', moveSpeed: 335, hasTeleport: true });
+  assert.equal(sideEarlyRecall.recallPhase, 'RECALL_NOW');
+  assert.equal(sideEarlyRecall.hasTeleport, true);
+  // Mid Cannon #3 arrives at 90+24=114s -> at 80s (34s left) Mid 385MS is still PUSH_NOW (totalReturnSec=26)
+  const midFasterReturn = waveTimer.computeWaveTimer({ gameTime: 80, position: 'MIDDLE', moveSpeed: 385 });
+  assert.equal(midFasterReturn.recallPhase, 'PUSH_NOW');
 });
