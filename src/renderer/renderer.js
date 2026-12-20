@@ -19,6 +19,8 @@ const btnCloseRoleStats = document.getElementById('btnCloseRoleStats');
 
 let currentPostGameState = null;
 let currentRoleStatsState = null;
+let pgWardSelectedIdx = 0;
+let pgWardExpanded = false;
 const roleFilters = {
   queue: 'ALL',
   limit: 20,
@@ -1625,6 +1627,100 @@ function renderBuildAdvisor(build) {
   }
 }
 
+function renderPostGameWards(wa) {
+  const sec = document.getElementById('pgWardSection');
+  const badge = document.getElementById('pgWardBadge');
+  const body = document.getElementById('pgWardBody');
+  const toggleBtn = document.getElementById('btnTogglePgWards');
+  if (!sec || !badge || !body || !toggleBtn) return;
+
+  const wards = Array.isArray(wa?.wards) ? wa.wards : [];
+  if (!wa || wards.length === 0) {
+    sec.classList.add('hidden');
+    return;
+  }
+
+  sec.classList.remove('hidden');
+  const sum = wa.summary || {};
+  badge.textContent = `${sum.grade || '—'} • ${sum.avgScore || 0}/100 (${wards.length} Wards)`;
+  toggleBtn.textContent = pgWardExpanded ? 'Karte schließen' : '🗺️ Karte öffnen';
+  body.classList.toggle('hidden', !pgWardExpanded);
+
+  const safeIdx = Math.max(0, Math.min(wards.length - 1, pgWardSelectedIdx));
+  pgWardSelectedIdx = safeIdx;
+  const w = wards[safeIdx];
+  const t = w.betterSpot || null;
+  const ax = (w.normX * 100).toFixed(2);
+  const ay = (w.normY * 100).toFixed(2);
+  const tx = t ? (t.normX * 100).toFixed(2) : '0';
+  const ty = t ? (t.normY * 100).toFixed(2) : '0';
+
+  const arrowHtml = t
+    ? `
+      <svg class="pg-ward-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          <marker id="pgWardArrow" markerWidth="5" markerHeight="5" refX="3.6" refY="2.5" orient="auto">
+            <polygon points="0 0, 5 2.5, 0 5" fill="#fbbf24" />
+          </marker>
+        </defs>
+        <line x1="${ax}" y1="${ay}" x2="${tx}" y2="${ty}" stroke="#fbbf24" stroke-width="1.3" stroke-dasharray="2.4 1.6" marker-end="url(#pgWardArrow)" />
+      </svg>
+      <div class="pg-ward-target" style="left:${tx}%;top:${ty}%;" title="${t.name}">★</div>
+    `
+    : '';
+
+  const pinsHtml = wards
+    .map(
+      (item, i) =>
+        `<button type="button" class="pg-ward-pin ${item.rating} ${i === safeIdx ? 'active' : ''}" data-pgwidx="${i}" style="left:${(item.normX * 100).toFixed(2)}%;top:${(item.normY * 100).toFixed(2)}%;" title="#${item.index} ${item.timeLabel} ${item.zoneName}">${item.index}</button>`
+    )
+    .join('');
+
+  body.innerHTML = `
+    <div class="pg-ward-map-wrap">
+      <div class="pg-ward-map">
+        <img src="${wa.mapUrl || ''}" alt="Summoner's Rift" />
+        ${arrowHtml}
+        ${pinsHtml}
+      </div>
+      <div class="pg-ward-stepper">
+        <button type="button" class="pb-btn" id="btnPgWardPrev" ${safeIdx <= 0 ? 'disabled' : ''}>◀</button>
+        <span>Ward #${w.index}/${wards.length} • ${w.timeLabel}</span>
+        <button type="button" class="pb-btn" id="btnPgWardNext" ${safeIdx >= wards.length - 1 ? 'disabled' : ''}>▶</button>
+      </div>
+      <div class="pg-ward-card ${w.rating}">
+        <div class="pg-ward-card-top">
+          <strong>${w.wardIcon} ${w.zoneName}</strong>
+          <span>${w.score}/100</span>
+        </div>
+        ${t ? `<div class="pg-ward-better">→ ★ Besserer Spot: <strong>${t.name}</strong></div>` : `<div class="pg-ward-opt">✅ Optimal platziert</div>`}
+        <div class="pg-ward-reason">${w.reason}</div>
+        <div class="pg-ward-tip">${w.tip}</div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btnPgWardPrev')?.addEventListener('click', () => {
+    pgWardSelectedIdx = Math.max(0, pgWardSelectedIdx - 1);
+    renderPostGameWards(currentPostGameState?.wardAnalysis);
+  });
+  document.getElementById('btnPgWardNext')?.addEventListener('click', () => {
+    pgWardSelectedIdx = Math.min(wards.length - 1, pgWardSelectedIdx + 1);
+    renderPostGameWards(currentPostGameState?.wardAnalysis);
+  });
+  body.querySelectorAll('.pg-ward-pin').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      pgWardSelectedIdx = Number(btn.dataset.pgwidx) || 0;
+      renderPostGameWards(currentPostGameState?.wardAnalysis);
+    });
+  });
+}
+
+document.getElementById('btnTogglePgWards')?.addEventListener('click', () => {
+  pgWardExpanded = !pgWardExpanded;
+  renderPostGameWards(currentPostGameState?.wardAnalysis);
+});
+
 function renderPostGame(data) {
   currentPostGameState = data;
   const me = data.me || {};
@@ -1643,6 +1739,12 @@ function renderPostGame(data) {
   if (!canPostAi && aiPostRes) {
     aiPostRes.classList.add('hidden');
   }
+
+  // Per-Ward Placement Analysis
+  if (pgWardSelectedIdx >= (data.wardAnalysis?.wards?.length || 0)) {
+    pgWardSelectedIdx = 0;
+  }
+  renderPostGameWards(data.wardAnalysis);
 
   // Header
   const outcomeEl = document.getElementById('pgOutcomeBadge');

@@ -7,6 +7,7 @@ const { BuildAdvisor } = require('./build_advisor');
 const stackTracker = require('./stack_tracker');
 const runeRecommender = require('./rune_recommender');
 const draftAdvisor = require('./draft_advisor');
+const wardAnalyzer = require('./ward_analyzer');
 
 const httpsAgent = new https.Agent({
   rejectUnauthorized: false
@@ -1324,6 +1325,7 @@ class LcuConnector {
         participantId: p.participantId,
         isMe: p.participantId === myParticipantId,
         teamId: p.teamId,
+        role: this.normalizeRole(p, gameDetails.gameMode, gameDetails.queueId),
         name: ident.name,
         champion: champ,
         win: Boolean(s.win),
@@ -1351,9 +1353,19 @@ class LcuConnector {
     const blueTeam = allFormatted.filter((p) => p.teamId === 100);
     const redTeam = allFormatted.filter((p) => p.teamId === 200);
 
-    // Extract Key Moments & 2D Minimap Replay Frames from Timeline
+    // Extract Key Moments, 2D Minimap Replay Frames & Per-Ward Placement Analysis from Timeline
     const keyMoments = this.extractKeyMoments(timelineData, myParticipantId, allFormatted);
     const replayFrames = this.extractReplayFrames(timelineData, allFormatted, durationSec);
+    const wardAnalysis = wardAnalyzer.analyzeMatchWards({
+      timelineData,
+      myParticipantId,
+      myTeamId: me.teamId,
+      myRole: me.role,
+      gameMode: gameDetails.gameMode,
+      queueId: gameDetails.queueId,
+      durationSec,
+      ddragonVersion: this.latestDDragonVersion
+    });
 
     // Compute Grade & Coaching Insights
     const { grade, insights } = this.computePostGameInsights(me, keyMoments, mins);
@@ -1373,6 +1385,7 @@ class LcuConnector {
       insights,
       keyMoments,
       replayFrames,
+      wardAnalysis,
       teams: {
         BLUE: blueTeam,
         RED: redTeam
@@ -2701,6 +2714,17 @@ class LcuConnector {
         })
       : null;
 
+    const wardAnalysis = wardAnalyzer.analyzeMatchWards({
+      timelineData,
+      myParticipantId,
+      myTeamId: meEntry.teamId,
+      myRole: meEntry.role,
+      gameMode: gameDetails.gameMode,
+      queueId: gameDetails.queueId,
+      durationSec,
+      ddragonVersion: this.latestDDragonVersion
+    });
+
     return {
       details,
       minuteFrames,
@@ -2713,6 +2737,7 @@ class LcuConnector {
       opScore: meEntry.opScore,
       opRank: meEntry.opRank,
       opTag: meEntry.opTag,
+      wardAnalysis,
       scoreboard: {
         BLUE: cleanScoreboard(100),
         RED: cleanScoreboard(200),

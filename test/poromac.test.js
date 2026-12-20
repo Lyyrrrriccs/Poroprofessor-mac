@@ -10,6 +10,7 @@ const runeRecommender = require('../src/rune_recommender');
 const { BuildAdvisor } = require('../src/build_advisor');
 const analyticsEngine = require('../src/analytics_engine');
 const draftAdvisor = require('../src/draft_advisor');
+const wardAnalyzer = require('../src/ward_analyzer');
 
 test('AccountStore: atomic save, settings deep-merge, HUD reset, LP dedupe & JSON/CSV backup', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-v030-'));
@@ -362,6 +363,138 @@ test('lcu_connector: computeOpScores, extractParticipantRunes (LCU & Match-V5) &
     assert.equal(m.opRank, 2);
     assert.equal(m.opTag, '2.');
     assert.equal(m.trinket.id, 3364);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ward_analyzer: recall guard, objective timing, dupes, facecheck, exposed pink, ARAM null & persistence', () => {
+  // 1. ARAM returns null
+  assert.equal(
+    wardAnalyzer.analyzeMatchWards({
+      timelineData: { frames: [{ timestamp: 0, participantFrames: {}, events: [] }] },
+      myParticipantId: 1,
+      queueId: 450,
+      gameMode: 'ARAM'
+    }),
+    null
+  );
+
+  // 2. Build realistic timeline testing every rule
+  const timelineData = {
+    frames: [
+      {
+        timestamp: 180000, // 3:00
+        participantFrames: { '1': { position: { x: 10450, y: 3100 } } },
+        events: [
+          // Ward #1: Exact optimal Bot Tri-Brush ward
+          { type: 'WARD_PLACED', timestamp: 185000, creatorId: 1, wardType: 'YELLOW_TRINKET', position: { x: 10450, y: 3100 } },
+          // Ignored non-vision trap
+          { type: 'WARD_PLACED', timestamp: 190000, creatorId: 1, wardType: 'TEEMO_MUSHROOM', position: { x: 10000, y: 3500 } },
+          // Ward #2: Duplicate within 45s near Ward #1
+          { type: 'WARD_PLACED', timestamp: 210000, creatorId: 1, wardType: 'SIGHT_WARD', position: { x: 10700, y: 3300 } }
+        ]
+      },
+      {
+        timestamp: 300000, // 5:00 - Player near Dragon Pit, then recalls to Blue Fountain by 6:00
+        participantFrames: { '1': { position: { x: 9850, y: 4450 } } },
+        events: [
+          // Ward #3: NO ev.position! Placed at 5:35 right before recalling to fountain -> must stay near Dragon, NOT mid!
+          { type: 'WARD_PLACED', timestamp: 335000, creatorId: 1, wardType: 'SIGHT_WARD' }
+        ]
+      },
+      {
+        timestamp: 360000, // 6:00 - Blue fountain after recall
+        participantFrames: { '1': { position: { x: 450, y: 450 } } },
+        events: []
+      },
+      {
+        timestamp: 600000, // 10:00 - Top Lane ward while Dragon dies at 11:20 (missed objective!)
+        participantFrames: { '1': { position: { x: 2050, y: 12250 } } },
+        events: [
+          // Ward #4: Top lane when Dragon falls 80s later
+          { type: 'WARD_PLACED', timestamp: 605000, creatorId: 1, wardType: 'YELLOW_TRINKET', position: { x: 2050, y: 12250 } },
+          // Ward #5: Exposed Control Ward in open mid/jungle far from any controlFriendly bush
+          { type: 'WARD_PLACED', timestamp: 650000, creatorId: 1, wardType: 'CONTROL_WARD', position: { x: 5200, y: 5200 } }
+        ]
+      },
+      {
+        timestamp: 680000, // 11:20 - Dragon dies
+        participantFrames: { '1': { position: { x: 6000, y: 6000 } } },
+        events: [
+          { type: 'ELITE_MONSTER_KILL', timestamp: 680000, monsterType: 'DRAGON', killerId: 6, position: { x: 9866, y: 4414 } },
+          // Ward #6: Facecheck death 10s later
+          { type: 'WARD_PLACED', timestamp: 700000, creatorId: 1, wardType: 'YELLOW_TRINKET', position: { x: 8800, y: 9200 } },
+          { type: 'CHAMPION_KILL', timestamp: 710000, killerId: 7, victimId: 1, position: { x: 8850, y: 9250 } }
+        ]
+      },
+      {
+        timestamp: 900000, // 15:00 - Optimal Blue Raptor Entrance
+        participantFrames: { '1': { position: { x: 7050, y: 5400 } } },
+        events: [
+          { type: 'WARD_PLACED', timestamp: 905000, creatorId: 1, wardType: 'YELLOW_TRINKET', position: { x: 7050, y: 5400 } }
+        ]
+      }
+    ]
+  };
+
+  const res = wardAnalyzer.analyzeMatchWards({
+    timelineData,
+    myParticipantId: 1,
+    myTeamId: 100,
+    myRole: 'UTILITY',
+    gameMode: 'CLASSIC',
+    queueId: 420,
+    durationSec: 1800
+  });
+
+  assert.ok(res);
+  assert.equal(res.summary.totalWards, 7); // TEEMO_MUSHROOM excluded
+  assert.equal(res.positionSourceSummary, 'mixed');
+
+  const [w1, w2, w3, w4, w5, w6, w7] = res.wards;
+  // Ward #1: optimal Tri-Brush -> betterSpot null
+  assert.equal(w1.rating, 'optimal');
+  assert.equal(w1.betterSpot, null);
+  assert.equal(w1.positionSource, 'exact');
+
+  // Ward #2: duplicate within 45s
+  assert.ok(w2.tags.includes('Doppelt/Überlappend'));
+  assert.ok(w2.betterSpot);
+
+  // Ward #3: recall discontinuity guard keeps position near Dragon (9850, 4450), NOT fountain or mid
+  assert.equal(w3.positionSource, 'timeline-estimated');
+  assert.ok(w3.x > 8000 && w3.y < 6000, `Expected near Dragon, got (${w3.x}, ${w3.y})`);
+
+  // Ward #4: missed Dragon objective -> suggests a Dragon approach spot
+  assert.ok(w4.tags.includes('Dragon verpasst'));
+  assert.ok(w4.betterSpot);
+  assert.ok(w4.betterSpot.name.toLowerCase().includes('dragon') || w4.betterSpot.name.toLowerCase().includes('bot'));
+
+  // Ward #5: exposed Control Ward
+  assert.ok(w5.tags.includes('Offener Pink'));
+  assert.ok(w5.betterSpot);
+
+  // Ward #6: facecheck death within 20s
+  assert.ok(w6.tags.includes('Facecheck-Tod'));
+  assert.ok(w6.betterSpot);
+
+  // Ward #7: optimal Raptor Entrance
+  assert.equal(w7.rating, 'optimal');
+  assert.equal(w7.betterSpot, null);
+
+  // 3. AccountStore preserves wardAnalysis across save & summary merge
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-ward-'));
+  try {
+    const store = new AccountStore(dir);
+    const acc = store.addAccount({ riotId: 'WardKing#EUW', region: 'EUW1', label: 'Main' });
+    store.mergeMatches(acc.id, [{ gameId: 8888, gameCreation: Date.now(), championName: 'Nami', win: true, gameDuration: 1800 }]);
+    store.saveMatchDetails(acc.id, 8888, { wardAnalysis: res });
+    store.mergeMatches(acc.id, [{ gameId: 8888, gameCreation: Date.now(), championName: 'Nami', win: true, gameDuration: 1800 }]);
+    const reloaded = new AccountStore(dir);
+    const m = reloaded.getArchivedMatch(acc.id, 8888);
+    assert.equal(m.wardAnalysis.summary.totalWards, 7);
+    assert.equal(m.wardAnalysis.wards[0].zoneName, 'Bot Tri-Brush');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

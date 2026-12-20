@@ -81,7 +81,8 @@ const PRESERVED_DEEP_KEYS = [
   'lanePhase',
   'opScore',
   'opRank',
-  'opTag'
+  'opTag',
+  'wardAnalysis'
 ];
 
 function normChampKey(name) {
@@ -526,6 +527,7 @@ class AccountStore {
       opScore: detailsPayload.opScore !== undefined ? detailsPayload.opScore : (prev.opScore ?? null),
       opRank: detailsPayload.opRank !== undefined ? detailsPayload.opRank : (prev.opRank ?? null),
       opTag: detailsPayload.opTag !== undefined ? detailsPayload.opTag : (prev.opTag ?? null),
+      wardAnalysis: detailsPayload.wardAnalysis !== undefined ? detailsPayload.wardAnalysis : (prev.wardAnalysis || null),
       detailsFetchedAt: detailsPayload.detailsFetchedAt || Date.now()
     };
 

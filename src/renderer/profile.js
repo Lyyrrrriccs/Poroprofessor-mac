@@ -29,6 +29,10 @@ const drawerStackTimers = {};
 const drawerDraftStacks = {};
 const autoHydratedOnce = new Set();
 const singleMatchAiCache = {}; // { [gameId]: { loading, ok, provider, model, text, error } }
+const selectedWardIndexByGameId = {};
+const wardFilterByGameId = {};
+const wardOnlyActiveByGameId = {};
+const wardAutoHydrated = new Set();
 
 function isRankedSoloOrFlex(obj) {
   if (!obj || typeof obj !== 'object') return false;
@@ -741,11 +745,254 @@ async function runSingleMatchAiAnalysis(gameId) {
   renderMatchHistory();
 }
 
+function getFilteredWardsForMatch(wards, filterKey) {
+  if (!Array.isArray(wards)) return [];
+  switch (filterKey) {
+    case 'improvable':
+      return wards.filter((w) => w.rating !== 'optimal');
+    case 'control':
+      return wards.filter((w) => w.wardType === 'CONTROL_WARD');
+    case 'early':
+    case 'mid':
+    case 'late':
+      return wards.filter((w) => w.phase === filterKey);
+    default:
+      return wards;
+  }
+}
+
+function renderOpggWardsTab(m) {
+  const gid = String(m.gameId);
+  if (m.queueCategory === 'ARAM' || Number(m.queueId) === 450) {
+    return `<div class="ward-empty-box">❄️ In ARAM gibt es keine Summoner's Rift Ward-Analyse.</div>`;
+  }
+
+  const wa = m.wardAnalysis;
+  if (!wa) {
+    const loading = wardAutoHydrated.has(gid) && !m.wardAnalysis;
+    return `
+      <div class="ward-empty-box">
+        <div>
+          <strong>${loading ? '⏳ Lade Match-Timeline & analysiere jeden Ward...' : '👁️ Ward-Placement-Analyse noch nicht geladen'}</strong>
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Prüft jeden gesetzten Ward auf Summoner's Rift und markiert bessere Spots direkt auf der Minimap.</div>
+        </div>
+        <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">🔄 Timeline &amp; Wards laden</button>
+      </div>
+    `;
+  }
+
+  const allWards = Array.isArray(wa.wards) ? wa.wards : [];
+  const sum = wa.summary || {
+    totalWards: allWards.length,
+    controlWards: 0,
+    optimalCount: 0,
+    okCount: 0,
+    suboptimalCount: 0,
+    avgScore: 0,
+    grade: '—',
+    takeaways: []
+  };
+
+  if (allWards.length === 0) {
+    return `
+      <div class="ward-empty-box">
+        <div>
+          <strong>👁️ Keine platzierten Wards in der Timeline gefunden</strong>
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Entweder wurden in diesem Spiel keine Wards gesetzt oder die Riot-Timeline enthält keine WARD_PLACED-Events.</div>
+        </div>
+        <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">↻ Neu laden</button>
+      </div>
+    `;
+  }
+
+  const filterKey = wardFilterByGameId[gid] || 'all';
+  const filtered = getFilteredWardsForMatch(allWards, filterKey);
+  const onlyActive = Boolean(wardOnlyActiveByGameId[gid]);
+  const rawSelIdx = Number(selectedWardIndexByGameId[gid] || 0);
+  const safeSelIdx = filtered.length > 0 ? Math.max(0, Math.min(filtered.length - 1, rawSelIdx)) : 0;
+  selectedWardIndexByGameId[gid] = safeSelIdx;
+  const activeWard = filtered[safeSelIdx] || null;
+  const mapUrl = wa.mapUrl || `https://ddragon.leagueoflegends.com/cdn/${getDDragonVersionFromIcon(m.championIcon)}/img/map/map11.png`;
+
+  const gradeClass =
+    sum.grade === 'S' || sum.grade === 'A'
+      ? 'good'
+      : sum.grade === 'B'
+      ? 'ok'
+      : 'bad';
+
+  const sourceHint =
+    wa.positionSourceSummary === 'exact'
+      ? '📍 Exakte Riot-Koordinaten'
+      : wa.positionSourceSummary === 'mixed'
+      ? '📍 Teilweise exakt, teils aus Timeline rekonstruiert'
+      : '📍 Positionen aus Match-Timeline rekonstruiert (mit Recall-/Tod-Schutz)';
+
+  const markerId = `wardArrow_${gid.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const target = activeWard?.betterSpot || null;
+  const ax = activeWard ? activeWard.normX * 100 : 0;
+  const ay = activeWard ? activeWard.normY * 100 : 0;
+  const tx = target ? target.normX * 100 : 0;
+  const ty = target ? target.normY * 100 : 0;
+
+  const arrowSvg =
+    activeWard && target
+      ? `
+      <svg class="ward-arrow-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          <marker id="${markerId}" markerWidth="5" markerHeight="5" refX="3.6" refY="2.5" orient="auto">
+            <polygon points="0 0, 5 2.5, 0 5" fill="#fbbf24" />
+          </marker>
+        </defs>
+        <line x1="${ax.toFixed(2)}" y1="${ay.toFixed(2)}" x2="${tx.toFixed(2)}" y2="${ty.toFixed(2)}"
+              stroke="rgba(10, 14, 24, 0.85)" stroke-width="1.9" stroke-linecap="round" />
+        <line x1="${ax.toFixed(2)}" y1="${ay.toFixed(2)}" x2="${tx.toFixed(2)}" y2="${ty.toFixed(2)}"
+              stroke="#fbbf24" stroke-width="1.1" stroke-dasharray="2.4 1.6" stroke-linecap="round"
+              marker-end="url(#${markerId})" />
+      </svg>
+      <div class="ward-target-pin" style="left:${tx.toFixed(2)}%;top:${ty.toFixed(2)}%;" title="Besserer Spot: ${escapeHtml(target.name)}">
+        <span>★</span>
+        <div class="ward-target-label ${ty < 18 ? 'below' : ''} ${tx > 72 ? 'align-right' : tx < 28 ? 'align-left' : ''}">★ ${escapeHtml(target.name)}</div>
+      </div>
+    `
+      : '';
+
+  const pinsToRender = onlyActive && activeWard ? [activeWard] : filtered;
+  const pinsHtml = pinsToRender
+    .map((w) => {
+      const isSelected = activeWard && w.index === activeWard.index;
+      const typeCls = w.wardType === 'CONTROL_WARD' ? 'pink' : w.wardType === 'BLUE_TRINKET' ? 'blue' : '';
+      return `<button type="button" class="ward-pin ${w.rating} ${typeCls} ${isSelected ? 'active' : ''}" data-gid="${gid}" data-windex="${w.index}" style="left:${(w.normX * 100).toFixed(2)}%;top:${(w.normY * 100).toFixed(2)}%;" title="#${w.index} (${w.timeLabel}) ${escapeHtml(w.zoneName)} • ${w.score}/100">${w.index}</button>`;
+    })
+    .join('');
+
+  const takeawaysHtml = (sum.takeaways || [])
+    .map((t) => `<span class="ward-takeaway">${escapeHtml(t)}</span>`)
+    .join('');
+
+  const filterDef = [
+    ['all', `Alle (${allWards.length})`],
+    ['improvable', `🔴 Verbesserbar (${allWards.filter((w) => w.rating !== 'optimal').length})`],
+    ['control', `🩷 Control (${sum.controlWards})`],
+    ['early', 'Early'],
+    ['mid', 'Mid'],
+    ['late', 'Late']
+  ];
+
+  const filtersHtml = filterDef
+    .map(
+      ([key, label]) =>
+        `<button type="button" class="ward-filter-chip ${filterKey === key ? 'active' : ''}" data-gid="${gid}" data-wfilter="${key}">${label}</button>`
+    )
+    .join('');
+
+  const detailCardHtml = activeWard
+    ? `
+      <div class="ward-stepper">
+        <button type="button" class="ward-step-btn" data-gid="${gid}" data-wstep="-1" ${safeSelIdx <= 0 ? 'disabled' : ''}>◀ Vorheriger</button>
+        <span class="ward-step-label">Ward <strong>#${activeWard.index}</strong> (${safeSelIdx + 1}/${filtered.length}) • ${activeWard.timeLabel}</span>
+        <button type="button" class="ward-step-btn" data-gid="${gid}" data-wstep="1" ${safeSelIdx >= filtered.length - 1 ? 'disabled' : ''}>Nächster ▶</button>
+      </div>
+      <div class="ward-detail-card ${activeWard.rating}">
+        <div class="ward-detail-head">
+          <div class="ward-detail-title">${activeWard.wardIcon} <strong>${escapeHtml(activeWard.wardLabel)}</strong> <span class="ward-phase-pill">${escapeHtml(activeWard.phaseLabel)}</span></div>
+          <span class="ward-score-pill ${activeWard.rating}">${activeWard.score}/100</span>
+        </div>
+        <div class="ward-spots-grid">
+          <div class="ward-spot-box yours">
+            <span class="ward-spot-k">Dein Spot</span>
+            <strong>${escapeHtml(activeWard.zoneName)}</strong>
+          </div>
+          <div class="ward-spot-box ${target ? 'better' : 'optimal'}">
+            <span class="ward-spot-k">${target ? 'Besserer Spot' : 'Bewertung'}</span>
+            <strong>${target ? `★ ${escapeHtml(target.name)}` : '✅ Optimal platziert'}</strong>
+          </div>
+        </div>
+        <div class="ward-detail-text">
+          <div><span class="ward-k">Analyse:</span> ${escapeHtml(activeWard.reason)}</div>
+          <div style="margin-top:4px;"><span class="ward-k">Tipp:</span> ${escapeHtml(activeWard.tip)}</div>
+        </div>
+        ${activeWard.tags?.length ? `<div class="ward-tags">${activeWard.tags.map((t) => `<span class="ward-tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+      </div>
+    `
+    : `<div class="ward-empty-filter">Keine Wards in diesem Filter.</div>`;
+
+  const listHtml = filtered
+    .map((w, i) => {
+      const isSelected = activeWard && w.index === activeWard.index;
+      return `
+        <button type="button" class="ward-row ${w.rating} ${isSelected ? 'active' : ''}" data-gid="${gid}" data-wfidx="${i}">
+          <span class="ward-row-idx">#${w.index}</span>
+          <span class="ward-row-time">${w.timeLabel}</span>
+          <span class="ward-row-icon">${w.wardIcon}</span>
+          <span class="ward-row-main">
+            <span class="ward-row-zone">${escapeHtml(w.zoneName)}</span>
+            ${w.betterSpot ? `<span class="ward-row-better">→ ★ ${escapeHtml(w.betterSpot.name)}</span>` : `<span class="ward-row-opt">✅ Top-Spot</span>`}
+          </span>
+          <span class="ward-row-score ${w.rating}">${w.score}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="ward-tab-wrap">
+      <div class="ward-summary-bar">
+        <div class="ward-summary-left">
+          <div class="ward-grade-pill ${gradeClass}">
+            <span class="g">${escapeHtml(sum.grade)}</span>
+            <span class="s">${sum.avgScore}/100</span>
+          </div>
+          <div class="ward-counts">
+            <span class="wc opt">✅ ${sum.optimalCount} Optimal</span>
+            <span class="wc ok">🟡 ${sum.okCount} OK</span>
+            <span class="wc bad">🔴 ${sum.suboptimalCount} Verbesserbar</span>
+            <span class="wc pink">🩷 ${sum.controlWards} Control</span>
+          </div>
+        </div>
+        <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}" style="padding:4px 9px;font-size:10.5px;">↻ Neu berechnen</button>
+      </div>
+      ${takeawaysHtml ? `<div class="ward-takeaways">${takeawaysHtml}</div>` : ''}
+      <div class="ward-filters-row">
+        <div class="ward-filters">${filtersHtml}</div>
+        <button type="button" class="ward-filter-chip ${onlyActive ? 'active' : ''}" data-gid="${gid}" data-wonlyactive="1">
+          ${onlyActive ? 'Pins: Nur aktiver' : 'Pins: Alle'}
+        </button>
+      </div>
+      <div class="ward-layout">
+        <div class="ward-map-col">
+          <div class="ward-map-stage">
+            <img src="${mapUrl}" alt="Summoner's Rift" class="ward-map-img" />
+            ${arrowSvg}
+            ${pinsHtml}
+          </div>
+          <div class="ward-legend">
+            <span><i class="dot opt"></i>Optimal</span>
+            <span><i class="dot ok"></i>OK</span>
+            <span><i class="dot bad"></i>Verbesserbar</span>
+            <span><i class="dot target"></i>★ Besserer Spot</span>
+          </div>
+          <div class="ward-source-note">${sourceHint}</div>
+        </div>
+        <div class="ward-info-col">
+          ${detailCardHtml}
+          <div class="ward-list">${listHtml || '<div class="ward-empty-filter">Keine Wards im Filter.</div>'}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderOpggDrawer(m) {
   const gid = String(m.gameId);
   const canAi = isRankedSoloOrFlex(m);
+  const canWards = m.queueCategory !== 'ARAM' && Number(m.queueId) !== 450;
   let tab = activeMatchTabByGameId[gid] || 'overview';
   if (!canAi && tab === 'ai') {
+    tab = 'overview';
+    activeMatchTabByGameId[gid] = 'overview';
+  }
+  if (!canWards && tab === 'wards') {
     tab = 'overview';
     activeMatchTabByGameId[gid] = 'overview';
   }
@@ -754,8 +1001,12 @@ function renderOpggDrawer(m) {
   else if (tab === 'opscore') contentHtml = renderOpggOpScoreTab(m);
   else if (tab === 'team') contentHtml = renderOpggTeamAnalysisTab(m);
   else if (tab === 'build') contentHtml = renderOpggBuildTab(m);
+  else if (tab === 'wards' && canWards) contentHtml = renderOpggWardsTab(m);
   else if (tab === 'ai' && canAi) contentHtml = renderOpggAiTab(m);
   else contentHtml = renderOpggMiscTab(m);
+
+  const wardCount = m.wardAnalysis?.summary?.totalWards;
+  const wardTabLabel = wardCount > 0 ? `👁️ Wards (${wardCount})` : '👁️ Wards';
 
   return `
     <div class="opgg-drawer" data-gid="${gid}">
@@ -764,6 +1015,7 @@ function renderOpggDrawer(m) {
         <button type="button" class="opgg-tab ${tab === 'opscore' ? 'active' : ''}" data-gid="${gid}" data-tab="opscore">OP-Wertung</button>
         <button type="button" class="opgg-tab ${tab === 'team' ? 'active' : ''}" data-gid="${gid}" data-tab="team">Team-Analyse</button>
         <button type="button" class="opgg-tab ${tab === 'build' ? 'active' : ''}" data-gid="${gid}" data-tab="build">Build</button>
+        ${canWards ? `<button type="button" class="opgg-tab opgg-tab-wards ${tab === 'wards' ? 'active' : ''}" data-gid="${gid}" data-tab="wards">${wardTabLabel}</button>` : ''}
         <button type="button" class="opgg-tab ${tab === 'misc' ? 'active' : ''}" data-gid="${gid}" data-tab="misc">Sonstiges</button>
         ${canAi ? `<button type="button" class="opgg-tab opgg-tab-ai ${tab === 'ai' ? 'active' : ''}" data-gid="${gid}" data-tab="ai">✨ AI Analyse</button>` : ''}
       </div>
@@ -1536,12 +1788,85 @@ function renderMatchHistory() {
     });
   });
 
-  // 6-Tab switches (including ✨ AI Analyse)
+  // Tab switches (including 👁️ Wards & ✨ AI Analyse)
   listEl.querySelectorAll('.opgg-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       const gid = btn.dataset.gid;
-      activeMatchTabByGameId[gid] = btn.dataset.tab;
+      const nextTab = btn.dataset.tab;
+      activeMatchTabByGameId[gid] = nextTab;
+      if (nextTab === 'wards') {
+        const matchObj = (currentProfile.matches || []).find((x) => String(x.gameId) === gid);
+        if (matchObj && !matchObj.wardAnalysis && !wardAutoHydrated.has(gid)) {
+          wardAutoHydrated.add(gid);
+          renderMatchHistory();
+          hydrateMatchInline(gid, true);
+          return;
+        }
+      }
       renderMatchHistory();
+    });
+  });
+
+  // Ward Placement Analysis controls
+  listEl.querySelectorAll('.ward-reload-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const gid = btn.dataset.gid;
+      if (!gid) return;
+      wardAutoHydrated.add(gid);
+      hydrateMatchInline(gid, true);
+    });
+  });
+
+  listEl.querySelectorAll('.ward-filter-chip').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const gid = btn.dataset.gid;
+      if (!gid) return;
+      if (btn.dataset.wonlyactive) {
+        wardOnlyActiveByGameId[gid] = !wardOnlyActiveByGameId[gid];
+      } else if (btn.dataset.wfilter) {
+        wardFilterByGameId[gid] = btn.dataset.wfilter;
+        selectedWardIndexByGameId[gid] = 0;
+      }
+      renderMatchHistory();
+    });
+  });
+
+  listEl.querySelectorAll('.ward-step-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const gid = btn.dataset.gid;
+      const delta = Number(btn.dataset.wstep) || 0;
+      if (!gid || !delta) return;
+      selectedWardIndexByGameId[gid] = Math.max(0, Number(selectedWardIndexByGameId[gid] || 0) + delta);
+      renderMatchHistory();
+    });
+  });
+
+  listEl.querySelectorAll('.ward-row').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const gid = btn.dataset.gid;
+      if (!gid) return;
+      selectedWardIndexByGameId[gid] = Number(btn.dataset.wfidx) || 0;
+      renderMatchHistory();
+    });
+  });
+
+  listEl.querySelectorAll('.ward-pin').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const gid = btn.dataset.gid;
+      const wIdx = Number(btn.dataset.windex);
+      if (!gid || !wIdx) return;
+      const matchObj = (currentProfile.matches || []).find((x) => String(x.gameId) === gid);
+      const filtered = getFilteredWardsForMatch(matchObj?.wardAnalysis?.wards || [], wardFilterByGameId[gid] || 'all');
+      const pos = filtered.findIndex((w) => w.index === wIdx);
+      if (pos >= 0) {
+        selectedWardIndexByGameId[gid] = pos;
+        renderMatchHistory();
+      }
     });
   });
 

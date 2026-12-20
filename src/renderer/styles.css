@@ -2926,3 +2926,138 @@ body.hud-drag-mode .hud-widget {
   color: #fca5a5;
   font-weight: 600;
 }
+
+/* Post-Game Compact Ward Placement Analysis */
+.pg-ward-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.pg-ward-map-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pg-ward-map {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #0a101d;
+}
+
+.pg-ward-map img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pg-ward-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.pg-ward-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #fff;
+  font-size: 8px;
+  font-weight: 900;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+  opacity: 0.78;
+}
+
+.pg-ward-pin.optimal { background: #34d399; color: #0b1120; }
+.pg-ward-pin.ok { background: #fbbf24; color: #0b1120; }
+.pg-ward-pin.suboptimal { background: #f87171; color: #fff; }
+.pg-ward-pin.active {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+  opacity: 1;
+  z-index: 8;
+  box-shadow: 0 0 0 2px #fff, 0 0 10px rgba(251, 191, 36, 0.8);
+}
+
+.pg-ward-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fbbf24;
+  color: #0f172a;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #fffbeb;
+  z-index: 7;
+  pointer-events: none;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.9);
+}
+
+.pg-ward-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 10.5px;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+.pg-ward-card {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(11, 15, 25, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-left: 3px solid #94a3b8;
+  border-radius: 8px;
+  padding: 7px 9px;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.pg-ward-card.optimal { border-left-color: #34d399; }
+.pg-ward-card.ok { border-left-color: #fbbf24; }
+.pg-ward-card.suboptimal { border-left-color: #f87171; }
+
+.pg-ward-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #f8fafc;
+  margin-bottom: 3px;
+}
+
+.pg-ward-better { color: #fde68a; font-size: 10px; margin-bottom: 3px; }
+.pg-ward-opt { color: #6ee7b7; font-size: 10px; font-weight: 700; margin-bottom: 3px; }
+.pg-ward-reason { color: #e2e8f0; }
+.pg-ward-tip { color: #94a3b8; margin-top: 2px; }

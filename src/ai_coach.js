@@ -362,6 +362,11 @@ class AiCoach {
       const farmOrVisionLine = isSupport
         ? `Vision Score: ${m.visionScore || 0} | Wards platziert: ${wardsPlaced} | Wards zerstört: ${wardsKilled} | Control Wards: ${controlWards}`
         : `CS: ${m.cs || 0} (${m.csPerMin || 0}/m) | Vision Score: ${m.visionScore || 0} (Control Wards: ${controlWards})`;
+      const waSum = m.wardAnalysis?.summary;
+      const wardAnalysisLine = waSum?.totalWards > 0
+        ? `Ward-Placement-Analyse: Note ${waSum.grade} (${waSum.avgScore}/100) | ${waSum.optimalCount} optimal, ${waSum.okCount} OK, ${waSum.suboptimalCount} verbesserbar` +
+          (waSum.takeaways?.length ? ` | Kernbefunde: ${waSum.takeaways.join(' / ')}` : '') + '\n'
+        : '';
 
       return {
         systemPrompt,
@@ -371,6 +376,7 @@ class AiCoach {
           `Champion: ${m.championName} (Lv. ${m.champLevel || '?'}) | Rolle: ${roleLabel}\n` +
           `KDA: ${m.kills}/${m.deaths}/${m.assists} (${m.kdaRatio} KDA) | OP-Rang: ${opTag} | Lane-Phase: ${lanePhase}\n` +
           `${farmOrVisionLine}\n` +
+          wardAnalysisLine +
           `Schaden: ${m.damageDealt || 0} (${dmgShare}% Team) | Kill Participation (KP): ${kp}% | Gold: ${m.goldEarned || 0}\n` +
           (blueStr ? `Blue Team: ${blueStr}\n` : '') +
           (redStr ? `Red Team: ${redStr}\n` : '') +
@@ -409,6 +415,11 @@ class AiCoach {
       const red = (payload.teams?.RED || [])
         .map((p) => `${p.champion?.name} ${p.kills}/${p.deaths}/${p.assists} (${Math.round((p.damageDealt || 0) / 1000)}k DMG)`)
         .join(', ');
+      const pgWaSum = payload.wardAnalysis?.summary;
+      const pgWardLine = pgWaSum?.totalWards > 0
+        ? `Ward-Placement-Analyse: Note ${pgWaSum.grade} (${pgWaSum.avgScore}/100) | ${pgWaSum.optimalCount} optimal, ${pgWaSum.okCount} OK, ${pgWaSum.suboptimalCount} verbesserbar` +
+          (pgWaSum.takeaways?.length ? ` | Kernbefunde: ${pgWaSum.takeaways.join(' / ')}` : '') + '\n'
+        : '';
 
       return {
         systemPrompt,
@@ -418,6 +429,7 @@ class AiCoach {
           `Spieler: ${me.champion?.name} | Rolle: ${roleLabel}\n` +
           `KDA: ${me.kills}/${me.deaths}/${me.assists} (${me.kdaRatio}) | ${csLine} | ` +
           `Schaden: ${me.damageDealt} (${me.dmgShare}% Team) | KP: ${me.kp}%\n` +
+          pgWardLine +
           `Blue Team: ${blue}\nRed Team: ${red}\n` +
           `Key Moments:\n${moments || 'Keine Timeline-Events'}\n\n` +
           `Gib eine kompakte Post-Game-Coaching-Analyse (max. 180 Wörter) in 4 Punkten:\n` +
