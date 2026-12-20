@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoroMac — 2. Bildschirm Live Companion</title>
+  <link rel="stylesheet" href="second_screen.css" />
+</head>
+<body>
+  <div class="ss-shell" id="ssShell">
+    <!-- Top Header Bar -->
+    <header class="ss-topbar">
+      <div class="ss-brand">
+        <span class="ss-logo">❄️</span>
+        <span class="ss-title">PoroMac <small>2. Bildschirm</small></span>
+        <span class="ss-phase-pill" id="ssPhasePill">Bereit</span>
+        <span class="ss-clock" id="ssClock">00:00</span>
+      </div>
+      <div class="ss-actions">
+        <button type="button" class="ss-status-btn" id="ssTabOcrBtn" title="Status der In-Game TAB-Klick Summoner-Erkennung">
+          👁 TAB-Klick: Suche...
+        </button>
+        <button type="button" class="ss-chip-btn" id="ssSoundToggle" title="Dezenten Signalton bei BASE_NOW / WARD_NOW ein-/ausschalten">
+          🔔 Sound: AN
+        </button>
+        <button type="button" class="ss-chip-btn" id="ssOledToggle" title="Sanftes OLED Pixel-Shift ein-/ausschalten">
+          🛡️ OLED
+        </button>
+        <button type="button" class="ss-chip-btn" id="ssMoveMonitorBtn" title="Auf nächsten Monitor verschieben">
+          🖥️ Monitor wechseln
+        </button>
+        <button type="button" class="ss-chip-btn primary" id="ssOpenHubBtn" title="Accounts, Match-Historie & Ward-Analyse öffnen">
+          👤 Accounts Hub
+        </button>
+      </div>
+    </header>
+
+    <!-- Prominent Objective Ward-Base Notifier Banner -->
+    <section class="ss-ward-banner calm hidden" id="ssWardBanner">
+      <div class="ss-wb-left">
+        <div class="ss-wb-icon" id="ssWbIcon">🐉</div>
+        <div>
+          <div class="ss-wb-title" id="ssWbTitle">Nächstes Objective</div>
+          <div class="ss-wb-detail" id="ssWbDetail">—</div>
+          <div class="ss-wb-spots" id="ssWbSpots"></div>
+        </div>
+      </div>
+      <div class="ss-wb-right">
+        <div class="ss-wb-timer-label" id="ssWbTimerLabel">SPAWN IN</div>
+        <div class="ss-wb-timer" id="ssWbTimer">00:00</div>
+      </div>
+    </section>
+
+    <!-- VIEW: Waiting / Idle -->
+    <main class="ss-waiting" id="ssViewWaiting">
+      <div class="ss-wait-card">
+        <div class="ss-wait-icon">🖥️</div>
+        <h1 id="ssWaitTitle">2. Bildschirm Live Companion bereit</h1>
+        <p id="ssWaitSub">Sobald eine League-Runde startet, erscheinen hier automatisch alle gegnerischen Summoner Spells groß mit Live-Countdown sowie die Objective-Recall-Warnungen („Jetzt basen für Wards“).</p>
+        <div class="ss-wait-grid">
+          <div class="ss-wait-box">
+            <strong>⚡ TAB-Klick Spell-Tracking</strong>
+            <span>Ingame <b>TAB</b> halten und auf einen gegnerischen Summoner Spell klicken → startet den Countdown hier &amp; auf Monitor 1 automatisch.</span>
+          </div>
+          <div class="ss-wait-box">
+            <strong>🏠 Objective Ward-Base Notifier</strong>
+            <span>90s vor Dragon, Voidgrubs, Herald oder Baron meldet das Dashboard automatisch, wann du basen, Wards auffüllen &amp; Control Wards kaufen solltest.</span>
+          </div>
+        </div>
+        <div class="ss-wait-meta" id="ssWaitMeta">Suche League Client / Live Game...</div>
+      </div>
+    </main>
+
+    <!-- VIEW: Champ Select -->
+    <main class="ss-champselect hidden" id="ssViewChampSelect">
+      <div class="ss-cs-grid">
+        <section class="ss-panel">
+          <div class="ss-panel-head">
+            <h2>🛡️ DEIN TEAM — SCOUTING</h2>
+            <span id="ssCsMyRole" class="ss-sub-pill">—</span>
+          </div>
+          <div class="ss-cs-list" id="ssCsAllyList"></div>
+        </section>
+        <section class="ss-panel">
+          <div class="ss-panel-head">
+            <h2>⚔️ GEGNER-PICKS</h2>
+          </div>
+          <div class="ss-cs-list" id="ssCsEnemyList"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- VIEW: Live In-Game Dashboard -->
+    <main class="ss-ingame hidden" id="ssViewInGame">
+      <!-- Left Column (~62%): HUGE Enemy Summoner Spells Board -->
+      <section class="ss-panel ss-spells-panel">
+        <div class="ss-panel-head">
+          <div>
+            <h2>⚡ GEGNER SUMMONER SPELLS</h2>
+            <div class="ss-head-hint">Ingame <b>TAB</b> halten + Spell anklicken (oder hier klicken) → synchron mit Monitor 1</div>
+          </div>
+          <div class="ss-head-btns">
+            <button type="button" class="ss-chip-btn" id="ssCopySpellsBtn" title="Aktive Cooldowns für den LoL-Chat kopieren">📋 In Chat kopieren</button>
+            <button type="button" class="ss-chip-btn" id="ssResetSpellsBtn" title="Alle aktiven Spell-Timer zurücksetzen">↺ Reset</button>
+          </div>
+        </div>
+
+        <!-- Active Cooldowns Strip -->
+        <div class="ss-active-strip hidden" id="ssActiveTimersStrip"></div>
+
+        <!-- 5 HUGE Enemy Spell Cards -->
+        <div class="ss-enemy-cards" id="ssEnemyCards"></div>
+      </section>
+
+      <!-- Right Column (~38%): Objectives, Jungle & Personal Macro -->
+      <div class="ss-right-col">
+        <!-- Epic Objectives -->
+        <section class="ss-panel">
+          <div class="ss-panel-head">
+            <h2>🐉 EPIC OBJECTIVES</h2>
+          </div>
+          <div class="ss-objectives-grid">
+            <div class="ss-obj-card" id="ssObjDragonCard">
+              <div class="ss-obj-name">🐉 Dragon</div>
+              <div class="ss-obj-timer" id="ssObjDragonTimer">05:00</div>
+            </div>
+            <div class="ss-obj-card" id="ssObjPitCard">
+              <div class="ss-obj-name"><span id="ssObjPitIcon">🐛</span> <span id="ssObjPitName">Voidgrubs</span></div>
+              <div class="ss-obj-timer" id="ssObjPitTimer">06:00</div>
+            </div>
+            <div class="ss-obj-card" id="ssObjBaronCard">
+              <div class="ss-obj-name">👾 Baron</div>
+              <div class="ss-obj-timer" id="ssObjBaronTimer">20:00</div>
+            </div>
+          </div>
+
+          <!-- Quick Buff Timers -->
+          <div class="ss-buff-row">
+            <button type="button" class="ss-buff-btn" data-camp="allyBlue" data-cd="300">
+              <span>🔵 Ally Blue</span><strong id="ssCamp_allyBlue">5:00</strong>
+            </button>
+            <button type="button" class="ss-buff-btn" data-camp="allyRed" data-cd="300">
+              <span>🔴 Ally Red</span><strong id="ssCamp_allyRed">5:00</strong>
+            </button>
+            <button type="button" class="ss-buff-btn" data-camp="enemyBlue" data-cd="300">
+              <span>🔵 Enemy Blue</span><strong id="ssCamp_enemyBlue">5:00</strong>
+            </button>
+            <button type="button" class="ss-buff-btn" data-camp="enemyRed" data-cd="300">
+              <span>🔴 Enemy Red</span><strong id="ssCamp_enemyRed">5:00</strong>
+            </button>
+          </div>
+        </section>
+
+        <!-- Personal Live & Ward Status Card -->
+        <section class="ss-panel">
+          <div class="ss-panel-head">
+            <h2 id="ssMeTitle">DEINE LIVE-STATS &amp; WARDS</h2>
+            <span class="ss-cw-pill" id="ssControlWardPill">🩷 Control Ward: —</span>
+          </div>
+          <div class="ss-me-grid">
+            <div class="ss-me-stat">
+              <span>KDA</span>
+              <strong id="ssMeKda">0/0/0</strong>
+              <small id="ssMeKdaRatio">0.00 KDA</small>
+            </div>
+            <div class="ss-me-stat">
+              <span>GOLD</span>
+              <strong id="ssMeGold">500g</strong>
+              <small id="ssMeGoldHint">75g = Control Ward</small>
+            </div>
+            <div class="ss-me-stat">
+              <span>VISION</span>
+              <strong id="ssMeVision">0</strong>
+              <small id="ssMeCs">0 CS (0.0/m)</small>
+            </div>
+          </div>
+
+          <div class="ss-stack-box hidden" id="ssStackBox">
+            <div class="ss-stack-top">
+              <strong id="ssStackTitle">Stacks</strong>
+              <span id="ssStackRate">0/m</span>
+            </div>
+            <div class="ss-stack-bar"><div class="ss-stack-fill" id="ssStackFill" style="width:0%"></div></div>
+            <div class="ss-stack-sub" id="ssStackSub">—</div>
+          </div>
+        </section>
+
+        <!-- Recent TAB-Klick Ping Log -->
+        <section class="ss-panel ss-toast-panel hidden" id="ssLastPingBox">
+          <div class="ss-last-ping-text" id="ssLastPingText"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="second_screen.js"></script>
+</body>
+</html>

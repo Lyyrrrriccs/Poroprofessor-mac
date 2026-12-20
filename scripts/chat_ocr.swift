@@ -48,7 +48,8 @@ func recognizeText(atPath imagePath: String) -> OcrResponse {
         }
     }
 
-    request.recognitionLevel = .fast
+    request.recognitionLevel = .accurate
+    request.minimumTextHeight = 0.014
     request.recognitionLanguages = ["de-DE", "en-US"]
     request.usesLanguageCorrection = false
 

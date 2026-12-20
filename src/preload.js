@@ -79,6 +79,16 @@ contextBridge.exposeInMainWorld('poromac', {
     ipcRenderer.on('enemy-spell-ping-detected', (_event, data) => callback(data));
   },
   openScreenRecordingSettings: () => ipcRenderer.invoke('open-screen-recording-settings'),
+  openSecondScreen: () => ipcRenderer.send('open-second-screen'),
+  toggleSecondScreen: () => ipcRenderer.send('toggle-second-screen'),
+  moveSecondScreenNextDisplay: () => ipcRenderer.send('move-second-screen-next-display'),
+  getDisplaysInfo: () => ipcRenderer.invoke('get-displays-info'),
+  toggleSpellTimer: (payload) => ipcRenderer.send('toggle-spell-timer', payload),
+  clearAllSpellTimers: () => ipcRenderer.send('clear-all-spell-timers'),
+  getSpellTimers: () => ipcRenderer.invoke('get-spell-timers'),
+  onSummonerTimersSync: (callback) => {
+    ipcRenderer.on('summoner-timers-sync', (_event, data) => callback(data));
+  },
   quitApp: () => {
     ipcRenderer.send('quit-app');
   }

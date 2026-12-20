@@ -8,6 +8,7 @@ const stackTracker = require('./stack_tracker');
 const runeRecommender = require('./rune_recommender');
 const draftAdvisor = require('./draft_advisor');
 const wardAnalyzer = require('./ward_analyzer');
+const objectiveNotifier = require('./objective_notifier');
 
 const httpsAgent = new https.Agent({
   rejectUnauthorized: false
@@ -709,6 +710,38 @@ class LcuConnector {
         }
       : null;
 
+    const myItemsRaw = Array.isArray(me.items) ? me.items : [];
+    const hasControlWard = myItemsRaw.some((it) => Number(it?.itemID || it?.id) === 2055);
+    const hasSupportItem = myItemsRaw.some((it) => {
+      const id = Number(it?.itemID || it?.id) || 0;
+      return id >= 3850 && id <= 3877;
+    });
+    const activePlayerObj = {
+      name: me.riotId || me.summonerName || activeName || 'Summoner',
+      championName: me.championName || 'Champion',
+      position: me.position || 'MIDDLE',
+      level: activePlayer.level || me.level || 1,
+      currentGold,
+      isDead: Boolean(me.isDead),
+      respawnTimer: Math.ceil(me.respawnTimer || 0),
+      hasControlWard,
+      hasSupportItem,
+      kills: scores.kills,
+      deaths: scores.deaths,
+      assists: scores.assists,
+      kdaRatio,
+      creepScore: scores.creepScore,
+      csPerMin,
+      wardScore: Number((scores.wardScore || 0).toFixed(1)),
+      championStats: champStatsClean
+    };
+    const wardBaseAlert = objectiveNotifier.computeObjectiveWardAlert({
+      gameTime,
+      gameMode: allData?.gameData?.gameMode || 'CLASSIC',
+      objectives,
+      activePlayer: activePlayerObj
+    });
+
     return {
       phase: 'InProgress',
       gameTime,
@@ -716,21 +749,8 @@ class LcuConnector {
       myTeamKey,
       liveStackPace,
       laneDiff,
-      activePlayer: {
-        name: me.riotId || me.summonerName || activeName || 'Summoner',
-        championName: me.championName || 'Champion',
-        position: me.position || 'MIDDLE',
-        level: activePlayer.level || me.level || 1,
-        currentGold,
-        kills: scores.kills,
-        deaths: scores.deaths,
-        assists: scores.assists,
-        kdaRatio,
-        creepScore: scores.creepScore,
-        csPerMin,
-        wardScore: Number((scores.wardScore || 0).toFixed(1)),
-        championStats: champStatsClean
-      },
+      wardBaseAlert,
+      activePlayer: activePlayerObj,
       buildAnalysis,
       objectives,
       teams: {

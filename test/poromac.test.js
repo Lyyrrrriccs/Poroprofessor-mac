@@ -11,6 +11,8 @@ const { BuildAdvisor } = require('../src/build_advisor');
 const analyticsEngine = require('../src/analytics_engine');
 const draftAdvisor = require('../src/draft_advisor');
 const wardAnalyzer = require('../src/ward_analyzer');
+const objectiveNotifier = require('../src/objective_notifier');
+const { parseChatLinesForEnemyPings } = require('../src/chat_ping_watcher');
 
 test('AccountStore: atomic save, settings deep-merge, HUD reset, LP dedupe & JSON/CSV backup', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-v030-'));
@@ -567,4 +569,129 @@ test('ward_analyzer: recall guard, objective timing, dupes, facecheck, exposed p
     timelineUpgradeError: 'riot_rate_limited'
   });
   assert.equal(rateLimitRes.missingWardEventsReason, 'riot_rate_limited');
+});
+
+test('objective_notifier: BASE_NOW, WARD_NOW, PREPARE_SOON, CONTEST_NOW, CALM & ARAM null', () => {
+  assert.equal(
+    objectiveNotifier.computeObjectiveWardAlert({
+      gameTime: 600,
+      gameMode: 'ARAM',
+      objectives: { dragon: { status: 'RESPAWNING', remainingSec: 75 } }
+    }),
+    null
+  );
+
+  // PREPARE_SOON (105s)
+  const prep = objectiveNotifier.computeObjectiveWardAlert({
+    gameTime: 495,
+    objectives: { dragon: { status: 'RESPAWNING', remainingSec: 105 } }
+  });
+  assert.equal(prep.phase, 'PREPARE_SOON');
+  assert.equal(prep.shouldChime, false);
+
+  // BASE_NOW (75s) - no Control Ward, has gold
+  const baseBuy = objectiveNotifier.computeObjectiveWardAlert({
+    gameTime: 525,
+    objectives: { dragon: { status: 'RESPAWNING', remainingSec: 75 } },
+    activePlayer: { hasControlWard: false, currentGold: 450, isDead: false }
+  });
+  assert.equal(baseBuy.phase, 'BASE_NOW');
+  assert.equal(baseBuy.severity, 'base');
+  assert.equal(baseBuy.shouldChime, true);
+  assert.ok(baseBuy.detail.includes('Control Ward'));
+
+  // BASE_NOW (75s) - already has Control Ward
+  const baseHasPink = objectiveNotifier.computeObjectiveWardAlert({
+    gameTime: 525,
+    objectives: { dragon: { status: 'RESPAWNING', remainingSec: 75 } },
+    activePlayer: { hasControlWard: true, currentGold: 300, isDead: false }
+  });
+  assert.equal(baseHasPink.phase, 'BASE_NOW');
+  assert.ok(baseHasPink.detail.includes('bereits im Inventar'));
+
+  // BASE_NOW (75s) - dead
+  const baseDead = objectiveNotifier.computeObjectiveWardAlert({
+    gameTime: 525,
+    objectives: { dragon: { status: 'RESPAWNING', remainingSec: 75 } },
+    activePlayer: { isDead: true, respawnTimer: 18 }
+  });
+  assert.equal(baseDead.phase, 'BASE_NOW');
+  assert.ok(baseDead.detail.includes('18s'));
+
+  // WARD_NOW (40s) ahead of Baron at 20:00
+  const wardNow = objectiveNotifier.computeObjectiveWardAlert({
+    gameTime: 1160,
+    objectives: { baron: { status: 'RESPAWNING', remainingSec: 40 } }
+  });
+  assert.equal(wardNow.phase, 'WARD_NOW');
+  assert.equal(wardNow.shouldChime, true);
+
+  // CONTEST_NOW (ALIVE)
+  const live = objectiveNotifier.computeObjectiveWardAlert({
+    gameTime: 600,
+    objectives: { dragon: { status: 'ALIVE', remainingSec: 0 } }
+  });
+  assert.equal(live.phase, 'CONTEST_NOW');
+  assert.equal(live.severity, 'live');
+
+  // CALM (200s)
+  const calm = objectiveNotifier.computeObjectiveWardAlert({
+    gameTime: 100,
+    objectives: { dragon: { status: 'RESPAWNING', remainingSec: 200 } }
+  });
+  assert.equal(calm.phase, 'CALM');
+  assert.equal(calm.shouldChime, false);
+});
+
+test('chat_ping_watcher: German/English TAB-click lines, sender mirror strip, Nunu alias & ally filter', () => {
+  const enemies = [
+    {
+      championName: 'Jhin',
+      position: 'BOTTOM',
+      summonerSpells: [
+        { name: 'Flash', key: 'SummonerFlash', effectiveCdSec: 300, icon: 'f.png' },
+        { name: 'Heal', key: 'SummonerHeal', effectiveCdSec: 240, icon: 'h.png' }
+      ]
+    },
+    {
+      championName: 'Nunu & Willump',
+      position: 'JUNGLE',
+      summonerSpells: [
+        { name: 'Smite', key: 'SummonerSmite', effectiveCdSec: 90, icon: 's.png' },
+        { name: 'Flash', key: 'SummonerFlash', effectiveCdSec: 300, icon: 'f.png' }
+      ]
+    },
+    {
+      championName: 'Ahri',
+      position: 'MIDDLE',
+      summonerSpells: [
+        { name: 'Teleport', key: 'SummonerTeleport', effectiveCdSec: 300, icon: 'tp.png' },
+        { name: 'Flash', key: 'SummonerFlash', effectiveCdSec: 300, icon: 'f.png' }
+      ]
+    }
+  ];
+
+  const hits = parseChatLinesForEnemyPings(
+    [
+      '[12:34] Phyyrexia (Senna): Jhin - Blitz',
+      'Phyyrexia (Senna): Jhin Flash',
+      '[13:02] Mate (Ahri): Nunu - Flash',
+      '[14:10] Mate (Senna): Ahri - Entfesselte Teleportation',
+      '[14:20] Mate (Ahri): Flash - Bereit',
+      '[14:25] Mate (Jhin): Ready'
+    ],
+    enemies
+  );
+
+  assert.ok(hits.some((h) => h.championName === 'Jhin' && h.spellName === 'Flash'));
+  assert.ok(hits.some((h) => h.championName === 'Nunu & Willump' && h.spellName === 'Flash'));
+  assert.ok(hits.some((h) => h.championName === 'Ahri' && h.spellName === 'Teleport'));
+  // Ally "Flash - Bereit" / "Ready" must never trigger
+  assert.equal(hits.some((h) => h.rawLine.includes('Bereit')), false);
+  assert.equal(hits.some((h) => h.rawLine.includes('Ready')), false);
+  // Sender "(Ahri):" on the Nunu line must not false-trigger Ahri Flash
+  assert.equal(
+    hits.some((h) => h.rawLine.includes('Nunu - Flash') && h.championName === 'Ahri'),
+    false
+  );
 });

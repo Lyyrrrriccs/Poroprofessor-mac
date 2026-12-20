@@ -12,6 +12,12 @@ const analyticsEngine = require('./analytics_engine');
 
 let overlayWindow = null;
 let profileWindow = null;
+let secondScreenWindow = null;
+let secondScreenDisplayId = null;
+let hasAutoOpenedSecondScreen = false;
+let activeSpellTimers = {}; // Single source of truth synced to Monitor 1 & Monitor 2
+let lastLiveGameTimeSec = 0;
+let lastBroadcastState = null;
 let tray = null;
 let accountStore = null;
 let isClickThrough = true;
@@ -38,6 +44,50 @@ const connector = new LcuConnector();
 const aiCoach = new AiCoach();
 const chatPingWatcher = new ChatPingWatcher(path.join(__dirname, '..', 'bin', 'poromac-chat-ocr'));
 
+function broadcastLeagueState(payload) {
+  lastBroadcastState = payload;
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('league-state-update', payload);
+  }
+  if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
+    secondScreenWindow.webContents.send('league-state-update', payload);
+  }
+}
+
+function broadcastSpellTimers() {
+  const now = Date.now();
+  for (const [k, t] of Object.entries(activeSpellTimers)) {
+    if (!t || (t.expiresAt && t.expiresAt <= now)) {
+      delete activeSpellTimers[k];
+    }
+  }
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.webContents.send('summoner-timers-sync', activeSpellTimers);
+  }
+  if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
+    secondScreenWindow.webContents.send('summoner-timers-sync', activeSpellTimers);
+  }
+}
+
+function resetSpellTimers() {
+  if (Object.keys(activeSpellTimers).length === 0) return;
+  activeSpellTimers = {};
+  broadcastSpellTimers();
+}
+
+function getGameDisplayForOcr() {
+  const displays = screen.getAllDisplays();
+  const primary = screen.getPrimaryDisplay();
+  if (!displays.length) return primary;
+  const overlayDisp = displays[currentDisplayIndex] || primary;
+  // Never accidentally capture the 2nd-screen companion dashboard's monitor
+  if (secondScreenDisplayId !== null && overlayDisp.id === secondScreenDisplayId) {
+    const other = displays.find((d) => d.id !== secondScreenDisplayId);
+    if (other) return other;
+  }
+  return primary || overlayDisp;
+}
+
 function syncChatPingWatcherState() {
   if (!isCurrentlyInGame) {
     chatPingWatcher.stop('stopped');
@@ -54,19 +104,138 @@ function syncChatPingWatcherState() {
   }
   chatPingWatcher.start(
     () => {
-      const displays = screen.getAllDisplays();
-      const targetDisplay = displays[currentDisplayIndex] || screen.getPrimaryDisplay();
+      const targetDisplay = getGameDisplayForOcr();
       return {
         enemyPlayers: latestLiveEnemyPlayers,
         bounds: targetDisplay?.bounds || { x: 0, y: 0, width: 1920, height: 1080 }
       };
     },
     (ping) => {
+      const now = Date.now();
+      const key = `${ping.championName}_${ping.spellName}`;
+      const durationSec = Math.max(15, Number(ping.effectiveCdSec || 300));
+      activeSpellTimers[key] = {
+        key,
+        championName: ping.championName,
+        role: ping.role || 'NONE',
+        spellName: ping.spellName,
+        icon: ping.icon || '',
+        startedAt: now,
+        expiresAt: now + durationSec * 1000,
+        durationSec,
+        source: 'ping'
+      };
+      broadcastSpellTimers();
       if (overlayWindow && !overlayWindow.isDestroyed()) {
         overlayWindow.webContents.send('enemy-spell-ping-detected', ping);
       }
+      if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
+        secondScreenWindow.webContents.send('enemy-spell-ping-detected', ping);
+      }
     }
   );
+}
+
+function getPreferredSecondDisplay() {
+  const displays = screen.getAllDisplays();
+  const primary = screen.getPrimaryDisplay();
+  return displays.find((d) => d.id !== primary.id) || primary;
+}
+
+function createSecondScreenWindow(targetDisplay = null) {
+  if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
+    if (targetDisplay) {
+      secondScreenDisplayId = targetDisplay.id;
+      const wa = targetDisplay.workArea;
+      secondScreenWindow.setBounds({ x: wa.x, y: wa.y, width: wa.width, height: wa.height });
+    }
+    secondScreenWindow.show();
+    secondScreenWindow.focus();
+    updateTrayMenu();
+    return secondScreenWindow;
+  }
+
+  const disp = targetDisplay || getPreferredSecondDisplay();
+  secondScreenDisplayId = disp.id;
+  const wa = disp.workArea;
+  const winWidth = Math.min(wa.width, Math.max(1080, wa.width));
+  const winHeight = Math.min(wa.height, Math.max(720, wa.height));
+
+  secondScreenWindow = new BrowserWindow({
+    x: wa.x,
+    y: wa.y,
+    width: winWidth,
+    height: winHeight,
+    minWidth: 900,
+    minHeight: 620,
+    backgroundColor: '#070b14',
+    title: 'PoroMac — 2. Bildschirm Live Companion',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  secondScreenWindow.loadFile(path.join(__dirname, 'renderer', 'second_screen.html'));
+  secondScreenWindow.webContents.once('did-finish-load', () => {
+    if (!secondScreenWindow || secondScreenWindow.isDestroyed()) return;
+    if (lastBroadcastState) {
+      secondScreenWindow.webContents.send('league-state-update', lastBroadcastState);
+    }
+    secondScreenWindow.webContents.send('summoner-timers-sync', activeSpellTimers);
+    if (accountStore) {
+      secondScreenWindow.webContents.send('settings-updated', accountStore.getSettings());
+    }
+  });
+
+  secondScreenWindow.on('closed', () => {
+    secondScreenWindow = null;
+    secondScreenDisplayId = null;
+    updateTrayMenu();
+  });
+
+  if (disp.id !== screen.getPrimaryDisplay().id) {
+    secondScreenWindow.maximize();
+  }
+  updateTrayMenu();
+  return secondScreenWindow;
+}
+
+function toggleSecondScreenWindow() {
+  if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
+    secondScreenWindow.close();
+  } else {
+    createSecondScreenWindow();
+  }
+}
+
+function moveSecondScreenToNextDisplay() {
+  const displays = screen.getAllDisplays();
+  if (displays.length < 2) return;
+  const curIdx = displays.findIndex((d) => d.id === secondScreenDisplayId);
+  const next = displays[(curIdx + 1) % displays.length];
+  if (!secondScreenWindow || secondScreenWindow.isDestroyed()) {
+    createSecondScreenWindow(next);
+  } else {
+    secondScreenDisplayId = next.id;
+    const wa = next.workArea;
+    secondScreenWindow.unmaximize();
+    secondScreenWindow.setBounds({ x: wa.x, y: wa.y, width: wa.width, height: wa.height });
+    secondScreenWindow.maximize();
+  }
+}
+
+function maybeAutoOpenSecondScreen() {
+  if (hasAutoOpenedSecondScreen) return;
+  if (secondScreenWindow && !secondScreenWindow.isDestroyed()) return;
+  if (accountStore?.getSettings()?.autoOpenSecondScreen === false) return;
+  const displays = screen.getAllDisplays();
+  if (displays.length >= 2) {
+    hasAutoOpenedSecondScreen = true;
+    createSecondScreenWindow();
+  }
 }
 
 function getAssetsDir() {
@@ -140,6 +309,9 @@ function broadcastSettings(settings) {
   if (profileWindow && !profileWindow.isDestroyed()) {
     profileWindow.webContents.send('settings-updated', payload);
   }
+  if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
+    secondScreenWindow.webContents.send('settings-updated', payload);
+  }
 }
 
 function applyLaunchAtLogin(settings) {
@@ -163,7 +335,8 @@ function registerConfiguredHotkeys() {
     [hk.toggleOverlay || 'CommandOrControl+Shift+O', () => toggleOverlayVisibility()],
     [hk.openHub || 'CommandOrControl+Shift+P', () => openProfileWindow()],
     [hk.toggleClickThrough || 'CommandOrControl+Shift+L', () => setClickThrough(!isClickThrough)],
-    [hk.nextMonitor || 'CommandOrControl+Shift+M', () => moveOverlayToDisplay(currentDisplayIndex + 1)]
+    [hk.nextMonitor || 'CommandOrControl+Shift+M', () => moveOverlayToDisplay(currentDisplayIndex + 1)],
+    [hk.toggleSecondScreen || 'CommandOrControl+Shift+2', () => toggleSecondScreenWindow()]
   ];
   const failed = [];
   for (const [accel, handler] of bindings) {
@@ -200,6 +373,10 @@ function updateTrayMenu() {
       }
     },
     { type: 'separator' },
+    {
+      label: secondScreenWindow && !secondScreenWindow.isDestroyed() ? '🖥️ 2. Bildschirm schließen' : '🖥️ 2. Bildschirm Dashboard öffnen',
+      click: () => toggleSecondScreenWindow()
+    },
     {
       label: 'Accounts & Stats Hub öffnen',
       click: () => openProfileWindow()
@@ -736,10 +913,16 @@ async function pollLeagueState() {
     } catch (e) {}
     dismissedEndOfGame = false;
     isCurrentlyInGame = true;
+    const gtLive = Number(liveData.gameTime) || 0;
+    if (lastLiveGameTimeSec > 30 && gtLive + 20 < lastLiveGameTimeSec) {
+      resetSpellTimers();
+    }
+    lastLiveGameTimeSec = gtLive;
     const enemyKey = liveData.myTeamKey === 'CHAOS' ? 'ORDER' : 'CHAOS';
     latestLiveEnemyPlayers = Array.isArray(liveData.teams?.[enemyKey]) ? liveData.teams[enemyKey] : [];
     syncChatPingWatcherState();
-    overlayWindow.webContents.send('league-state-update', {
+    maybeAutoOpenSecondScreen();
+    broadcastLeagueState({
       connected: true,
       forcePostGameView: false,
       forceShowTopbarInGame,
@@ -771,7 +954,10 @@ async function pollLeagueState() {
 
     if (phase === 'ChampSelect') {
       isCurrentlyInGame = false;
+      lastLiveGameTimeSec = 0;
+      resetSpellTimers();
       syncChatPingWatcherState();
+      maybeAutoOpenSecondScreen();
       cachedPostGame = null; // Invalidate cache for next match
       dismissedEndOfGame = false;
       const champSelectData = await connector.getChampSelectData();
@@ -784,7 +970,7 @@ async function pollLeagueState() {
         lastAutoImportedChampKey = champSelectData.sessionKey;
         connector.importRunePage(champSelectData.myBuildPreset.runePage).catch(() => {});
       }
-      overlayWindow.webContents.send('league-state-update', {
+      broadcastLeagueState({
         connected: true,
         forcePostGameView: false,
         isClickThrough,
@@ -827,7 +1013,7 @@ async function pollLeagueState() {
       const enemyKey = fallbackData.myTeamKey === 'CHAOS' ? 'ORDER' : 'CHAOS';
       latestLiveEnemyPlayers = Array.isArray(fallbackData.teams?.[enemyKey]) ? fallbackData.teams[enemyKey] : [];
       syncChatPingWatcherState();
-      overlayWindow.webContents.send('league-state-update', {
+      broadcastLeagueState({
         connected: true,
         forcePostGameView: false,
         forceShowTopbarInGame,
@@ -839,10 +1025,12 @@ async function pollLeagueState() {
     }
 
     isCurrentlyInGame = false;
+    lastLiveGameTimeSec = 0;
+    resetSpellTimers();
     syncChatPingWatcherState();
     // Connected to League Client, e.g. Lobby / Matchmaking / None
     const currentSummoner = await connector.lcuRequest('/lol-summoner/v1/current-summoner').catch(() => null);
-    overlayWindow.webContents.send('league-state-update', {
+    broadcastLeagueState({
       connected: true,
       forcePostGameView: false,
       isClickThrough,
@@ -854,9 +1042,11 @@ async function pollLeagueState() {
   } catch (err) {
     // Neither Live Game nor LCU running
     isCurrentlyInGame = false;
+    lastLiveGameTimeSec = 0;
+    resetSpellTimers();
     syncChatPingWatcherState();
     hasSyncedOnLcuConnect = false;
-    overlayWindow.webContents.send('league-state-update', {
+    broadcastLeagueState({
       connected: false,
       forcePostGameView: false,
       isClickThrough,
@@ -1009,6 +1199,67 @@ app.whenReady().then(() => {
       shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture').catch(() => {});
     }
     return { ok: true };
+  });
+
+  ipcMain.on('open-second-screen', () => {
+    createSecondScreenWindow();
+  });
+
+  ipcMain.on('toggle-second-screen', () => {
+    toggleSecondScreenWindow();
+  });
+
+  ipcMain.on('move-second-screen-next-display', () => {
+    moveSecondScreenToNextDisplay();
+  });
+
+  ipcMain.handle('get-displays-info', () => {
+    const displays = screen.getAllDisplays();
+    const primary = screen.getPrimaryDisplay();
+    return {
+      count: displays.length,
+      primaryId: primary.id,
+      secondScreenDisplayId,
+      displays: displays.map((d, idx) => ({
+        id: d.id,
+        label: d.label || `Monitor ${idx + 1}`,
+        width: d.bounds.width,
+        height: d.bounds.height,
+        isPrimary: d.id === primary.id
+      }))
+    };
+  });
+
+  ipcMain.on('toggle-spell-timer', (_event, payload = {}) => {
+    const key = payload?.key || (payload?.championName && payload?.spellName ? `${payload.championName}_${payload.spellName}` : '');
+    if (!key) return;
+    const now = Date.now();
+    const existing = activeSpellTimers[key];
+    if (payload.forceStart || !existing || existing.expiresAt <= now) {
+      const durationSec = Math.max(15, Number(payload.durationSec || 300));
+      activeSpellTimers[key] = {
+        key,
+        championName: payload.championName || '',
+        role: payload.role || 'NONE',
+        spellName: payload.spellName || '',
+        icon: payload.icon || '',
+        startedAt: now,
+        expiresAt: now + durationSec * 1000,
+        durationSec,
+        source: payload.source || 'manual'
+      };
+    } else {
+      delete activeSpellTimers[key];
+    }
+    broadcastSpellTimers();
+  });
+
+  ipcMain.on('clear-all-spell-timers', () => {
+    resetSpellTimers();
+  });
+
+  ipcMain.handle('get-spell-timers', () => {
+    return activeSpellTimers;
   });
 
   ipcMain.on('open-profile-window', () => {
@@ -1311,6 +1562,11 @@ app.whenReady().then(() => {
   // Start polling loop every 2 seconds
   setInterval(pollLeagueState, 2000);
   setTimeout(pollLeagueState, 600);
+
+  // Auto-open 2nd-screen live companion immediately if a second monitor is attached
+  setTimeout(() => {
+    maybeAutoOpenSecondScreen();
+  }, 900);
 
   // Automatically sync ALL saved accounts on app startup!
   setTimeout(() => {

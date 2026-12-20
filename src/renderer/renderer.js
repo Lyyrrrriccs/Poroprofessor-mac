@@ -398,6 +398,34 @@ bindNoFocusPress(document.getElementById('autoPingStatusPill'), () => {
   }
 });
 
+// Topbar button: Open / toggle 2nd-screen Live Companion dashboard
+document.getElementById('btnSecondScreen')?.addEventListener('click', () => {
+  window.poromac.toggleSecondScreen?.();
+});
+
+// Listen for canonical timer sync across Monitor 1 & Monitor 2
+if (window.poromac?.onSummonerTimersSync) {
+  window.poromac.onSummonerTimersSync((timers) => {
+    for (const k of Object.keys(spellTimers)) delete spellTimers[k];
+    for (const k of Object.keys(spellTimerMeta)) delete spellTimerMeta[k];
+    if (timers && typeof timers === 'object') {
+      const now = Date.now();
+      for (const [key, t] of Object.entries(timers)) {
+        if (!t || !t.expiresAt || t.expiresAt <= now) continue;
+        spellTimers[key] = t.expiresAt;
+        spellTimerMeta[key] = {
+          championName: t.championName || key.split('_')[0] || 'Enemy',
+          role: t.role || 'NONE',
+          spellName: t.spellName || key.split('_')[1] || 'Spell',
+          icon: t.icon || '',
+          source: t.source || 'manual'
+        };
+      }
+    }
+    updateSpellCooldownUI();
+  });
+}
+
 // Listen for automatic enemy summoner spell pings detected via Apple Vision OCR
 if (window.poromac?.onEnemySpellPingDetected) {
   window.poromac.onEnemySpellPingDetected((ping) => {
@@ -1356,6 +1384,21 @@ function renderInGame(data) {
     }
   }
 
+  // Compact Objective Ward-Base Notifier bar inside Jungle Widget
+  const wbBar = document.getElementById('wardBaseAlertBar');
+  const wbAlert = data.wardBaseAlert;
+  if (wbBar) {
+    if (wbAlert && wbAlert.phase !== 'CALM' && hudSettings.hud.showWardBaseNotifier !== false) {
+      wbBar.className = `ward-base-pill ${wbAlert.severity || 'info'}`;
+      const tEl = document.getElementById('wardBaseTitle');
+      const dEl = document.getElementById('wardBaseDetail');
+      if (tEl) tEl.textContent = wbAlert.title || '';
+      if (dEl) dEl.textContent = `${wbAlert.status === 'ALIVE' ? 'LIVE' : formatSeconds(wbAlert.remainingSec)} • ${wbAlert.detail || ''}`;
+    } else {
+      wbBar.className = 'ward-base-pill hidden';
+    }
+  }
+
   // Epic Objective Timers (Drake, Voidgrubs/Herald, Baron)
   renderEpicTimerElement(document.getElementById('dragonTimer'), data.objectives?.dragon, 'dragon');
   renderEpicTimerElement(document.getElementById('baronTimer'), data.objectives?.baron, 'baron');
@@ -1490,19 +1533,32 @@ function renderInGame(data) {
     bindNoFocusPress(btn, () => {
       const key = btn.dataset.spellKey;
       const cdSec = Number(btn.dataset.cd) || 300;
+      const champ = btn.dataset.champ || key.split('_')[0] || 'Enemy';
+      const role = btn.dataset.role || 'NONE';
+      const spellName = btn.dataset.spell || key.split('_')[1] || 'Spell';
+      const icon = btn.dataset.icon || '';
       if (spellTimers[key] && spellTimers[key] > Date.now()) {
         delete spellTimers[key];
         delete spellTimerMeta[key];
       } else {
         spellTimers[key] = Date.now() + cdSec * 1000;
         spellTimerMeta[key] = {
-          championName: btn.dataset.champ || key.split('_')[0] || 'Enemy',
-          role: btn.dataset.role || 'NONE',
-          spellName: btn.dataset.spell || key.split('_')[1] || 'Spell',
-          icon: btn.dataset.icon || '',
+          championName: champ,
+          role,
+          spellName,
+          icon,
           source: 'manual'
         };
       }
+      window.poromac.toggleSpellTimer?.({
+        key,
+        championName: champ,
+        role,
+        spellName,
+        icon,
+        durationSec: cdSec,
+        source: 'manual'
+      });
       updateSpellCooldownUI();
     });
   });

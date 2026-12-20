@@ -21,6 +21,7 @@
     </div>
 
     <div class="toolbar-actions">
+      <button class="btn-chip" id="btnSecondScreen" title="2. Bildschirm Live Companion öffnen / schließen (⌘+⇧+2)">🖥️ 2. Bildschirm</button>
       <button class="btn-chip" id="btnAccountsHub" title="Accounts, Stats & Match-Historie Fenster öffnen (⌘+⇧+P)">👤 Accounts</button>
       <button class="btn-chip" id="btnRoleStats" title="Rollen-Verteilung (%) mit Filtern aus deiner Match-History">Rollen %</button>
       <button class="btn-chip" id="btnPostGame" title="Post-Game Analyse & Replays aus deinem LoL Client laden">Post-Game</button>
@@ -177,6 +178,12 @@
       <div class="widget-header-row">
         <span class="widget-title">JUNGLE & EPIC OBJECTIVES</span>
         <span class="widget-hint">Klick = Reset Timer</span>
+      </div>
+
+      <!-- Compact Objective Ward-Base Notifier -->
+      <div class="ward-base-pill hidden" id="wardBaseAlertBar">
+        <strong id="wardBaseTitle">🏠 JETZT BASEN</strong>
+        <span id="wardBaseDetail">Wards auffüllen</span>
       </div>
 
       <!-- Epic Monsters (Auto-synced via Live Events + clickable override) -->

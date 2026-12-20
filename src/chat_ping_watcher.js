@@ -4,15 +4,27 @@ const os = require('os');
 const path = require('path');
 
 const SPELL_ALIASES = {
-  Flash: ['flash', 'blitz', 'flasb', 'biitz'],
-  Teleport: ['unleashed teleport', 'entfesselte teleportation', 'teleportation', 'teleport'],
-  Ignite: ['ignite', 'entzunden', 'entzfinden'],
-  Exhaust: ['exhaust', 'erschopfen'],
-  Barrier: ['barrier', 'barriere'],
-  Heal: ['heal', 'heilen'],
-  Cleanse: ['cleanse', 'lauterung'],
-  Ghost: ['ghost', 'geist'],
-  Smite: ['smite', 'zerschmettern']
+  Flash: ['flash', 'blitz', 'flasb', 'biitz', 'bl1tz', 'b1itz', 'f1ash'],
+  Teleport: ['unleashed teleport', 'entfesselte teleportation', 'teleportation', 'teleport', 'tp'],
+  Ignite: ['ignite', 'entzunden', 'entzfinden', 'entzund'],
+  Exhaust: ['exhaust', 'erschopfen', 'erschopf'],
+  Barrier: ['barrier', 'barriere', 'barr1ere'],
+  Heal: ['heal', 'heilen', 'hei1en'],
+  Cleanse: ['cleanse', 'lauterung', 'lauter'],
+  Ghost: ['ghost', 'geist', 'ge1st'],
+  Smite: ['smite', 'zerschmettern', 'zerschmett']
+};
+
+const CHAMP_SHORT_ALIASES = {
+  'nunu & willump': ['nunu'],
+  'renata glasc': ['renata'],
+  'aurelion sol': ['aurelion'],
+  'jarvan iv': ['jarvan'],
+  'tahm kench': ['tahm'],
+  'dr. mundo': ['mundo'],
+  'miss fortune': ['miss fortune'],
+  'twisted fate': ['twisted fate'],
+  'master yi': ['master yi']
 };
 
 const ALLY_STATUS_WORDS = [
@@ -55,6 +67,17 @@ function findChampIndex(normLine, champName) {
   // 1. Direct normalized phrase match
   const idx = normLine.indexOf(nChamp);
   if (idx !== -1) return idx;
+
+  // 1b. Known short aliases for multi-word / ampersand champions
+  const rawLower = String(champName || '').toLowerCase().trim();
+  const shortAliases = CHAMP_SHORT_ALIASES[rawLower] || [];
+  for (const alias of shortAliases) {
+    const nAlias = normText(alias);
+    if (!nAlias) continue;
+    const re = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(nAlias)}(?:$|[^a-z0-9])`);
+    const m = re.exec(normLine);
+    if (m) return m.index;
+  }
 
   // 2. Space-stripped match (handles OCR merging/splitting "LeeSin" <-> "Lee Sin" or "Kai Sa" <-> "Kai'Sa")
   const cChamp = nChamp.replace(/\s+/g, '');
@@ -114,30 +137,57 @@ function parseChatLinesForEnemyPings(lines = [], enemyPlayers = []) {
     const tsMatch = lineStr.match(/\b(\d{1,2}[:.]\d{2})\b/);
     const chatTimestamp = tsMatch ? tsMatch[1].replace('.', ':') : null;
 
-    for (const enemy of enemyPlayers) {
-      if (!enemy || !enemy.championName || !Array.isArray(enemy.summonerSpells)) continue;
-      const champIdx = findChampIndex(normLine, enemy.championName);
-      if (champIdx === -1) continue;
-
-      const afterChampIdx = champIdx + Math.max(2, compactText(enemy.championName).length - 1);
-      for (const sp of enemy.summonerSpells) {
-        if (!sp || !sp.name) continue;
-        const spellIdx = findSpellAliasIndex(normLine, sp.name, Math.max(0, champIdx + 2));
-        if (spellIdx === -1 || spellIdx <= champIdx) continue;
-        // Sanity check: keep champion and spell reasonably close on the same line
-        if (spellIdx - afterChampIdx > 40) continue;
-
-        hits.push({
-          championName: enemy.championName,
-          spellName: sp.name,
-          spellKey: sp.key,
-          effectiveCdSec: Number(sp.effectiveCdSec || sp.baseCooldown || 300),
-          role: String(enemy.position || 'NONE').toUpperCase(),
-          icon: sp.icon || '',
-          chatTimestamp,
-          rawLine: lineStr
-        });
+    // Strip sender prefix like "[12:34] Name (Champ): " so sender's own "(Champ)" never false-triggers on mirror matches
+    let searchTarget = normLine;
+    const parenColonIdx = lineStr.indexOf('): ');
+    if (parenColonIdx !== -1 && parenColonIdx + 3 < lineStr.length) {
+      const stripped = normText(lineStr.slice(parenColonIdx + 3));
+      if (stripped.length >= 5) searchTarget = stripped;
+    } else {
+      const afterTs = tsMatch ? lineStr.slice(tsMatch.index + tsMatch[0].length) : lineStr;
+      const lastColon = afterTs.indexOf(': ');
+      if (lastColon !== -1 && lastColon + 2 < afterTs.length) {
+        const stripped = normText(afterTs.slice(lastColon + 2));
+        if (stripped.length >= 5) searchTarget = stripped;
       }
+    }
+
+    const matchInText = (text) => {
+      const localHits = [];
+      for (const enemy of enemyPlayers) {
+        if (!enemy || !enemy.championName || !Array.isArray(enemy.summonerSpells)) continue;
+        const champIdx = findChampIndex(text, enemy.championName);
+        if (champIdx === -1) continue;
+
+        const afterChampIdx = champIdx + Math.max(2, compactText(enemy.championName).length - 1);
+        for (const sp of enemy.summonerSpells) {
+          if (!sp || !sp.name) continue;
+          const spellIdx = findSpellAliasIndex(text, sp.name, Math.max(0, champIdx + 2));
+          if (spellIdx === -1 || spellIdx <= champIdx) continue;
+          // Sanity check: keep champion and spell reasonably close on the same line
+          if (spellIdx - afterChampIdx > 40) continue;
+
+          localHits.push({
+            championName: enemy.championName,
+            spellName: sp.name,
+            spellKey: sp.key,
+            effectiveCdSec: Number(sp.effectiveCdSec || sp.baseCooldown || 300),
+            role: String(enemy.position || 'NONE').toUpperCase(),
+            icon: sp.icon || '',
+            chatTimestamp,
+            rawLine: lineStr
+          });
+        }
+      }
+      return localHits;
+    };
+
+    const bodyHits = matchInText(searchTarget);
+    if (bodyHits.length > 0) {
+      hits.push(...bodyHits);
+    } else if (searchTarget !== normLine) {
+      // Fallback to full line only if no sender-separated match was found
+      hits.push(...matchInText(normLine));
     }
   }
 
@@ -257,9 +307,9 @@ class ChatPingWatcher {
     return new Promise((resolve) => {
       if (!bounds) return resolve(false);
       const rx = Math.round(bounds.x || 0);
-      const ry = Math.round((bounds.y || 0) + (bounds.height || 1080) * 0.52);
-      const rw = Math.max(200, Math.round((bounds.width || 1920) * 0.36));
-      const rh = Math.max(150, Math.round((bounds.height || 1080) * 0.36));
+      const ry = Math.round((bounds.y || 0) + (bounds.height || 1080) * 0.46);
+      const rw = Math.max(240, Math.round((bounds.width || 1920) * 0.42));
+      const rh = Math.max(180, Math.round((bounds.height || 1080) * 0.46));
 
       execFile(
         '/usr/sbin/screencapture',
@@ -344,8 +394,8 @@ class ChatPingWatcher {
     this.running = true;
     this.timer = setInterval(() => {
       this.tick().catch(() => {});
-    }, 1600);
-    setTimeout(() => this.tick().catch(() => {}), 800);
+    }, 1000);
+    setTimeout(() => this.tick().catch(() => {}), 500);
   }
 
   stop(newStatus = 'stopped') {

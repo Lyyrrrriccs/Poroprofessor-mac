@@ -8,11 +8,14 @@ const DEFAULT_SETTINGS = {
     toggleOverlay: 'CommandOrControl+Shift+O',
     openHub: 'CommandOrControl+Shift+P',
     toggleClickThrough: 'CommandOrControl+Shift+L',
-    nextMonitor: 'CommandOrControl+Shift+M'
+    nextMonitor: 'CommandOrControl+Shift+M',
+    toggleSecondScreen: 'CommandOrControl+Shift+2'
   },
   autoAcceptQueue: false,
   autoOpenPostGame: true,
   autoImportRunes: false,
+  autoOpenSecondScreen: true,
+  wardBaseSound: true,
   launchAtLogin: false,
   language: 'de',
   hud: {
@@ -24,6 +27,7 @@ const DEFAULT_SETTINGS = {
     showLiveTeams: true,
     showStackPace: true,
     showEnemySummoners: true,
+    showWardBaseNotifier: true,
     autoPingOcr: true,
     oledPixelShift: true,
     positions: {}
