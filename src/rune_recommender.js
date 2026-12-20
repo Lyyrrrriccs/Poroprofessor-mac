@@ -54,7 +54,7 @@ const RUNE_ARCHETYPES = {
   MAGE_ELEC: {
     primaryStyleId: 8100,
     subStyleId: 8200,
-    selectedPerkIds: [8112, 8126, 8138, 8106, 8226, 8210, 5008, 5008, 5001],
+    selectedPerkIds: [8112, 8126, 8140, 8106, 8226, 8210, 5008, 5008, 5001],
     keystoneName: 'Electrocute',
     summary: 'Domination / Sorcery • All-In Burst'
   },
@@ -93,10 +93,24 @@ const RUNE_ARCHETYPES = {
     keystoneName: 'Conqueror',
     summary: 'Precision / Inspiration • Skirmish & Clear'
   },
+  MELEE_LT_RESOLVE: {
+    primaryStyleId: 8000,
+    subStyleId: 8400,
+    selectedPerkIds: [8008, 9101, 9104, 8299, 8444, 8451, 5005, 5008, 5001],
+    keystoneName: 'Lethal Tempo',
+    summary: 'Precision / Resolve • Attack Speed & Lane Sustain'
+  },
+  AP_BRUISER_CONQ: {
+    primaryStyleId: 8000,
+    subStyleId: 8400,
+    selectedPerkIds: [8010, 8009, 9104, 8299, 8473, 8451, 5005, 5008, 5001],
+    keystoneName: 'Conqueror',
+    summary: 'Precision / Resolve • AP Skirmish & Extended Duels'
+  },
   ASSASSIN_ELEC: {
     primaryStyleId: 8100,
     subStyleId: 8000,
-    selectedPerkIds: [8112, 8143, 8138, 8135, 9111, 8014, 5008, 5008, 5001],
+    selectedPerkIds: [8112, 8143, 8140, 8135, 9111, 8014, 5008, 5008, 5001],
     keystoneName: 'Electrocute',
     summary: 'Domination / Precision • Burst Assassination'
   },
@@ -152,8 +166,8 @@ const CHAMPION_PRESETS = {
   },
   senna: {
     name: 'Senna',
-    rune: RUNE_ARCHETYPES.ADC_FLEET,
-    spells: [4, 21],
+    rune: { primaryStyleId: 8000, subStyleId: 8400, selectedPerkIds: [8021, 8009, 9104, 8017, 8473, 8453, 5005, 5008, 5011], keystoneName: 'Fleet Footwork', summary: 'Precision / Resolve • Seelen-Poke & Sustain' },
+    spells: [4, 7],
     skillOrder: 'Q > W > E',
     bans: ['Nautilus', 'Blitzcrank', 'Pyke'],
     tips: 'Halte Abstand, poke für Auto+Q Seelen-Procs und vermeide All-In Hook-Lanes.'
@@ -200,7 +214,7 @@ const CHAMPION_PRESETS = {
   },
   bard: {
     name: 'Bard',
-    rune: { ...RUNE_ARCHETYPES.SUP_AERY, primaryStyleId: 8100, selectedPerkIds: [8112, 8126, 8138, 8105, 8473, 8242, 5005, 5008, 5001], keystoneName: 'Electrocute', summary: 'Domination / Resolve • Roam & Chimes' },
+    rune: { ...RUNE_ARCHETYPES.SUP_AERY, primaryStyleId: 8100, selectedPerkIds: [8112, 8126, 8140, 8105, 8473, 8242, 5005, 5008, 5001], keystoneName: 'Electrocute', summary: 'Domination / Resolve • Roam & Chimes' },
     spells: [4, 14],
     skillOrder: 'Q > W > E',
     bans: ['Blitzcrank', 'Leona', 'Nautilus'],
@@ -288,7 +302,7 @@ const CHAMPION_PRESETS = {
   },
   yasuo: {
     name: 'Yasuo',
-    rune: RUNE_ARCHETYPES.ADC_LT,
+    rune: RUNE_ARCHETYPES.MELEE_LT_RESOLVE,
     spells: [4, 14],
     skillOrder: 'Q > E > W',
     bans: ['Renekton', 'Pantheon', 'Vex'],
@@ -296,11 +310,147 @@ const CHAMPION_PRESETS = {
   },
   yone: {
     name: 'Yone',
-    rune: RUNE_ARCHETYPES.ADC_LT,
+    rune: RUNE_ARCHETYPES.MELEE_LT_RESOLVE,
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Renekton', 'Akali', 'Pantheon'],
-    tips: 'E-Trades mit Q3 vorbereiten und nach dem 2-Item-Crit-Spike aktiv Side-Lanes pushen.'
+    tips: 'Berserker\'s Greaves früh rushen; E-Trades mit Q3 vorbereiten und Side-Lanes pushen.'
+  },
+  gwen: {
+    name: 'Gwen',
+    rune: RUNE_ARCHETYPES.AP_BRUISER_CONQ,
+    spells: [12, 6],
+    skillOrder: 'Q > E > W',
+    bans: ['Jax', 'Fiora', 'Tryndamere'],
+    tips: 'Q immer mit 4 Stacks im Center landen; W für gegnerische Key-Abilities aufsparen.'
+  },
+  aatrox: {
+    name: 'Aatrox',
+    rune: RUNE_ARCHETYPES.BRUISER_CONQ,
+    spells: [4, 12],
+    skillOrder: 'Q > E > W',
+    bans: ['Irelia', 'Fiora', 'Malphite'],
+    tips: 'Q-Sweetspots mit E repositionieren; Level 9 Q-Max ist dein stärkster Midgame-Spike.'
+  },
+  irelia: {
+    name: 'Irelia',
+    rune: RUNE_ARCHETYPES.BRUISER_CONQ,
+    spells: [4, 12],
+    skillOrder: 'Q > E > W',
+    bans: ['Jax', 'Warwick', 'Sett'],
+    tips: 'Passive auf 4 Stacks aufbauen bevor du all-inst; Blade of the Ruined King ist dein Mega-Spike.'
+  },
+  jax: {
+    name: 'Jax',
+    rune: RUNE_ARCHETYPES.MELEE_LT_RESOLVE,
+    spells: [4, 12],
+    skillOrder: 'W > E > Q',
+    bans: ['Malphite', 'Gragas', 'Garen'],
+    tips: 'Counter Strike (E) gezielt gegen Autoattack-Trades einsetzen; ab 2 Items Side-Lane dominieren.'
+  },
+  fiora: {
+    name: 'Fiora',
+    rune: RUNE_ARCHETYPES.BRUISER_CONQ,
+    spells: [4, 12],
+    skillOrder: 'Q > E > W',
+    bans: ['Malphite', 'Poppy', 'Jax'],
+    tips: 'Vitals mit Q+E proccen und Riposte (W) strikt für Hard-CC oder Burst-Spikes halten.'
+  },
+  camille: {
+    name: 'Camille',
+    rune: RUNE_ARCHETYPES.TANK_GRASP,
+    spells: [12, 14],
+    skillOrder: 'Q > E > W',
+    bans: ['Jax', 'Renekton', 'Darius'],
+    tips: 'Passive-Schild + Grasp für kurze Trades nutzen; ab Trinity Force Side-Lane-Picks forcieren.'
+  },
+  riven: {
+    name: 'Riven',
+    rune: RUNE_ARCHETYPES.BRUISER_CONQ,
+    spells: [4, 14],
+    skillOrder: 'Q > E > W',
+    bans: ['Renekton', 'Poppy', 'Malphite'],
+    tips: 'Fast-Q Combo sauber cancelln und Level-6-All-In-Fenster mit Ignite nutzen.'
+  },
+  mordekaiser: {
+    name: 'Mordekaiser',
+    rune: RUNE_ARCHETYPES.AP_BRUISER_CONQ,
+    spells: [4, 12],
+    skillOrder: 'Q > E > W',
+    bans: ['Fiora', 'Vayne', 'Gangplank'],
+    tips: 'Isolierte Qs treffen und im Teamfight den gegnerischen Jungler oder Carry in die Ult isolieren.'
+  },
+  sett: {
+    name: 'Sett',
+    rune: RUNE_ARCHETYPES.BRUISER_CONQ,
+    spells: [4, 12],
+    skillOrder: 'Q > W > E',
+    bans: ['Vayne', 'Jax', 'Volibear'],
+    tips: 'E-Stun direkt vor voll aufgeladenem W-True-Damage-Center einsetzen.'
+  },
+  renekton: {
+    name: 'Renekton',
+    rune: { ...RUNE_ARCHETYPES.BRUISER_CONQ, selectedPerkIds: [8005, 9111, 9104, 8299, 8473, 8451, 5005, 5008, 5001], keystoneName: 'Press the Attack', summary: 'Precision / Resolve • Early Burst & Lane Bully' },
+    spells: [4, 12],
+    skillOrder: 'Q > E > W',
+    bans: ['Illaoi', 'Quinn', 'Jax'],
+    tips: '50 Fury vor Trades aufbauen; Empowered W bricht gegnerische Schilde sofort.'
+  },
+  sylas: {
+    name: 'Sylas',
+    rune: { ...RUNE_ARCHETYPES.AP_BRUISER_CONQ, selectedPerkIds: [8010, 8009, 9105, 8299, 8444, 8451, 5007, 5008, 5001], summary: 'Precision / Resolve • Skirmish & Sustain' },
+    spells: [4, 12],
+    skillOrder: 'W > E > Q',
+    bans: ['Cassiopeia', 'Vex', 'Heimerdinger'],
+    tips: 'W-Heal erst bei niedriger HP ziehen; gegnerische Teamfight-Ults für Objectives klauen.'
+  },
+  katarina: {
+    name: 'Katarina',
+    rune: RUNE_ARCHETYPES.AP_BRUISER_CONQ,
+    spells: [4, 14],
+    skillOrder: 'Q > E > W',
+    bans: ['Diana', 'Vex', 'Kassadin'],
+    tips: 'Frühe River-Skirmishes mit deinem Jungler spielen — 1 Reset dreht jeden Fight.'
+  },
+  nautilus: {
+    name: 'Nautilus',
+    rune: RUNE_ARCHETYPES.SUP_AFTERSHOCK,
+    spells: [4, 14],
+    skillOrder: 'Q > W > E',
+    bans: ['Morgana', 'Braum', 'Taric'],
+    tips: 'Level-2-All-In forcieren; Ult auf immobile Carries ist garantierter Engage.'
+  },
+  leona: {
+    name: 'Leona',
+    rune: RUNE_ARCHETYPES.SUP_AFTERSHOCK,
+    spells: [4, 14],
+    skillOrder: 'W > E > Q',
+    bans: ['Morgana', 'Janna', 'Thresh'],
+    tips: 'W vor dem E-Engage aktivieren und CC sauber chainen (E → Q → R).'
+  },
+  lulu: {
+    name: 'Lulu',
+    rune: RUNE_ARCHETYPES.SUP_AERY,
+    spells: [4, 3],
+    skillOrder: 'E > W > Q',
+    bans: ['Blitzcrank', 'Pyke', 'Nautilus'],
+    tips: 'Polymorph (W) strikt für gegnerische Assassins/Diver im Teamfight aufbewahren.'
+  },
+  karma: {
+    name: 'Karma',
+    rune: RUNE_ARCHETYPES.MAGE_COMET,
+    spells: [4, 14],
+    skillOrder: 'Q > E > W',
+    bans: ['Blitzcrank', 'Pyke', 'Nautilus'],
+    tips: 'Mantra-Q Level 1 für sofortige Lane-Prio; im Teamfight Mantra-E für komplettes Team-Shielding.'
+  },
+  nami: {
+    name: 'Nami',
+    rune: RUNE_ARCHETYPES.SUP_AERY,
+    spells: [4, 14],
+    skillOrder: 'W > E > Q',
+    bans: ['Blitzcrank', 'Nautilus', 'Pyke'],
+    tips: 'E auf deinen ADC (oder dich selbst) vor dem Trade für Slow → einfaches Q-Bubble-Followup.'
   },
   zed: {
     name: 'Zed',

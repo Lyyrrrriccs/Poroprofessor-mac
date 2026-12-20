@@ -1,4 +1,165 @@
+const runeRecommender = require('./rune_recommender');
+
 const VALID_STYLE_IDS = new Set([8000, 8100, 8200, 8300, 8400]);
+
+const STYLE_NAMES = {
+  8000: 'Precision',
+  8100: 'Domination',
+  8200: 'Sorcery',
+  8300: 'Inspiration',
+  8400: 'Resolve'
+};
+
+const STYLE_SLOTS = {
+  8000: {
+    keystones: new Set([8005, 8008, 8021, 8010]),
+    row1: new Set([9101, 9111, 8009]),
+    row2: new Set([9104, 9105, 9103]),
+    row3: new Set([8014, 8017, 8299])
+  },
+  8100: {
+    keystones: new Set([8112, 8128, 9923]),
+    row1: new Set([8126, 8139, 8143]),
+    row2: new Set([8137, 8140, 8141]),
+    row3: new Set([8135, 8105, 8106])
+  },
+  8200: {
+    keystones: new Set([8214, 8229, 8230]),
+    row1: new Set([8224, 8226, 8275]),
+    row2: new Set([8210, 8234, 8233]),
+    row3: new Set([8237, 8232, 8236])
+  },
+  8300: {
+    keystones: new Set([8351, 8360, 8369]),
+    row1: new Set([8306, 8304, 8321]),
+    row2: new Set([8313, 8352, 8345]),
+    row3: new Set([8347, 8410, 8316])
+  },
+  8400: {
+    keystones: new Set([8437, 8439, 8465]),
+    row1: new Set([8446, 8463, 8401]),
+    row2: new Set([8429, 8444, 8473]),
+    row3: new Set([8451, 8453, 8242])
+  }
+};
+
+const SHARD_SLOTS = [
+  new Set([5008, 5005, 5007]),
+  new Set([5008, 5010, 5001]),
+  new Set([5011, 5013, 5001])
+];
+
+const PERK_NAMES = {
+  // Precision
+  8005: 'Press the Attack',
+  8008: 'Lethal Tempo',
+  8021: 'Fleet Footwork',
+  8010: 'Conqueror',
+  9101: 'Absorb Life',
+  9111: 'Triumph',
+  8009: 'Presence of Mind',
+  9104: 'Legend: Alacrity',
+  9105: 'Legend: Haste',
+  9103: 'Legend: Bloodline',
+  8014: 'Coup de Grace',
+  8017: 'Cut Down',
+  8299: 'Last Stand',
+  // Domination
+  8112: 'Electrocute',
+  8128: 'Dark Harvest',
+  9923: 'Hail of Blades',
+  8126: 'Cheap Shot',
+  8139: 'Taste of Blood',
+  8143: 'Sudden Impact',
+  8137: 'Sixth Sense',
+  8140: 'Grisly Mementos',
+  8141: 'Deep Ward',
+  8135: 'Treasure Hunter',
+  8105: 'Relentless Hunter',
+  8106: 'Ultimate Hunter',
+  // Sorcery
+  8214: 'Summon Aery',
+  8229: 'Arcane Comet',
+  8230: 'Phase Rush',
+  8224: 'Axiom Arcanist',
+  8226: 'Manaflow Band',
+  8275: 'Nimbus Cloak',
+  8210: 'Transcendence',
+  8234: 'Celerity',
+  8233: 'Absolute Focus',
+  8237: 'Scorch',
+  8232: 'Waterwalking',
+  8236: 'Gathering Storm',
+  // Inspiration
+  8351: 'Glacial Augment',
+  8360: 'Unsealed Spellbook',
+  8369: 'First Strike',
+  8306: 'Hextech Flashtraption',
+  8304: 'Magical Footwear',
+  8321: 'Cash Back',
+  8313: 'Triple Tonic',
+  8352: 'Time Warp Tonic',
+  8345: 'Biscuit Delivery',
+  8347: 'Cosmic Insight',
+  8410: 'Approach Velocity',
+  8316: 'Jack of All Trades',
+  // Resolve
+  8437: 'Grasp of the Undying',
+  8439: 'Aftershock',
+  8465: 'Guardian',
+  8446: 'Demolish',
+  8463: 'Font of Life',
+  8401: 'Shield Bash',
+  8429: 'Conditioning',
+  8444: 'Second Wind',
+  8473: 'Bone Plating',
+  8451: 'Overgrowth',
+  8453: 'Revitalize',
+  8242: 'Unflinching',
+  // Stat Shards
+  5008: 'Adaptive Force',
+  5005: 'Attack Speed',
+  5007: 'Ability Haste',
+  5010: 'Move Speed',
+  5001: 'HP Scaling',
+  5011: 'HP Flat',
+  5013: 'Tenacity'
+};
+
+const NO_MAGICAL_FOOTWEAR_CHAMPS = new Set([
+  'yone', 'yasuo', 'irelia', 'kalista', 'cassiopeia', 'hecarim', 'draven', 'gwen'
+]);
+
+const NO_MAGE_KEYSTONE_CHAMPS = new Set([
+  'gwen', 'yone', 'yasuo', 'irelia', 'jax', 'fiora', 'camille', 'riven',
+  'aatrox', 'darius', 'garen', 'mordekaiser', 'sett', 'renekton', 'viego',
+  'leesin', 'kayn', 'belveth', 'volibear', 'nasus', 'sion', 'chogath',
+  'tryndamere', 'masteryi', 'nocturne', 'ambessa', 'katarina'
+]);
+
+const BANNED_MAGE_KEYSTONES = new Set([8229, 8214, 8369, 8128]);
+
+function normChampKey(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function getSecondaryRowIndex(styleId, perkId) {
+  const slots = STYLE_SLOTS[styleId];
+  if (!slots) return -1;
+  if (slots.row1.has(perkId)) return 1;
+  if (slots.row2.has(perkId)) return 2;
+  if (slots.row3.has(perkId)) return 3;
+  return -1;
+}
+
+function formatPerkPreview(primaryStyleId, subStyleId, perks) {
+  const pName = STYLE_NAMES[primaryStyleId] || String(primaryStyleId);
+  const sName = STYLE_NAMES[subStyleId] || String(subStyleId);
+  const pList = perks.slice(0, 4).map((id) => PERK_NAMES[id] || id).join(' • ');
+  const sList = perks.slice(4, 6).map((id) => PERK_NAMES[id] || id).join(' • ');
+  const shards = perks.slice(6, 9).map((id) => PERK_NAMES[id] || id).join(' • ');
+  return `${pName} (${pList}) | ${sName} (${sList}) | ${shards}`;
+}
 
 const RUNE_ID_CATALOG =
   'STYLE IDs: Precision=8000, Domination=8100, Sorcery=8200, Inspiration=8300, Resolve=8400.\n' +
@@ -90,22 +251,51 @@ class AiCoach {
         .join('\n');
 
       if (type === 'champSelectRunes') {
+        const basePreset = payload.myBuildPreset || runeRecommender.getChampionBuildPreset(myChamp, myRoleRaw);
+        const basePage = basePreset.runePage;
+        const basePreview = formatPerkPreview(
+          basePage.primaryStyleId,
+          basePage.subStyleId,
+          basePage.selectedPerkIds
+        );
+        const spell1Id = basePreset.spells?.[0] || 4;
+        const spell2Id = basePreset.spells?.[1] || 12;
+        const exampleJson = JSON.stringify({
+          name: `PoroMac: AI ${myChamp.slice(0, 12)}`,
+          primaryStyleId: basePage.primaryStyleId,
+          subStyleId: basePage.subStyleId,
+          selectedPerkIds: basePage.selectedPerkIds,
+          spell1Id,
+          spell2Id,
+          summary: `${STYLE_NAMES[basePage.primaryStyleId]} / ${STYLE_NAMES[basePage.subStyleId]} • Anti-Counter`
+        });
+
         return {
           systemPrompt,
           userPrompt:
-            `Ich brauche für meine League of Legends Champ Select die OPTIMALEN ANTI-COUNTER RUNEN (bau eine direkt importierbare Runenseite!):\n` +
+            `Ich brauche für meine League of Legends Champ Select die OPTIMALEN ANTI-COUNTER RUNEN (basierend auf der kuratierten Meta-Basis-Seite!).\n` +
             `Meine Rolle: ${myRole}\n` +
             `Mein Champion: ${myChamp}\n` +
             `Gegner-Team: ${enemies}\n` +
             `Mein Team: ${allies}\n\n` +
+            `Kuratierte Basis-Runenseite für ${myChamp}:\n` +
+            `${basePreview}\n` +
+            `IDs: primaryStyleId=${basePage.primaryStyleId}, subStyleId=${basePage.subStyleId}, selectedPerkIds=${JSON.stringify(basePage.selectedPerkIds)}\n\n` +
+            `STRIKTE REGELN (unbedingt einhalten!):\n` +
+            `- LOCKED PRIMARY: Behalte den kuratierten Primary-Tree & Keystone von ${myChamp} bei! Wechsle den Keystone nur auf echte Meta-Alternativen (z.B. Fleet Footwork auf Yone/Yasuo gegen harten Ranged-Poke). NIEMALS Arcane Comet, Summon Aery oder First Strike auf Melee-Fightern (z.B. Gwen, Yone, Yasuo, Irelia, Jax, Fiora, Aatrox)!\n` +
+            `- ANTI-COUNTER ANPASSUNG gehört in Secondary Tree + Stat Shards:\n` +
+            `  • vs Poke/Ranged → Resolve (8400): Second Wind (8444) + Overgrowth (8451) (oder Revitalize 8453 für Healer/Shielder)\n` +
+            `  • vs Melee Burst/All-In → Resolve (8400): Bone Plating (8473) + Overgrowth (8451)\n` +
+            `  • vs Heavy CC → Resolve (8400): Unflinching (8242) + Tenacity Shard (5013)\n` +
+            `- NIEMALS Magical Footwear (8304) oder Biscuits (8345) auf Boot-Rush Melee-Carries wie Yone, Yasuo, Irelia, Gwen!\n\n` +
             `Nutze NUR echte IDs aus diesem Riot-Katalog:\n${RUNE_ID_CATALOG}\n\n` +
             `Antworte zuerst kompakt auf Deutsch (max. 160 Wörter):\n` +
             `1. ⚠️ **Matchup-Gefahr**: Wer countert ${myChamp} am härtesten?\n` +
-            `2. 🛡️ **Warum diese AI-Runenseite**: Kurze Erklärung der Anpassung (z.B. Second Wind vs Poke, Bone Plating vs Burst, Unflinching vs CC)\n` +
+            `2. 🛡️ **Konkrete Runen-Anpassung**: Welche Secondary-Runen / Shards gegenüber der Basis angepasst wurden und warum\n` +
             `3. ✨ **Spells & Start-Item** + **Lv. 1–6 Lane-Plan**\n\n` +
-            `Füge GANZ AM ENDE exakt diesen JSON-Block an (9 gültige Perk-IDs: [Keystone, P1, P2, P3, S1, S2, Shard1, Shard2, Shard3]):\n` +
+            `Füge GANZ AM ENDE exakt diesen JSON-Block an (9 gültige Perk-IDs: [Keystone, P1, P2, P3, S1, S2, Shard1, Shard2, Shard3], S1 & S2 aus 2 VERSCHIEDENEN Reihen!):\n` +
             `\`\`\`json\n` +
-            `{"name":"PoroMac: AI ${myChamp.slice(0, 12)}","primaryStyleId":8400,"subStyleId":8200,"selectedPerkIds":[8465,8463,8473,8453,8226,8210,5007,5008,5011],"spell1Id":4,"spell2Id":3,"summary":"Resolve / Sorcery • Anti-Burst"}\n` +
+            `${exampleJson}\n` +
             `\`\`\``
         };
       }
@@ -301,39 +491,124 @@ class AiCoach {
     };
   }
 
-  extractValidatedRunePage(rawText, champName = 'AI') {
+  extractValidatedRunePage(rawText, champName = 'AI', role = 'MIDDLE', basePreset = null) {
     if (!rawText) return { cleanText: '', aiRunePage: null };
     const jsonMatch = rawText.match(/```json\s*([\s\S]*?)\s*```/i) || rawText.match(/(\{[\s\S]*"selectedPerkIds"[\s\S]*\})/);
     if (!jsonMatch) return { cleanText: rawText.trim(), aiRunePage: null };
 
     const cleanText = rawText.replace(jsonMatch[0], '').trim();
+    const resolvedPreset = basePreset?.runePage
+      ? basePreset
+      : runeRecommender.getChampionBuildPreset(champName, role);
+    const base = resolvedPreset.runePage;
+    const champKey = normChampKey(champName);
+
     try {
       const parsed = JSON.parse(jsonMatch[1]);
-      const pStyle = Number(parsed.primaryStyleId);
-      const sStyle = Number(parsed.subStyleId);
-      const perks = Array.isArray(parsed.selectedPerkIds) ? parsed.selectedPerkIds.map((n) => Number(n)) : [];
+      let pStyle = Number(parsed.primaryStyleId);
+      let sStyle = Number(parsed.subStyleId);
+      const rawPerks = Array.isArray(parsed.selectedPerkIds) ? parsed.selectedPerkIds.map((n) => Number(n)) : [];
 
-      if (
-        VALID_STYLE_IDS.has(pStyle) &&
-        VALID_STYLE_IDS.has(sStyle) &&
-        pStyle !== sStyle &&
-        perks.length === 9 &&
-        perks.every((id) => Number.isInteger(id) && id > 4000)
-      ) {
-        const s1 = Number(parsed.spell1Id) || 4;
-        const s2 = Number(parsed.spell2Id) || 0;
-        return {
-          cleanText,
-          aiRunePage: {
-            name: String(parsed.name || `PoroMac: AI ${champName}`).slice(0, 25),
-            primaryStyleId: pStyle,
-            subStyleId: sStyle,
-            selectedPerkIds: perks,
-            summary: String(parsed.summary || 'AI-optimierte Runenseite'),
-            spells: s2 > 0 && s2 !== s1 ? { spell1Id: s1, spell2Id: s2 } : null
-          }
-        };
+      if (rawPerks.length !== 9) {
+        return { cleanText, aiRunePage: null };
       }
+
+      const finalPerks = [...rawPerks];
+
+      // 1. Validate Primary Tree (style + keystone + row1/row2/row3) & enforce champion class guardrails
+      const pSlots = STYLE_SLOTS[pStyle];
+      const primaryStructValid =
+        Boolean(pSlots) &&
+        pSlots.keystones.has(finalPerks[0]) &&
+        pSlots.row1.has(finalPerks[1]) &&
+        pSlots.row2.has(finalPerks[2]) &&
+        pSlots.row3.has(finalPerks[3]);
+      const bannedMageKeystone =
+        NO_MAGE_KEYSTONE_CHAMPS.has(champKey) && BANNED_MAGE_KEYSTONES.has(finalPerks[0]);
+
+      if (!primaryStructValid || bannedMageKeystone) {
+        pStyle = base.primaryStyleId;
+        finalPerks[0] = base.selectedPerkIds[0];
+        finalPerks[1] = base.selectedPerkIds[1];
+        finalPerks[2] = base.selectedPerkIds[2];
+        finalPerks[3] = base.selectedPerkIds[3];
+      }
+
+      // 2. Validate Secondary Tree (differs from primary, both valid & from 2 DIFFERENT rows)
+      //    & enforce NO_MAGICAL_FOOTWEAR_CHAMPS guardrail
+      const bannedFootwearOrInsp =
+        NO_MAGICAL_FOOTWEAR_CHAMPS.has(champKey) &&
+        (sStyle === 8300 || finalPerks[4] === 8304 || finalPerks[5] === 8304);
+
+      if (bannedFootwearOrInsp) {
+        if (pStyle !== 8400) {
+          sStyle = 8400;
+          if (base.subStyleId === 8400) {
+            finalPerks[4] = base.selectedPerkIds[4];
+            finalPerks[5] = base.selectedPerkIds[5];
+          } else {
+            finalPerks[4] = 8444; // Second Wind
+            finalPerks[5] = 8451; // Overgrowth
+          }
+        } else {
+          sStyle = base.subStyleId !== pStyle ? base.subStyleId : 8000;
+          finalPerks[4] = base.selectedPerkIds[4];
+          finalPerks[5] = base.selectedPerkIds[5];
+        }
+      }
+
+      const secRowA = getSecondaryRowIndex(sStyle, finalPerks[4]);
+      const secRowB = getSecondaryRowIndex(sStyle, finalPerks[5]);
+      const secStructValid =
+        VALID_STYLE_IDS.has(sStyle) &&
+        sStyle !== pStyle &&
+        secRowA > 0 &&
+        secRowB > 0 &&
+        secRowA !== secRowB;
+
+      if (!secStructValid) {
+        sStyle = base.subStyleId !== pStyle ? base.subStyleId : (pStyle === 8400 ? 8000 : 8400);
+        if (base.subStyleId === sStyle) {
+          finalPerks[4] = base.selectedPerkIds[4];
+          finalPerks[5] = base.selectedPerkIds[5];
+        } else if (sStyle === 8400) {
+          finalPerks[4] = 8444;
+          finalPerks[5] = 8451;
+        } else {
+          finalPerks[4] = 9111;
+          finalPerks[5] = 8299;
+        }
+      }
+
+      // 3. Validate Stat Shards per slot (perks[6..8])
+      for (let i = 0; i < 3; i++) {
+        if (!SHARD_SLOTS[i].has(finalPerks[6 + i])) {
+          finalPerks[6 + i] = base.selectedPerkIds[6 + i];
+        }
+      }
+
+      const s1 = Number(parsed.spell1Id) || resolvedPreset.spells?.[0] || 4;
+      const s2 = Number(parsed.spell2Id) || resolvedPreset.spells?.[1] || 0;
+      const sanitized = primaryStructValid && !bannedMageKeystone && !bannedFootwearOrInsp && secStructValid;
+      const summaryBase = `${STYLE_NAMES[pStyle]} / ${STYLE_NAMES[sStyle]}`;
+      const keystoneName = PERK_NAMES[finalPerks[0]] || '';
+      const summary = sanitized
+        ? String(parsed.summary || `${summaryBase} • ${keystoneName}`)
+        : `${summaryBase} • ${keystoneName} (korrigiert)`;
+
+      return {
+        cleanText,
+        aiRunePage: {
+          name: String(parsed.name || `PoroMac: AI ${champName}`).slice(0, 25),
+          primaryStyleId: pStyle,
+          subStyleId: sStyle,
+          selectedPerkIds: finalPerks,
+          summary,
+          perkPreview: formatPerkPreview(pStyle, sStyle, finalPerks),
+          sanitized: !sanitized,
+          spells: s2 > 0 && s2 !== s1 ? { spell1Id: s1, spell2Id: s2 } : null
+        }
+      };
     } catch (e) {
       // Malformed JSON — still return clean coaching text
     }
@@ -362,7 +637,12 @@ class AiCoach {
     }
 
     if (type === 'champSelectRunes' && result?.text) {
-      const { cleanText, aiRunePage } = this.extractValidatedRunePage(result.text, payload?.myChampion?.name || 'AI');
+      const { cleanText, aiRunePage } = this.extractValidatedRunePage(
+        result.text,
+        payload?.myChampion?.name || 'AI',
+        payload?.selectedRole || payload?.myPosition || 'MIDDLE',
+        payload?.myBuildPreset || null
+      );
       return { ...result, text: cleanText, aiRunePage };
     }
     return result;

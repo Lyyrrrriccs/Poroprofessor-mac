@@ -562,6 +562,7 @@ async function triggerOverlayAiCoach(type, payload, btnEl, resultEl) {
       ? `
         <div class="ai-rune-import-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(167,139,250,0.28);flex-wrap:wrap;">
           <span style="font-size:10px;color:#fde68a;font-weight:700;">⚡ ${formatAiMarkdown(res.aiRunePage.summary || res.aiRunePage.name)}</span>
+          ${res.aiRunePage.perkPreview ? `<div style="width:100%;font-size:9.5px;color:#cbd5e1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.35;background:rgba(0,0,0,0.28);padding:5px 7px;border-radius:6px;border:1px solid rgba(255,255,255,0.08);">${formatAiMarkdown(res.aiRunePage.perkPreview)}</div>` : ''}
           <div style="display:flex;gap:6px;align-items:center;">
             <button type="button" class="btn-replay primary ai-import-runes-btn" style="padding:4px 9px;font-size:10px;">⚡ AI-Runen in LoL importieren</button>
             ${res.aiRunePage.spells ? `<button type="button" class="btn-replay secondary ai-import-spells-btn" style="padding:4px 9px;font-size:10px;">✨ AI-Spells setzen</button>` : ''}
