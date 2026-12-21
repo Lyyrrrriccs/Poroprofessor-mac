@@ -916,3 +916,203 @@ html, body {
   border-style: dashed;
   border-color: rgba(56, 189, 248, 0.65);
 }
+
+/* Roam & Deep-Ward Window Bar (inside Wave panel) */
+.ss-roam-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11px;
+  line-height: 1.3;
+  color: #e2e8f0;
+}
+
+.ss-roam-bar strong {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.ss-roam-bar.good {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.75);
+  color: #d1fae5;
+}
+
+.ss-roam-bar.info {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
+.ss-roam-bar.warn {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+}
+
+.ss-roam-bar.danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fee2e2;
+}
+
+/* Live Macro Coach Panel */
+.ss-macro-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ss-macro-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.ss-macro-pill.force {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.65);
+  color: #6ee7b7;
+}
+
+.ss-macro-pill.trade {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fca5a5;
+}
+
+.ss-macro-pill.soul {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.75);
+  color: #fde68a;
+}
+
+.ss-macro-pill.soul.danger {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.8);
+  color: #fecaca;
+}
+
+.ss-macro-pill.plates {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.ss-macro-pill.plates.urgent {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(251, 191, 36, 0.85);
+  color: #fef08a;
+}
+
+.ss-macro-call {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.1);
+  color: #e0f2fe;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.ss-macro-call strong {
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.ss-macro-call.force {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.82);
+  color: #d1fae5;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.2);
+}
+
+.ss-macro-call.trade {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 146, 60, 0.82);
+  color: #ffedd5;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.18);
+}
+
+.ss-macro-call.even {
+  background: rgba(56, 189, 248, 0.11);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #e0f2fe;
+}
+
+.ss-macro-spikes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ss-spike-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+}
+
+.ss-spike-chip.danger {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+.ss-spike-chip.warn {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef08a;
+}
+
+.ss-spike-chip.info {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.ss-spike-chip.fresh {
+  animation: spikePulse 1.8s ease-in-out infinite;
+}
+
+.ss-spike-new {
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  letter-spacing: 0.04em;
+}
+
+@keyframes spikePulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}
+
+.ss-spike-empty {
+  font-size: 10.5px;
+  color: var(--muted);
+  padding: 2px 0;
+}

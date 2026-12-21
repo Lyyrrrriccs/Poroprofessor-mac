@@ -384,10 +384,18 @@ class BuildAdvisor {
 
       const meta = this.getItemMeta(itemId);
       const slotIndex = typeof raw.slot === 'number' ? raw.slot : idx;
+      const hasLiveCost = Boolean(this.liveCatalog[itemId] && Number.isFinite(this.liveCatalog[itemId].cost));
+      const rawPrice = Number(raw.price);
+      const resolvedCost = hasLiveCost
+        ? meta.cost
+        : Number.isFinite(rawPrice) && rawPrice > 0
+          ? rawPrice
+          : meta.cost;
       const entry = {
         ...meta,
         id: itemId,
         name: raw.displayName || raw.name || meta.name,
+        cost: resolvedCost,
         count: raw.count || 1,
         slot: slotIndex
       };

@@ -13,6 +13,7 @@ const draftAdvisor = require('../src/draft_advisor');
 const wardAnalyzer = require('../src/ward_analyzer');
 const objectiveNotifier = require('../src/objective_notifier');
 const waveTimer = require('../src/wave_timer');
+const macroCoach = require('../src/macro_coach');
 const { parseChatLinesForEnemyPings } = require('../src/chat_ping_watcher');
 
 test('AccountStore: atomic save, settings deep-merge, HUD reset, LP dedupe & JSON/CSV backup', () => {
@@ -843,4 +844,188 @@ test('wave_timer: Season 2026 spawn, MinionsSpawning override, intervals, cannon
   // Mid Cannon #3 arrives at 90+24=114s -> at 80s (34s left) Mid 385MS is still PUSH_NOW
   const midFasterReturn = waveTimer.computeWaveTimer({ gameTime: 80, position: 'MIDDLE', moveSpeed: 385 });
   assert.equal(midFasterReturn.recallPhase, 'PUSH_NOW');
+});
+
+test('macro_coach: contest vs trade, plates & soul-point, lv6 & item spikes, roam window & dragon attribution', () => {
+  const { LcuConnector } = require('../src/lcu_connector');
+
+  // 1. DragonKill attribution (elemental vs Elder) & Soul-Point metadata
+  const players = [
+    { team: 'ORDER', riotId: 'AllyJgl#EUW', summonerName: 'AllyJgl', position: 'JUNGLE' },
+    { team: 'CHAOS', riotId: 'EnemyJgl#EUW', summonerName: 'EnemyJgl', position: 'JUNGLE' }
+  ];
+  const objs3 = LcuConnector.prototype.calculateObjectiveTimers(
+    [
+      { EventName: 'DragonKill', EventTime: 320, KillerName: 'AllyJgl#EUW', DragonType: 'Earth' },
+      { EventName: 'DragonKill', EventTime: 650, KillerName: 'AllyJgl', DragonType: 'Cloud' },
+      { EventName: 'DragonKill', EventTime: 980, KillerName: 'AllyJgl#EUW', DragonType: 'Fire' },
+      { EventName: 'DragonKill', EventTime: 1310, KillerName: 'EnemyJgl#EUW', DragonType: 'Ocean' },
+      { EventName: 'DragonKill', EventTime: 1640, KillerName: 'EnemyJgl#EUW', DragonType: 'Elder' }
+    ],
+    1700,
+    players
+  );
+  assert.equal(objs3.dragonKills.ORDER, 3);
+  assert.equal(objs3.dragonKills.CHAOS, 1, 'Elder must not count toward elemental Dragon count');
+  assert.equal(objs3.soulPoint.ORDER, true);
+  assert.equal(objs3.soulPoint.CHAOS, false);
+  assert.equal(objs3.soulPoint.soulClaimedBy, null);
+
+  const objs4 = LcuConnector.prototype.calculateObjectiveTimers(
+    [
+      { EventName: 'DragonKill', EventTime: 320, KillerName: 'AllyJgl#EUW', DragonType: 'Earth' },
+      { EventName: 'DragonKill', EventTime: 650, KillerName: 'AllyJgl#EUW', DragonType: 'Cloud' },
+      { EventName: 'DragonKill', EventTime: 980, KillerName: 'AllyJgl#EUW', DragonType: 'Fire' },
+      { EventName: 'DragonKill', EventTime: 1310, KillerName: 'AllyJgl#EUW', DragonType: 'Hextech' }
+    ],
+    1400,
+    players
+  );
+  assert.equal(objs4.soulPoint.soulClaimedBy, 'ORDER');
+
+  // 2. ARAM returns null
+  assert.equal(macroCoach.computeLiveMacroState({ gameTime: 400, gameMode: 'ARAM' }), null);
+
+  // 3. Contest FORCE (enemy JGL dead during live Dragon)
+  const makeTeam = (overrides = {}) => [
+    { championName: 'Garen', position: 'TOP', level: 10, isDead: false, respawnTimer: 0, items: [] },
+    { championName: 'Lee Sin', position: 'JUNGLE', level: 9, isDead: false, respawnTimer: 0, items: [], ...(overrides.JUNGLE || {}) },
+    { championName: 'Ahri', position: 'MIDDLE', level: 10, isDead: false, respawnTimer: 0, items: [], ...(overrides.MIDDLE || {}) },
+    { championName: 'Jinx', position: 'BOTTOM', level: 9, isDead: false, respawnTimer: 0, items: [], ...(overrides.BOTTOM || {}) },
+    { championName: 'Nautilus', position: 'UTILITY', level: 8, isDead: false, respawnTimer: 0, items: [], ...(overrides.UTILITY || {}) }
+  ];
+
+  const forceRes = macroCoach.computeObjectiveDecision({
+    gameTime: 720,
+    myTeamKey: 'ORDER',
+    allies: makeTeam(),
+    enemies: makeTeam({ JUNGLE: { isDead: true, respawnTimer: 25 } }),
+    objectives: { dragon: { status: 'ALIVE', remainingSec: 0 }, baron: { status: 'RESPAWNING', remainingSec: 480 }, dragonKills: { ORDER: 1, CHAOS: 1 } }
+  });
+  assert.equal(forceRes.action, 'FORCE');
+  assert.equal(forceRes.severity, 'force');
+  assert.ok(forceRes.title.includes('Gegner-JGL tot'));
+
+  // 4. Contest TRADE (ally JGL dead during live Dragon -> Top cross-map; 3v5 during Baron -> Bot cross-map)
+  const tradeJgl = macroCoach.computeObjectiveDecision({
+    gameTime: 720,
+    myTeamKey: 'ORDER',
+    allies: makeTeam({ JUNGLE: { isDead: true, respawnTimer: 22 } }),
+    enemies: makeTeam(),
+    objectives: { dragon: { status: 'ALIVE', remainingSec: 0 }, dragonKills: { ORDER: 0, CHAOS: 1 } }
+  });
+  assert.equal(tradeJgl.action, 'TRADE');
+  assert.ok(tradeJgl.crossMapTarget.includes('Top-Turm'));
+
+  const trade3v5 = macroCoach.computeObjectiveDecision({
+    gameTime: 1300,
+    myTeamKey: 'ORDER',
+    allies: makeTeam({ TOP: { isDead: true, respawnTimer: 30 }, MIDDLE: { isDead: true, respawnTimer: 20 } }).map((p) =>
+      p.position === 'TOP' || p.position === 'MIDDLE' ? { ...p, isDead: true, respawnTimer: 25 } : p
+    ),
+    enemies: makeTeam(),
+    objectives: { baron: { status: 'ALIVE', remainingSec: 0 }, dragon: { status: 'RESPAWNING', remainingSec: 120 }, dragonKills: { ORDER: 1, CHAOS: 2 } }
+  });
+  assert.equal(trade3v5.action, 'TRADE');
+  assert.ok(trade3v5.crossMapTarget.includes('Bot-Turm'));
+
+  // 5. Plates & Soul-Point states
+  const psUrgent = macroCoach.computePlatesAndSoul({
+    gameTime: 750,
+    myTeamKey: 'ORDER',
+    objectives: { dragonKills: { ORDER: 3, CHAOS: 1 } }
+  });
+  assert.equal(psUrgent.plates.active, true);
+  assert.equal(psUrgent.plates.urgent, true);
+  assert.equal(psUrgent.plates.remainingSec, 90);
+  assert.equal(psUrgent.soulStatus.state, 'MY_SOUL_POINT');
+
+  const psEnemySoul = macroCoach.computePlatesAndSoul({
+    gameTime: 860,
+    myTeamKey: 'ORDER',
+    objectives: { dragonKills: { ORDER: 1, CHAOS: 3 } }
+  });
+  assert.equal(psEnemySoul.plates.active, false);
+  assert.equal(psEnemySoul.soulStatus.state, 'ENEMY_SOUL_POINT');
+
+  const psElder = macroCoach.computePlatesAndSoul({
+    gameTime: 1600,
+    myTeamKey: 'ORDER',
+    objectives: { dragonKills: { ORDER: 4, CHAOS: 2 } }
+  });
+  assert.equal(psElder.soulStatus.state, 'ELDER');
+
+  // 6. Enemy Lv.6 + Tactical/Core item spikes (ignoring Boots & Support Quest)
+  const spikes = macroCoach.computeEnemySpikes({
+    gameTime: 620,
+    activePlayer: { championName: 'Ahri', position: 'MIDDLE', level: 5, items: [{ id: 3020, cost: 1100 }] },
+    allies: [],
+    enemies: [
+      {
+        championName: 'Nocturne',
+        position: 'JUNGLE',
+        level: 6,
+        items: [
+          { id: 3020, name: "Sorcerer's Shoes", cost: 1100 }, // ignored
+          { id: 3869, name: 'Celestial Opposition', cost: 400 }, // ignored
+          { id: 3123, name: "Executioner's Calling", cost: 800 }, // Anti-Heal tactical
+          { id: 6692, name: 'Eclipse', cost: 2900 } // Core item
+        ]
+      },
+      {
+        championName: 'Syndra',
+        position: 'MIDDLE',
+        level: 6,
+        items: [
+          { id: 3157, name: "Zhonya's Hourglass", cost: 3250 }, // Stasis tactical + core
+          { id: 3140, name: 'Quicksilver Sash', cost: 1300 } // QSS tactical
+        ]
+      }
+    ]
+  });
+  assert.equal(spikes.myCompletedCount, 0);
+  assert.ok(spikes.lv6Spikes.some((s) => s.championName === 'Nocturne' && s.isHighImpactUlt && s.isLevelAdvantage));
+  assert.ok(spikes.itemSpikes.some((s) => s.championName === 'Syndra' && s.tag === 'STASIS'));
+  assert.ok(spikes.itemSpikes.some((s) => s.championName === 'Syndra' && s.tag === 'CLEANSE'));
+  assert.ok(spikes.itemSpikes.some((s) => s.championName === 'Nocturne' && s.tag === 'ANTI_HEAL'));
+  assert.ok(spikes.itemSpikes.some((s) => s.championName === 'Nocturne' && s.type === 'CORE' && s.itemDiff === 1));
+  assert.ok(!spikes.itemSpikes.some((s) => s.latestItemName && s.latestItemName.includes('Shoes')));
+  assert.ok(!spikes.itemSpikes.some((s) => s.latestItemName && s.latestItemName.includes('Celestial')));
+
+  // 7. Roam & Deep-Ward window
+  assert.equal(macroCoach.computeRoamWindow({ gameTime: 100, position: 'UTILITY', waveTimer: { recallPhase: 'RECALL_NOW' } }), null);
+  assert.equal(macroCoach.computeRoamWindow({ gameTime: 1600, position: 'UTILITY', waveTimer: { recallPhase: 'RECALL_NOW' } }), null);
+
+  const roamOpen = macroCoach.computeRoamWindow({
+    gameTime: 400,
+    position: 'UTILITY',
+    waveTimer: { recallPhase: 'RECALL_NOW', nextCannonArriveInSec: 20, nextLaneInSec: 20 }
+  });
+  assert.equal(roamOpen.state, 'OPEN');
+  assert.equal(roamOpen.severity, 'good');
+  assert.ok(roamOpen.tip.includes('Mid-Roam'));
+
+  const roamStay = macroCoach.computeRoamWindow({
+    gameTime: 420,
+    position: 'UTILITY',
+    waveTimer: { recallPhase: 'HOLD_CANNON', nextCannonArriveInSec: 30, nextLaneInSec: 12 }
+  });
+  assert.equal(roamStay.state, 'STAY');
+  assert.equal(roamStay.severity, 'danger');
+
+  const roamShort = macroCoach.computeRoamWindow({
+    gameTime: 450,
+    position: 'MIDDLE',
+    waveTimer: { recallPhase: 'NORMAL', nextLaneInSec: 19, nextCannonArriveInSec: 50 }
+  });
+  assert.equal(roamShort.state, 'SHORT');
+  assert.equal(roamShort.severity, 'info');
+
+  const roamReturn = macroCoach.computeRoamWindow({
+    gameTime: 455,
+    position: 'UTILITY',
+    waveTimer: { recallPhase: 'NORMAL', nextLaneInSec: 10, nextCannonArriveInSec: 40 }
+  });
+  assert.equal(roamReturn.state, 'RETURN');
+  assert.equal(roamReturn.severity, 'warn');
 });

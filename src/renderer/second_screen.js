@@ -20,6 +20,7 @@ let oledStep = 0;
 let lastChimedAlertKey = null;
 let lastPingText = '';
 let lastPingUntil = 0;
+const seenSpikeKeys = new Map(); // key -> timestamp ms when first detected
 
 const OLED_ORBIT = [
   [0, 0], [3, -2], [6, 0], [5, 3], [2, 5], [-2, 5],
@@ -486,6 +487,132 @@ function renderWavePanel(state) {
       })
       .join('');
   }
+
+  renderRoamBar(state, w);
+}
+
+function renderRoamBar(state, w) {
+  const roamBar = document.getElementById('ssRoamBar');
+  const badgeEl = document.getElementById('ssRoamBadge');
+  const tipEl = document.getElementById('ssRoamTip');
+  if (!roamBar || !badgeEl || !tipEl) return;
+
+  const rw = state?.macroCoach?.roamWindow;
+  if (!rw) {
+    roamBar.classList.add('hidden');
+    return;
+  }
+
+  roamBar.classList.remove('hidden');
+  roamBar.className = `ss-roam-bar ${rw.severity || 'neutral'}`;
+
+  let badge = rw.badge || '🏃 ROAM-FENSTER';
+  let tip = rw.tip || '—';
+
+  // Smooth 1s ticking & lane-override alignment
+  if (rw.state === 'OPEN' && w) {
+    const winSec = Math.max(18, Math.min(38, (Number(w.nextCannonArriveInSec) || 24) + 6));
+    badge = `🏃 ROAM / DEEP-WARD (~${winSec}s)`;
+  } else if (rw.state === 'SHORT' && w) {
+    const nextSec = Math.max(0, Math.round(Number(w.nextLaneInSec) || 0));
+    badge = `👁️ KURZES FENSTER (~${nextSec}s)`;
+  } else if (rw.state === 'RETURN' && w) {
+    const nextSec = Math.max(0, Math.round(Number(w.nextLaneInSec) || 0));
+    badge = `↩️ ZURÜCK IN ${nextSec}s`;
+    tip = String(tip).replace(/in \d+s/, `in ${nextSec}s`);
+  }
+
+  badgeEl.textContent = badge;
+  tipEl.textContent = tip;
+}
+
+function escapeHtmlText(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderMacroCoachPanel(state, elapsedSec = 0) {
+  const panel = document.getElementById('ssMacroPanel');
+  if (!panel) return;
+
+  const mc = state?.macroCoach;
+  if (!mc) {
+    panel.classList.add('hidden');
+    return;
+  }
+
+  panel.classList.remove('hidden');
+  const oc = mc.objectiveCall || {};
+  const soul = mc.soulStatus || {};
+  const plates = mc.plates || {};
+  const spikes = mc.enemySpikes || {};
+
+  // Header Pills
+  const countPill = document.getElementById('ssMacroCountPill');
+  if (countPill) {
+    const aAlive = oc.alliesAlive ?? 5;
+    const eAlive = oc.enemiesAlive ?? 5;
+    countPill.textContent = `${aAlive}v${eAlive}`;
+    countPill.className = 'ss-macro-pill' + (aAlive > eAlive ? ' force' : aAlive < eAlive ? ' trade' : '');
+  }
+
+  const dragonPill = document.getElementById('ssMacroDragonPill');
+  if (dragonPill) {
+    if (soul.badge) {
+      dragonPill.textContent = soul.badge;
+      dragonPill.className = `ss-macro-pill soul ${soul.severity === 'danger' ? 'danger' : ''}`.trim();
+    } else {
+      dragonPill.textContent = `🐉 ${soul.myDragons ?? 0}–${soul.enemyDragons ?? 0}`;
+      dragonPill.className = 'ss-macro-pill';
+    }
+  }
+
+  const platesPill = document.getElementById('ssMacroPlatesPill');
+  if (platesPill) {
+    const livePlatesRem = plates.active ? Math.max(0, Math.ceil((Number(plates.remainingSec) || 0) - elapsedSec)) : 0;
+    if (plates.active && livePlatesRem > 0) {
+      platesPill.classList.remove('hidden');
+      platesPill.textContent = `🏰 Plates ${fmtMMSS(livePlatesRem)}`;
+      platesPill.className = 'ss-macro-pill plates' + (livePlatesRem <= 150 ? ' urgent' : '');
+    } else {
+      platesPill.classList.add('hidden');
+    }
+  }
+
+  // Contest vs. Trade callout
+  const callBox = document.getElementById('ssMacroCallBox');
+  if (callBox) callBox.className = `ss-macro-call ${oc.severity || 'even'}`;
+  const titleEl = document.getElementById('ssMacroCallTitle');
+  const detailEl = document.getElementById('ssMacroCallDetail');
+  if (titleEl) titleEl.textContent = oc.title || '—';
+  if (detailEl) detailEl.textContent = oc.detail || '—';
+
+  // Enemy Power-Spikes
+  const spikesBox = document.getElementById('ssMacroSpikesBox');
+  if (spikesBox) {
+    const now = Date.now();
+    const alerts = Array.isArray(spikes.alerts) ? spikes.alerts : [];
+    if (alerts.length === 0) {
+      spikesBox.innerHTML = '<div class="ss-spike-empty">Keine kritischen Gegner-Spikes (Lv.6 / Core-Items / Zhonya\'s / Anti-Heal) erkannt.</div>';
+    } else {
+      spikesBox.innerHTML = alerts
+        .map((a) => {
+          const key = a.key || a.label;
+          if (key && !seenSpikeKeys.has(key)) {
+            seenSpikeKeys.set(key, now);
+          }
+          const firstSeen = key ? (seenSpikeKeys.get(key) || now) : now;
+          const isFresh = now - firstSeen < 45000;
+          const sev = a.severity || 'info';
+          const freshTag = isFresh ? '<span class="ss-spike-new">NEU</span>' : '';
+          return `<span class="ss-spike-chip ${sev}${isFresh ? ' fresh' : ''}">${freshTag}${escapeHtmlText(a.label)}</span>`;
+        })
+        .join('');
+    }
+  }
 }
 
 function renderInGame(state) {
@@ -497,8 +624,12 @@ function renderInGame(state) {
   document.getElementById('ssClock').textContent = fmtMMSS(state.gameTime || 0);
   updateTabOcrButton(state.autoPingStatus);
   renderOcrDebug(state);
+  if ((Number(state.gameTime) || 0) < 30) {
+    seenSpikeKeys.clear();
+  }
   renderWardBanner(state.wardBaseAlert);
   renderWavePanel(state);
+  renderMacroCoachPanel(state, 0);
   renderActiveTimersStrip();
   renderEnemyCards(state);
 
@@ -612,15 +743,20 @@ function renderWaiting(state) {
 // Smooth 1-second timer tick for crisp countdowns even between 2s LCU polls
 setInterval(() => {
   if (latestState && latestState.phase === 'InProgress') {
+    const elapsed = lastStateReceivedAt ? Math.min(3, Math.max(0, (Date.now() - lastStateReceivedAt) / 1000)) : 0;
     renderActiveTimersStrip();
     renderEnemyCards(latestState);
     updateBuffTimersUi();
     renderWavePanel(latestState);
+    renderMacroCoachPanel(latestState, elapsed);
   }
 }, 1000);
 
 // Events from main process
 window.poromac.onLeagueStateUpdate((state) => {
+  if (state.phase !== 'InProgress') {
+    seenSpikeKeys.clear();
+  }
   latestState = state;
   lastStateReceivedAt = Date.now();
   if (state.phase === 'InProgress') {

@@ -10,6 +10,7 @@ const draftAdvisor = require('./draft_advisor');
 const wardAnalyzer = require('./ward_analyzer');
 const objectiveNotifier = require('./objective_notifier');
 const waveTimer = require('./wave_timer');
+const macroCoach = require('./macro_coach');
 
 const httpsAgent = new https.Agent({
   rejectUnauthorized: false
@@ -653,7 +654,7 @@ class LcuConnector {
     const kdaRatio = Number(((scores.kills + scores.assists) / Math.max(1, scores.deaths)).toFixed(2));
 
     // Calculate Objective Timers from Live Events
-    const objectives = this.calculateObjectiveTimers(events, gameTime);
+    const objectives = this.calculateObjectiveTimers(events, gameTime, allPlayers);
 
     // Trigger non-blocking cached scouting for all 10 players (allies + enemies)
     this.ensureLiveScouting(allPlayers);
@@ -759,6 +760,19 @@ class LcuConnector {
       moveSpeed: liveMoveSpeed,
       hasTeleport
     });
+    const macroData = macroCoach.computeLiveMacroState({
+      gameTime,
+      gameMode: allData?.gameData?.gameMode || 'CLASSIC',
+      myTeamKey,
+      teams: { ORDER: orderTeam, CHAOS: chaosTeam },
+      activePlayer: {
+        ...activePlayerObj,
+        items: this.buildAdvisor.normalizePlayerInventory(myItemsRaw).ownedList
+      },
+      objectives,
+      waveTimer: waveData,
+      events
+    });
 
     return {
       phase: 'InProgress',
@@ -769,6 +783,7 @@ class LcuConnector {
       laneDiff,
       wardBaseAlert,
       waveTimer: waveData,
+      macroCoach: macroData,
       activePlayer: activePlayerObj,
       buildAnalysis,
       objectives,
@@ -890,11 +905,26 @@ class LcuConnector {
     };
   }
 
-  calculateObjectiveTimers(events, gameTime) {
+  calculateObjectiveTimers(events, gameTime, allPlayers = []) {
     // Dragon: spawns at 5:00 (300s), respawns 5:00 (300s) after kill
     // Voidgrubs (Horde): spawns at 6:00 (360s), respawns 4:00 (240s) once, despawns at 13:45 (825s)
     // Rift Herald: spawns at 14:00 (840s), despawns at 19:45 (1185s)
     // Baron: spawns at 20:00 (1200s), respawns 6:00 (360s) after kill
+    const playerTeamMap = {};
+    for (const p of Array.isArray(allPlayers) ? allPlayers : []) {
+      if (!p) continue;
+      const team = p.team === 'CHAOS' ? 'CHAOS' : p.team === 'ORDER' ? 'ORDER' : null;
+      if (!team) continue;
+      const candidates = [p.riotId, p.summonerName, p.riotIdGameName];
+      for (const raw of candidates) {
+        const lower = String(raw || '').trim().toLowerCase();
+        if (!lower) continue;
+        playerTeamMap[lower] = team;
+        const base = lower.split('#')[0].trim();
+        if (base) playerTeamMap[base] = team;
+      }
+    }
+
     let lastDragonKill = null;
     let dragonKillsOrder = 0;
     let dragonKillsChaos = 0;
@@ -902,9 +932,16 @@ class LcuConnector {
     let lastHeraldKill = null;
     let lastHordeKill = null;
 
-    for (const ev of events) {
+    for (const ev of Array.isArray(events) ? events : []) {
       if (ev.EventName === 'DragonKill') {
         lastDragonKill = ev.EventTime;
+        const isElder = String(ev.DragonType || '').toLowerCase() === 'elder';
+        if (!isElder) {
+          const killer = String(ev.KillerName || '').trim().toLowerCase();
+          const killerTeam = playerTeamMap[killer] || playerTeamMap[killer.split('#')[0].trim()] || null;
+          if (killerTeam === 'ORDER') dragonKillsOrder++;
+          else if (killerTeam === 'CHAOS') dragonKillsChaos++;
+        }
       } else if (ev.EventName === 'BaronKill') {
         lastBaronKill = ev.EventTime;
       } else if (ev.EventName === 'HeraldKill') {
@@ -913,6 +950,8 @@ class LcuConnector {
         lastHordeKill = ev.EventTime;
       }
     }
+
+    const soulClaimedBy = dragonKillsOrder >= 4 ? 'ORDER' : (dragonKillsChaos >= 4 ? 'CHAOS' : null);
 
     // 1. Dragon
     const dragonNextSpawn = lastDragonKill !== null ? lastDragonKill + 300 : 300;
@@ -964,7 +1003,16 @@ class LcuConnector {
         status: baronRemaining === 0 ? 'ALIVE' : 'RESPAWNING',
         remainingSec: baronRemaining
       },
-      topPit: pitObj
+      topPit: pitObj,
+      dragonKills: {
+        ORDER: dragonKillsOrder,
+        CHAOS: dragonKillsChaos
+      },
+      soulPoint: {
+        ORDER: dragonKillsOrder === 3 && dragonKillsChaos < 4,
+        CHAOS: dragonKillsChaos === 3 && dragonKillsOrder < 4,
+        soulClaimedBy
+      }
     };
   }
 
