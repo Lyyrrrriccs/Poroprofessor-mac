@@ -1100,6 +1100,11 @@ html, body {
   gap: 12px;
   min-height: 0;
   overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ss-right-col > .ss-panel {
+  flex-shrink: 0;
 }
 
 .ss-objectives-grid {

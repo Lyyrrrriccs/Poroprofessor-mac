@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoroMac — Dein High-Elo Co-Pilot für League of Legends (macOS &amp; Windows)</title>
+  <meta name="description" content="PoroMac ist ein schlankes, 100 % Riot-konformes League of Legends Dashboard &amp; Overlay für macOS &amp; Windows — mit 2.-Bildschirm Companion, Live-Macro-Coach, Season-2026-Wave-Timer, TAB-Klick Summoner-Tracking, Ward-Analyse und optionalem AI-Coach." />
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Background Ambience -->
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+
+  <!-- Sticky Navbar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="nav-brand" href="#top">
+        <img src="assets/icon.png" alt="PoroMac Logo" class="nav-logo" />
+        <span class="nav-title">PoroMac</span>
+        <span class="nav-ver">v0.3.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Hauptnavigation">
+        <a href="#showcase">Showcase</a>
+        <a href="#features">Features</a>
+        <a href="#macro">Macro Coach</a>
+        <a href="#sicherheit">Sicherheit</a>
+        <a href="#installation">Installation</a>
+      </nav>
+      <div class="nav-ctas">
+        <a class="btn btn-ghost" href="https://github.com/Lyyrrrriccs/Poroprofessor-mac" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-primary" href="https://github.com/Lyyrrrriccs/Poroprofessor-mac/releases/latest" target="_blank" rel="noopener">⬇ Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-pills">
+          <span class="pill pill-gold">v0.3.0 Release</span>
+          <span class="pill">macOS (Apple Silicon &amp; Intel)</span>
+          <span class="pill">Windows</span>
+          <span class="pill pill-green">100 % Riot-konform</span>
+          <span class="pill">Open Source</span>
+        </div>
+
+        <h1 class="hero-title">
+          Dein High-Elo Co-Pilot für<br />
+          <span class="gradient-text">League of Legends</span>
+        </h1>
+
+        <p class="hero-sub">
+          Optimiert für den <strong>2. Bildschirm</strong> — ohne Bloat, ohne Overwolf und ohne Memory-Reading.
+          Von Champ-Select-Scouting &amp; 1-Klick-Runen über Live-Macro-Coach, Season-2026-Wave-Timer und
+          TAB-Klick Summoner-Tracking bis zur interaktiven Ward-Placement-Analyse.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="https://github.com/Lyyrrrriccs/Poroprofessor-mac/releases/latest" target="_blank" rel="noopener">
+            ⬇ Download für macOS &amp; Windows
+          </a>
+          <a class="btn btn-secondary btn-lg" href="#showcase">
+            📸 Live-Screenshots ansehen
+          </a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/Lyyrrrriccs/Poroprofessor-mac" target="_blank" rel="noopener">
+            ⭐ Repository auf GitHub
+          </a>
+        </div>
+
+        <div class="hero-stats">
+          <div class="hstat"><strong>100 %</strong><span>Lokal &amp; Riot-konform</span></div>
+          <div class="hstat"><strong>0</strong><span>In-Game Injections</span></div>
+          <div class="hstat"><strong>24/7</strong><span>OLED Pixel-Shift Schutz</span></div>
+          <div class="hstat"><strong>13/13</strong><span>Tests grün</span></div>
+        </div>
+
+        <div class="hero-frame reveal">
+          <div class="frame-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <span class="frame-label">PoroMac — 2. Bildschirm Live Companion (In-Game)</span>
+          </div>
+          <img
+            src="screenshots/second-screen-ingame.png"
+            alt="PoroMac 2. Bildschirm Live Companion mit Objective Ward-Base Notifier, Wave-Timer, Live Macro Coach und Gegner Summoner Spells"
+            class="zoomable"
+            data-index="0"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Screenshot Showcase -->
+    <section id="showcase" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-tag">LIVE-EINBLICKE</span>
+          <h2>Echte Screenshots direkt aus PoroMac</h2>
+          <p>Wechsle zwischen allen Ansichten — ein Klick auf einen Screenshot öffnet die Vollbild-Lupe.</p>
+        </div>
+
+        <div class="showcase-tabs reveal" role="tablist" aria-label="Screenshot-Ansichten">
+          <button type="button" class="stab active" data-shot="0" role="tab" aria-selected="true">🖥️ 2. Bildschirm In-Game</button>
+          <button type="button" class="stab" data-shot="1" role="tab" aria-selected="false">🛡️ Build Advisor</button>
+          <button type="button" class="stab" data-shot="2" role="tab" aria-selected="false">⚔️ Lobby &amp; Champ Select</button>
+          <button type="button" class="stab" data-shot="3" role="tab" aria-selected="false">⚡ In-Game Clickpad</button>
+          <button type="button" class="stab" data-shot="4" role="tab" aria-selected="false">👁️ Ward-Analyse</button>
+          <button type="button" class="stab" data-shot="5" role="tab" aria-selected="false">👤 Accounts Hub</button>
+        </div>
+
+        <div class="showcase-card reveal">
+          <div class="showcase-img-wrap">
+            <img id="showcaseImg" src="screenshots/second-screen-ingame.png" alt="PoroMac Screenshot" class="zoomable" data-index="0" />
+            <span class="zoom-hint">🔍 Klicken zum Vergrößern</span>
+          </div>
+          <div class="showcase-info">
+            <span class="sc-badge" id="showcaseBadge">LIVE IN-GAME</span>
+            <h3 id="showcaseTitle">2. Bildschirm Live Companion</h3>
+            <p id="showcaseDesc">
+              Alle spielentscheidenden Informationen auf einem ruhigen, OLED-freundlichen Dashboard auf deinem zweiten Monitor — in unter einer halben Sekunde erfassbar.
+            </p>
+            <ul id="showcaseBullets" class="sc-bullets">
+              <li>Objective Ward-Base Notifier mit Gold-/Control-Ward-Check &amp; 3 Top-Spots</li>
+              <li>Season-2026-Wave-Timer inkl. Homeguard-Rückweg &amp; Roam-Fenster</li>
+              <li>Live Macro Coach (Contest vs. Trade, Plates, Soul-Point, Spikes)</li>
+              <li>5 riesige Gegner Summoner Spell Cards mit TAB-Klick Sync &amp; Auto-Copy</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- All Features Grouped by Phase -->
+    <section id="features" class="section section-alt">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-tag">ALLE FEATURES</span>
+          <h2>Von der Champ Select bis zur Post-Game-Analyse</h2>
+          <p>Jede Spielphase schaltet automatisch um — Lobby-Infos verschwinden beim Spielstart sofort.</p>
+        </div>
+
+        <div class="phase-grid">
+          <!-- Phase 1: Lobby & Champ Select -->
+          <article class="phase-card reveal">
+            <div class="phase-head">
+              <span class="phase-num">01</span>
+              <div>
+                <span class="phase-label">LOBBY &amp; CHAMP SELECT</span>
+                <h3>Scouting, Draft &amp; Runen</h3>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li><strong>Team Scouting:</strong> Ranks, LP, Winrates, KDA der letzten Spiele sowie Tags wie <em>OTP</em>, <em>Hot Streak</em>, <em>Cold Streak</em> oder <em>Vision King</em>.</li>
+              <li><strong>Draft Advisor:</strong> Top 3 Counter- und Top 3 Synergy-Picks mit Fit-Score, Schadensprofil, Team-Warnungen &amp; Rollen-Umschalter.</li>
+              <li><strong>1-Klick Runen &amp; Spells:</strong> Passende Runenseite, Summoner Spells, Skill-Order &amp; Ban-Empfehlungen direkt in den League Client importieren.</li>
+              <li><strong>On-Demand AI Coach:</strong> Auf Klick <em>AI Picks &amp; Synergy</em> oder <em>Counter-Runen</em> (Google Gemini, OpenAI oder 100 % lokales Ollama) — inkl. direktem Runen-Import.</li>
+            </ul>
+          </article>
+
+          <!-- Phase 2: In-Game -->
+          <article class="phase-card featured reveal">
+            <div class="phase-head">
+              <span class="phase-num">02</span>
+              <div>
+                <span class="phase-label">LIVE IN-GAME (PORT 2999)</span>
+                <h3>2. Bildschirm &amp; Clickpad</h3>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li><strong>Summoner Spell Tracking:</strong> Ingame <code>TAB</code> + Klick auf gegnerischen Spell (Apple Vision OCR) oder Klick im separaten, frei skalierbaren <strong>In-Game Clickpad</strong> — mit nativem Swift-Refocus ohne Raustabben.</li>
+              <li><strong>Riot-sicheres Auto-Copy:</strong> Kopiert aktive Cooldowns mit In-Game-Timestamp automatisch in die Zwischenablage (im Chat einfach <code>Enter → ⌘V → Enter</code>).</li>
+              <li><strong>Smart Build Advisor:</strong> Direkt unter den Summoner-Timern — Gegner AD/AP-Split, Threat-Alerts, 6+1 Inventar, Recall-Gold-Check &amp; nächste Items/Komponenten.</li>
+              <li><strong>Objective Ward-Base Notifier:</strong> Warnt 90s vor Dragon, Voidgrubs, Herald &amp; Baron mit Gold-/Control-Ward-Check, 3 Ward-Spots &amp; optionalem Signalton.</li>
+              <li><strong>OLED Burn-in Schutz:</strong> Sanftes automatisches Pixel-Shift auf 2. Bildschirm &amp; Clickpad.</li>
+            </ul>
+          </article>
+
+          <!-- Phase 3: Post-Game & Accounts Hub -->
+          <article class="phase-card reveal">
+            <div class="phase-head">
+              <span class="phase-num">03</span>
+              <div>
+                <span class="phase-label">POST-GAME &amp; ACCOUNTS HUB</span>
+                <h3>Ward-Analyse &amp; Archiv</h3>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li><strong>Interaktive Ward-Analyse:</strong> Jeder einzelne Ward auf der Summoner's-Rift-Minimap mit Score, Feedback &amp; gestricheltem Pfeil zum <em>★ Besseren Spot</em> (optionales Match-V5-Timeline-Upgrade).</li>
+              <li><strong>Multi-Account-Archiv:</strong> Mehrere Accounts dauerhaft lokal speichern — Solo/Duo &amp; Flex getrennt, Filter nach Season, Jahr, Monat, Rolle &amp; Champion.</li>
+              <li><strong>Langzeit-Analytics:</strong> Rollenverteilung (%), LP-Verlauf, Stack-Pace-Benchmarks (z. B. Senna/Smolder/Nasus), Duo-Synergie sowie CSV- &amp; JSON-Backup.</li>
+              <li><strong>Native Replays &amp; Ranked AI:</strong> Lädt echte Riot <code>.rofl</code> Replays (kein Recording). AI-Analysen sind strikt auf <em>Ranked Solo/Duo &amp; Flex</em> begrenzt.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Highlight: Live Macro Coach & Wave Timer -->
+    <section id="macro" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-tag">HIGH-ELO MAKRO-HILFEN</span>
+          <h2>Die 4 größten LP-Hebel — automatisch live berechnet</h2>
+          <p>Alle Berechnungen laufen lokal und in Echtzeit aus Riots offizieller Live Client Data API (Port 2999).</p>
+        </div>
+
+        <div class="macro-grid">
+          <div class="macro-card reveal">
+            <div class="macro-ico">🎯</div>
+            <h3>Contest vs. Cross-Map Trade</h3>
+            <p>Kombiniert lebende/tote Spieler, Jungler-Respawns &amp; Drachen-Counts. Meldet sofort <strong>FREE DRAGON / BARON</strong> bei Gegner-JGL-Tod oder rät bei Unterzahl zu <strong>Top-/Bot-Turm, Plates &amp; Gegner-Jungle</strong>.</p>
+          </div>
+          <div class="macro-card reveal">
+            <div class="macro-ico">🏰</div>
+            <h3>Plates (14:00) &amp; Soul-Point</h3>
+            <p>Live-Countdown bis die Turret-Plates bei <strong>14:00</strong> fallen (ab 11:30 hervorgehoben) sowie automatische <strong>Soul-Point- &amp; Elder-Dragon-Badges</strong> durch exakte <code>DragonKill</code>-Zuordnung pro Team.</p>
+          </div>
+          <div class="macro-card reveal">
+            <div class="macro-ico">⚠️</div>
+            <h3>Gegner Power-Spike-Notifier</h3>
+            <p>Erkennt <strong>Lv.-6-Spikes</strong> (inkl. globaler/starker Ults wie Nocturne, Shen, Karthus, Nautilus), fertige <strong>Core-Items</strong> mit Item-Differenz (<code>+1 Item</code>) sowie <strong>Zhonya's, GA, QSS, Banshee's &amp; Anti-Heal</strong>.</p>
+          </div>
+          <div class="macro-card reveal">
+            <div class="macro-ico">🌊</div>
+            <h3>Season-2026-Wave &amp; Roam-Fenster</h3>
+            <p>Kalibriert über <code>MinionsSpawning</code> (0:30), Mid (24s) vs. Side (32s), Live-<code>moveSpeed</code> &amp; permanenten <strong>Homeguard / Homeguard+</strong> ab 14:00. Zeigt exakte <strong>Recall- &amp; Roam-/Deep-Ward-Fenster</strong> für Support &amp; Mid.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Riot Compliance & Privacy -->
+    <section id="sicherheit" class="section section-alt">
+      <div class="container">
+        <div class="compliance-box reveal">
+          <div class="comp-left">
+            <span class="section-tag">100 % RIOT-KONFORM &amp; LOKAL</span>
+            <h2>Kein Bannrisiko. Kein Overwolf. Keine Cloud-Pflicht.</h2>
+            <p>
+              PoroMac nutzt ausschließlich Riots offizielle lokale Schnittstellen (<strong>LCU API</strong> &amp; <strong>Live Client Data API auf Port 2999</strong>) — mit exakt demselben Fog-of-War-Stand wie dein In-Game-<code>TAB</code>-Scoreboard.
+            </p>
+            <div class="comp-badges">
+              <span class="cbadge ok">✓ Offizielle lokale Riot APIs</span>
+              <span class="cbadge ok">✓ Kein Memory-Reading / Injection</span>
+              <span class="cbadge ok">✓ Kein Auto-Typing im Chat</span>
+              <span class="cbadge ok">✓ Keine Telemetrie oder Ads</span>
+            </div>
+          </div>
+          <div class="comp-right">
+            <div class="comp-note">
+              <strong>Was ist mit dem optionalen Riot API Key?</strong>
+              <p>Für das Live-Dashboard, Scouting &amp; Macro-Coach brauchst du <strong>keinen</strong> Key. Nur für die nachträgliche <em>Match-V5 Ward-Position-Timeline</em> (weil der lokale Client einzelne <code>WARD_PLACED</code>-Events kürzt) kannst du optional deinen eigenen Key im Hub speichern.</p>
+            </div>
+            <div class="comp-note">
+              <strong>Wie funktioniert das macOS Anti-Tab-Out?</strong>
+              <p>Der native Swift-Helper <code>poromac-focus-lol</code> gibt den Fokus nach jedem Klick auf das Summoner Clickpad direkt an den League GameClient zurück — ohne simulierte Tastatureingaben.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Installation & Hotkeys -->
+    <section id="installation" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-tag">DOWNLOAD &amp; SETUP</span>
+          <h2>In 2 Minuten startklar</h2>
+          <p>Fertige Releases für macOS &amp; Windows — oder direkt aus dem Source-Code bauen.</p>
+        </div>
+
+        <div class="install-grid">
+          <div class="install-card reveal">
+            <h3>🍎 macOS</h3>
+            <p>Apple Silicon (<code>arm64</code>) &amp; Intel (<code>x64</code>) als <code>.dmg</code> oder <code>.zip</code>. Enthält den nativen Apple Vision OCR Helper &amp; Swift Refocus Helper.</p>
+            <a class="btn btn-primary full" href="https://github.com/Lyyrrrriccs/Poroprofessor-mac/releases/latest" target="_blank" rel="noopener">⬇ Neuestes macOS Release</a>
+            <small class="hint">Tipp: League in <strong>Borderless / Rahmenlos</strong> stellen. Für TAB-Klick OCR optional Bildschirmaufnahme unter macOS-Einstellungen erlauben.</small>
+          </div>
+
+          <div class="install-card reveal">
+            <h3>🪟 Windows</h3>
+            <p>Fertiger NSIS-Installer (<code>setup.exe</code>) sowie portable Einzeldatei (<code>portable.exe</code>) für 64-Bit-Windows.</p>
+            <a class="btn btn-secondary full" href="https://github.com/Lyyrrrriccs/Poroprofessor-mac/releases/latest" target="_blank" rel="noopener">⬇ Neuestes Windows Release</a>
+            <small class="hint">Läuft parallel zum League Client &amp; Live-Game ohne zusätzliche Runtimes.</small>
+          </div>
+
+          <div class="install-card code-card reveal">
+            <h3>🛠️ Selbst bauen (macOS)</h3>
+            <p>Nur Node.js 20+ (und Xcode Command Line Tools für die Swift-Helper) nötig:</p>
+            <div class="code-box">
+              <pre><code id="buildCode">git clone https://github.com/Lyyrrrriccs/Poroprofessor-mac.git
+cd Poroprofessor-mac
+npm install
+npm test
+npm run build:mac</code></pre>
+              <button type="button" class="copy-btn" data-copy="buildCode" title="Befehle kopieren">Kopieren</button>
+            </div>
+            <small class="hint">Erzeugt <code>dist/PoroMac.app</code> und führt alle 13 Unit-Tests aus.</small>
+          </div>
+        </div>
+
+        <!-- Hotkeys -->
+        <div class="hotkeys-card reveal">
+          <h3>⌨️ Standard-Hotkeys (in den Einstellungen anpassbar)</h3>
+          <div class="hotkeys-grid">
+            <div class="hk-item"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>2</kbd><span>2. Bildschirm Dashboard öffnen / schließen</span></div>
+            <div class="hk-item"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>S</kbd><span>In-Game Summoner Clickpad ein / aus</span></div>
+            <div class="hk-item"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>P</kbd><span>Accounts &amp; Stats Hub öffnen</span></div>
+            <div class="hk-item"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>O</kbd><span>Monitor-1-Overlay manuell ein / aus</span></div>
+            <div class="hk-item"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>L</kbd><span>Click-Through sperren / entsperren</span></div>
+            <div class="hk-item"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>M</kbd><span>Overlay auf nächsten Monitor schieben</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="PoroMac" />
+        <div>
+          <strong>PoroMac v0.3.0</strong>
+          <span>Open-Source League of Legends Companion für macOS &amp; Windows</span>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/Lyyrrrriccs/Poroprofessor-mac" target="_blank" rel="noopener">GitHub Repo</a>
+        <a href="https://github.com/Lyyrrrriccs/Poroprofessor-mac/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/Lyyrrrriccs/Poroprofessor-mac/issues" target="_blank" rel="noopener">Issues &amp; Feedback</a>
+      </div>
+    </div>
+    <div class="container disclaimer">
+      PoroMac isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot Vollbildansicht">
+    <button type="button" class="lb-close" id="lbClose" aria-label="Schließen">✕</button>
+    <button type="button" class="lb-nav lb-prev" id="lbPrev" aria-label="Vorheriger Screenshot">‹</button>
+    <figure class="lb-figure">
+      <img id="lbImg" src="" alt="" />
+      <figcaption id="lbCaption"></figcaption>
+    </figure>
+    <button type="button" class="lb-nav lb-next" id="lbNext" aria-label="Nächster Screenshot">›</button>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

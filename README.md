@@ -1,35 +1,57 @@
-# ❄️ PoroMac Overlay
+# ❄️ PoroMac Overlay & 2nd Screen Companion (v0.3.0)
 
-Ein natives, transparentes **League of Legends Overlay für macOS** (im Stil von Porofessor) auf Basis von Electron, der lokalen **LCU API** und der **Live Client Data API (Port 2999)** – komplett ohne externen Riot API-Key nutzbar.
+Ein natives, **100 % Riot-konformes League of Legends Dashboard & Overlay für macOS & Windows** — optimiert für den **2. Bildschirm**, ohne Overwolf, ohne Memory-Reading und komplett ohne externen Riot API-Key live nutzbar.
 
-## ✨ Features
+🌐 **GitHub Page & Feature-Tour:** [lyyrrrriccs.github.io/Poroprofessor-mac](https://lyyrrrriccs.github.io/Poroprofessor-mac/)  
+⬇️ **Releases (macOS & Windows):** [Letztes Release herunterladen](https://github.com/Lyyrrrriccs/Poroprofessor-mac/releases/latest)
 
-- **🔍 Champ Select Scouting (Linke Seitenleiste):**
-  - Erkennt automatisch den laufenden `LeagueClientUx`-Prozess auf macOS.
-  - Zeigt Ränge, LP, Winrates, KDA der letzten 10 Spiele und smarte Porofessor-Tags (*"OTP"*, *"Hot Streak"*, *"Cold Streak"*, *"First Time"*, *"Smurf / High WR"*).
-- **🐉 Jungle & Epic Objective Tracker:**
-  - Automatische Respawn-Timer für **Drake**, **Voidgrubs / Rift Herald** und **Baron Nashor** über die Live-Game-Events.
-  - Interaktiver 1-Klick-Countdown für **Own/Enemy Blue & Red Buff**, **Top/Bot Scuttle** sowie **Enemy Raptors & Gromp** (inkl. 15s-Warnung vor Respawn).
-- **⚔️ Live In-Game Performance HUD:**
-  - Echtzeit-KDA, CS & CS/Min-Pace-Rating, aktuelles Gold, Vision-Score sowie ein Live-Matchup- & Respawn-Tracker für beide Teams.
-- **🖱️ Smart Click-Through & macOS Hotkeys:**
-  - Standardmäßig zu 100 % durchklickbar – blockiert keine Mausklicks in League of Legends.
-  - Interaktive Elemente (Topbar & Jungle-Camp-Buttons) werden automatisch beim Darüberfahren mit der Maus klickbar.
-  - `⌘ + ⇧ + O`: Overlay ein-/ausblenden
-  - `⌘ + ⇧ + L`: Click-Through manuell sperren/entsperren
+![PoroMac 2. Bildschirm Live Companion](docs/screenshots/second-screen-ingame.png)
 
-## 🚀 Installation & Entwicklung
+## ✨ Highlights
+
+### 🛡️ Lobby & Champ Select (automatisch auf dem 2. Bildschirm)
+- **Team Scouting:** Ranks, LP, Winrate-Balken, KDA & Tags (*OTP*, *Hot Streak*, *Cold Streak*, *Vision King*).
+- **Draft Advisor:** Top 3 Counter- & Top 3 Synergy-Picks inkl. Rollen-Switch (`Auto / Top / Jungle / Mid / ADC / Support`), Bans & Team-Warnungen.
+- **1-Klick Import:** Runenseite & Summoner Spells direkt in den League Client schreiben.
+- **On-Demand AI Coach:** *AI Picks & Synergy* & *Counter-Runen* (Gemini, OpenAI oder lokales Ollama) — inkl. direktem AI-Runen-Import.
+
+![PoroMac Lobby & Champ Select](docs/screenshots/second-screen-lobby.png)
+
+### ⚡ Live In-Game Companion & Clickpad
+- **Summoner Spell Tracking:** TAB-Klick Apple Vision OCR **+** separates, frei skalierbares **In-Game Clickpad** mit nativem Swift-Refocus (`poromac-focus-lol`) gegen versehentliches Raustabben unter macOS Borderless.
+- **Riot-sicheres Auto-Copy:** Kopiert aktive Cooldowns mit In-Game-Timestamp automatisch in die Zwischenablage (`Enter → ⌘V → Enter`).
+- **Live Macro Coach:** Contest vs. Cross-Map Trade (inkl. Jungler-Respawns), **Turret-Plates (`14:00`)**, **Dragon Soul-Point / Elder**, sowie **Gegner Power-Spikes** (Lv. 6 Ults, Core-Items, Zhonya's, GA, QSS, Anti-Heal).
+- **Season-2026-Wave-Timer & Roam-Fenster:** `0:30` Spawn mit `MinionsSpawning`-Kalibrierung, Mid (24s) vs. Side (32s), Live-`moveSpeed`, permanenter **Homeguard / Homeguard+** ab 14:00 und rollenspezifische Roam-/Deep-Ward-Fenster.
+- **Objective Ward-Base Notifier:** 90s Vorwarnung vor Dragon / Voidgrubs / Herald / Baron inkl. Gold-/Control-Ward-Check, 3 Top-Spots & optionalem Signalton.
+- **Smart In-Game Build Advisor:** Direkt unter den Summoner-Timern (AD/AP-Split, Threat-Badges, 6+1 Inventar, Recall-Gold-Check & nächste Items/Komponenten).
+- **OLED Burn-in Schutz:** Automatisches Pixel-Shift auf 2. Bildschirm & Clickpad.
+
+### 👁️ Post-Game, Ward-Analyse & Accounts Hub
+- **Interaktive Ward-Placement-Analyse:** Jeder Ward auf der Summoner's-Rift-Minimap mit Score, Feedback & Vektor-Pfeil zum *★ Besseren Spot* (optionales Match-V5-Timeline-Upgrade).
+- **Multi-Account-Archiv:** Solo/Duo & Flex getrennt, Filter nach Season/Jahr/Monat/Rolle, Rollenverteilung (%), LP-Verlauf, Stack-Pace-Benchmarks, Duo-Synergie & CSV/JSON-Backup.
+- **Native `.rofl` Replays** & **On-Demand Ranked AI Coach** (strikt Solo/Duo & Flex).
+
+![PoroMac Ward-Placement-Analyse](docs/screenshots/accounts-hub-wards.png)
+
+## ⌨️ Standard-Hotkeys
+
+| Hotkey | Aktion |
+| --- | --- |
+| `⌘ + ⇧ + 2` | 2. Bildschirm Dashboard öffnen / schließen |
+| `⌘ + ⇧ + S` | In-Game Summoner Clickpad ein / aus |
+| `⌘ + ⇧ + P` | Accounts & Stats Hub öffnen |
+| `⌘ + ⇧ + O` | Monitor-1-Overlay manuell ein / aus |
+| `⌘ + ⇧ + L` | Click-Through sperren / entsperren |
+| `⌘ + ⇧ + M` | Overlay auf nächsten Monitor schieben |
+
+## 🚀 Entwicklung & Build
 
 ```bash
-# Abhängigkeiten installieren
 npm install
-
-# Im Entwicklungs-/Live-Modus starten
+npm test
 npm start
-
-# Im interaktiven Demo-Modus starten (ohne laufendes LoL testen)
-npm run demo
-
-# Native macOS App (dist/PoroMac.app) bauen
-npm run build:mac
+npm run build:mac   # baut dist/PoroMac.app inkl. Swift OCR & Refocus Helper
 ```
+
+## 🛡️ Sicherheit & Riot-Konformität
+PoroMac liest ausschließlich Riots offizielle lokale Schnittstellen (**LCU API** & **Live Client Data API Port 2999** — exakt derselbe Fog-of-War-Stand wie das In-Game-Scoreboard). Kein Memory-Reading, keine DLL-Injection, kein automatisches Senden von Chat-Nachrichten oder Tastatureingaben.
