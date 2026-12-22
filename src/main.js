@@ -23,7 +23,7 @@ let lastBroadcastState = null;
 let tray = null;
 let accountStore = null;
 let isClickThrough = true;
-let isVisible = true;
+let isVisible = false;
 let isCurrentlyInGame = false;
 let forceShowTopbarInGame = false;
 let lastRefocusMs = 0;
@@ -959,6 +959,7 @@ function createOverlayWindow() {
     height,
     x,
     y,
+    show: false,
     transparent: true,
     frame: false,
     alwaysOnTop: true,
@@ -982,9 +983,7 @@ function createOverlayWindow() {
     }
   });
 
-  // Ensure it floats above Fullscreen & Borderless games on macOS & Windows
-  assertOverlayOnTop();
-
+  // Keep Monitor 1 overlay hidden by default; user can toggle it manually via Tray or hotkey
   // CRITICAL: Start in click-through mode so the rest of the screen is NEVER blocked!
   // forward: true still sends mousemove events to the renderer so hovering topbar buttons works!
   overlayWindow.setIgnoreMouseEvents(true, { forward: true });
@@ -1061,12 +1060,20 @@ function setClickThrough(enabled) {
 }
 
 async function pollLeagueState() {
-  if (!overlayWindow || !isVisible) return;
+  const hasAnyActiveWindow =
+    (overlayWindow && !overlayWindow.isDestroyed() && isVisible) ||
+    (secondScreenWindow && !secondScreenWindow.isDestroyed()) ||
+    (summonerPadWindow && !summonerPadWindow.isDestroyed());
+  if (!hasAnyActiveWindow) return;
   pollTick++;
 
-  // Periodically re-assert Always-On-Top level so switching into LoL never hides the HUD
+  // Periodically re-assert Always-On-Top level so switching into LoL never hides active overlays
   if (pollTick % 2 === 1) {
-    assertOverlayOnTop();
+    if (isVisible && overlayWindow && !overlayWindow.isDestroyed()) {
+      assertOverlayOnTop();
+    } else if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+      assertSummonerPadOnTop();
+    }
   }
 
   // If user explicitly opened Role Stats Overview, serve live LCU match history role distribution
@@ -1252,7 +1259,7 @@ async function pollLeagueState() {
         syncAllAccountsInBackground('post-game').catch(() => {});
       }
       const allowAutoOpen = accountStore?.getSettings()?.autoOpenPostGame !== false;
-      if (allowAutoOpen && !dismissedEndOfGame) {
+      if (allowAutoOpen && !dismissedEndOfGame && isVisible && overlayWindow && !overlayWindow.isDestroyed()) {
         try {
           const postGameData = await getOrRefreshPostGame(selectedPostGameId);
           overlayWindow.webContents.send('league-state-update', {
@@ -1341,6 +1348,8 @@ app.whenReady().then(() => {
   accountStore = new AccountStore(app.getPath('userData'));
   createOverlayWindow();
   createTray();
+  hasAutoOpenedSecondScreen = true;
+  createSecondScreenWindow();
   applyLaunchAtLogin(accountStore.getSettings());
   registerConfiguredHotkeys();
 

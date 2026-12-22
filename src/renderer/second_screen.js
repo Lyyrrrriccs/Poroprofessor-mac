@@ -20,6 +20,9 @@ let oledStep = 0;
 let lastChimedAlertKey = null;
 let lastPingText = '';
 let lastPingUntil = 0;
+let selectedDraftRole = 'AUTO';
+let currentChampSelectPreset = null;
+let lastChampSelectData = null;
 const seenSpikeKeys = new Map(); // key -> timestamp ms when first detected
 
 const OLED_ORBIT = [
@@ -627,11 +630,13 @@ function renderInGame(state) {
   if ((Number(state.gameTime) || 0) < 30) {
     seenSpikeKeys.clear();
   }
+  document.getElementById('ssAiChampResult')?.classList.add('hidden');
   renderWardBanner(state.wardBaseAlert);
   renderWavePanel(state);
   renderMacroCoachPanel(state, 0);
   renderActiveTimersStrip();
   renderEnemyCards(state);
+  renderBuildAdvisor(state.buildAnalysis);
 
   // Objectives
   renderObjectiveCard('ssObjDragonCard', 'ssObjDragonTimer', state.objectives?.dragon);
@@ -692,28 +697,334 @@ function renderInGame(state) {
   }
 }
 
+function renderBuildAdvisor(build) {
+  const panel = document.getElementById('ssBuildPanel');
+  if (!panel) return;
+  if (!build) {
+    panel.classList.add('hidden');
+    return;
+  }
+  panel.classList.remove('hidden');
+
+  const archEl = document.getElementById('ssBuildArchetype');
+  if (archEl) archEl.textContent = build.archetype || 'CORE';
+
+  // 1. Enemy Damage Split & Threat Alerts
+  const threat = build.threatAnalysis || { adPercent: 50, apPercent: 50, alerts: [] };
+  const adLabel = document.getElementById('ssEnemyAdLabel');
+  const apLabel = document.getElementById('ssEnemyApLabel');
+  const adBar = document.getElementById('ssEnemyAdBar');
+  const apBar = document.getElementById('ssEnemyApBar');
+  if (adLabel) adLabel.textContent = `Gegner AD: ${threat.adPercent}%`;
+  if (apLabel) apLabel.textContent = `AP: ${threat.apPercent}%`;
+  if (adBar) adBar.style.width = `${threat.adPercent}%`;
+  if (apBar) apBar.style.width = `${threat.apPercent}%`;
+
+  const alertsRow = document.getElementById('ssThreatAlertsRow');
+  if (alertsRow) {
+    alertsRow.innerHTML = (threat.alerts || [])
+      .map(
+        (a) =>
+          `<span class="ss-threat-badge ${escapeHtmlText(a.type || 'warning')}" title="${escapeHtmlText(a.detail || '')}">⚠️ ${escapeHtmlText(a.label)}</span>`
+      )
+      .join('');
+  }
+
+  // 2. Owned Inventory (6 Slots + Trinket)
+  const ownedContainer = document.getElementById('ssOwnedItemsContainer');
+  if (ownedContainer) {
+    const slots = [];
+    const invSlots = build.inventorySlots || build.currentItems || [];
+    for (let i = 0; i < 6; i++) {
+      const item = invSlots[i];
+      if (item) {
+        const countBadge = item.count > 1 ? `<span class="ss-slot-count">${item.count}</span>` : '';
+        slots.push(
+          `<div class="ss-owned-slot" title="${escapeHtmlText(item.name)} (${item.cost || 0} G)"><img src="${escapeHtmlText(item.icon)}" alt="${escapeHtmlText(item.name)}" />${countBadge}</div>`
+        );
+      } else {
+        slots.push(`<div class="ss-owned-slot" title="Leerer Slot ${i + 1}"></div>`);
+      }
+    }
+    const trinket = build.trinketSlot;
+    if (trinket) {
+      slots.push(
+        `<div class="ss-owned-slot trinket" title="Trinket: ${escapeHtmlText(trinket.name)}"><img src="${escapeHtmlText(trinket.icon)}" alt="${escapeHtmlText(trinket.name)}" /></div>`
+      );
+    } else {
+      slots.push('<div class="ss-owned-slot trinket" title="Kein Trinket"></div>');
+    }
+    ownedContainer.innerHTML = slots.join('');
+  }
+
+  // 3. Recall / Buy Window Banner
+  const banner = document.getElementById('ssRecallAdviceBanner');
+  const headline = document.getElementById('ssRecallHeadline');
+  const subtext = document.getElementById('ssRecallSubtext');
+  const advice = build.recallAdvice || {};
+  if (banner && headline && subtext) {
+    banner.className = `ss-recall-banner ${String(advice.status || 'FARM').toLowerCase()}`;
+    headline.textContent = advice.headline || '';
+    subtext.textContent = advice.subtext || '';
+  }
+
+  // 4. Recommended Next Items
+  const nextContainer = document.getElementById('ssNextItemsContainer');
+  if (nextContainer) {
+    nextContainer.innerHTML = (build.nextItems || [])
+      .map((item, idx) => {
+        let goldBadgeHtml = '';
+        if (item.canAffordFull) {
+          goldBadgeHtml = `<span class="ss-buy-tag ready">JETZT KAUFBAR (${item.remainingCost} G)</span>`;
+        } else if (item.nextComponentBuy && item.nextComponentBuy.canAfford) {
+          goldBadgeHtml = `<span class="ss-buy-tag comp">Teil-Item: ${escapeHtmlText(item.nextComponentBuy.name)} (${item.nextComponentBuy.cost} G)</span>`;
+        } else {
+          goldBadgeHtml = `<span class="ss-buy-tag missing">Noch ${item.goldNeeded} G (${item.remainingCost} G)</span>`;
+        }
+        const ownedCompHint =
+          item.ownedComponents && item.ownedComponents.length > 0
+            ? `<div class="ss-rec-comp-owned">✓ Im Inventar: ${escapeHtmlText(item.ownedComponents.join(', '))}</div>`
+            : '';
+        return `
+          <div class="ss-rec-card ${idx === 0 ? 'primary-rec' : ''} ${item.canAffordFull ? 'affordable' : ''}">
+            <img class="ss-rec-icon" src="${escapeHtmlText(item.icon)}" alt="${escapeHtmlText(item.name)}" />
+            <div class="ss-rec-info">
+              <div class="ss-rec-top">
+                <span class="ss-rec-cat">${escapeHtmlText(item.category)}</span>
+                ${goldBadgeHtml}
+              </div>
+              <div class="ss-rec-name">${escapeHtmlText(item.name)}</div>
+              <div class="ss-rec-reason">${escapeHtmlText(item.reason)}</div>
+              ${ownedCompHint}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+}
+
+function formatAiMarkdown(text) {
+  return escapeHtmlText(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+async function triggerSecondScreenAiCoach(type, payload, btnEl, resultEl) {
+  if (!btnEl || !resultEl) return;
+  const origText = btnEl.textContent;
+  btnEl.disabled = true;
+  btnEl.textContent = '⏳ Analysiere...';
+  resultEl.classList.remove('hidden');
+  resultEl.innerHTML = '<div class="ss-ai-card-head"><span>🤖 AI COACH DENKT NACH...</span></div><div class="ss-ai-body" style="color:#94a3b8;">Lade Coaching-Analyse...</div>';
+
+  let res;
+  try {
+    res = await window.poromac.runAiAnalysis({ type, payload });
+  } catch (err) {
+    res = { ok: false, error: err?.message || 'Verbindungsfehler zur AI.' };
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = origText;
+  }
+
+  if (!res?.ok) {
+    resultEl.innerHTML = `
+      <div class="ss-ai-card-head">
+        <span>⚠️ AI COACH HINWEIS</span>
+        <button type="button" class="ss-ai-close" title="Ausblenden">✕</button>
+      </div>
+      <div class="ss-ai-error">${formatAiMarkdown(res?.error || 'Unbekannter Fehler')}</div>
+    `;
+  } else {
+    const runeBarHtml = res.aiRunePage
+      ? `
+        <div class="ss-ai-rune-bar">
+          <span style="font-size:11.5px;color:#fde68a;font-weight:700;">⚡ ${formatAiMarkdown(res.aiRunePage.summary || res.aiRunePage.name)}</span>
+          ${res.aiRunePage.perkPreview ? `<div class="ss-ai-rune-preview">${formatAiMarkdown(res.aiRunePage.perkPreview)}</div>` : ''}
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="ss-crb-btn primary ss-ai-import-runes-btn">⚡ AI-Runen in LoL importieren</button>
+            ${res.aiRunePage.spells ? '<button type="button" class="ss-crb-btn secondary ss-ai-import-spells-btn">✨ AI-Spells setzen</button>' : ''}
+          </div>
+          <div class="ss-ai-import-feedback" style="width:100%;font-size:11px;color:#6ee7b7;display:none;"></div>
+        </div>
+      `
+      : '';
+
+    resultEl.innerHTML = `
+      <div class="ss-ai-card-head">
+        <span>✨ AI COACH (${escapeHtmlText(res.provider)} • ${escapeHtmlText(res.model)})</span>
+        <button type="button" class="ss-ai-close" title="Ausblenden">✕</button>
+      </div>
+      <div class="ss-ai-body">${formatAiMarkdown(res.text)}</div>
+      ${runeBarHtml}
+    `;
+
+    if (res.aiRunePage) {
+      const fbEl = resultEl.querySelector('.ss-ai-import-feedback');
+      const showFb = (msg, isErr = false) => {
+        if (!fbEl) return;
+        fbEl.style.display = 'block';
+        fbEl.style.color = isErr ? '#f87171' : '#6ee7b7';
+        fbEl.textContent = msg;
+      };
+      resultEl.querySelector('.ss-ai-import-runes-btn')?.addEventListener('click', async () => {
+        showFb('⏳ Importiere AI-Runenseite in den League Client...');
+        const imp = await window.poromac.importRunes(res.aiRunePage);
+        if (imp?.ok) {
+          showFb(`✅ "${res.aiRunePage.name}" direkt in League of Legends importiert & aktiviert!`);
+        } else {
+          showFb(`❌ Import fehlgeschlagen: ${imp?.error || 'League Client nicht bereit'}`, true);
+        }
+      });
+      if (res.aiRunePage.spells) {
+        resultEl.querySelector('.ss-ai-import-spells-btn')?.addEventListener('click', async () => {
+          showFb('⏳ Setze Summoner Spells...');
+          const sp = await window.poromac.importSpells(res.aiRunePage.spells);
+          if (sp?.ok) {
+            showFb('✅ AI Summoner Spells direkt in der Champ Select gesetzt!');
+          } else {
+            showFb(`❌ Spells konnten nicht gesetzt werden: ${sp?.error || 'Fehler'}`, true);
+          }
+        });
+      }
+    }
+  }
+
+  resultEl.querySelector('.ss-ai-close')?.addEventListener('click', () => {
+    resultEl.classList.add('hidden');
+  });
+}
+
+function renderDraftCard(item, idx) {
+  return `
+    <div class="ss-draft-card">
+      <div class="ss-draft-rank">#${idx + 1}</div>
+      <img src="${escapeHtmlText(item.icon || '')}" alt="${escapeHtmlText(item.name || '')}" />
+      <div class="ss-draft-body">
+        <div class="ss-draft-card-top">
+          <span class="ss-draft-name">${escapeHtmlText(item.name || '')}</span>
+          <span class="ss-draft-fit">${item.matchPct ?? 80}% Fit</span>
+        </div>
+        <div class="ss-draft-badges">
+          <span class="ss-draft-match-badge">${escapeHtmlText(item.badge || '')}</span>
+          <span style="color:#94a3b8;">${escapeHtmlText(item.dmg || '')}</span>
+        </div>
+        <div class="ss-draft-reason">${escapeHtmlText(item.reason || '')}</div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDraftAdvisor(data) {
+  const wrap = document.getElementById('ssChampDraftAdvisor');
+  if (!wrap || !data) return;
+  const autoRole = data.myPosition || 'MIDDLE';
+  const effectiveRole = selectedDraftRole === 'AUTO' ? autoRole : selectedDraftRole;
+  const draft = data.draftByRole?.[effectiveRole] || data.draftRecommendations;
+  if (!draft) {
+    wrap.classList.add('hidden');
+    return;
+  }
+  wrap.classList.remove('hidden');
+
+  const roleNames = { TOP: 'Top', JUNGLE: 'Jungle', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Support' };
+  const autoBtn = document.querySelector('#ssDraftRoleChips .ss-dchip[data-drole="AUTO"]');
+  if (autoBtn) autoBtn.textContent = `Auto (${roleNames[autoRole] || autoRole})`;
+
+  const metaEl = document.getElementById('ssDraftMetaStrip');
+  if (metaEl) {
+    const pills = [];
+    pills.push(`<span class="ss-draft-pill">Rolle: <strong>${roleNames[effectiveRole] || effectiveRole}</strong></span>`);
+    pills.push(`<span class="ss-draft-pill">Team: ${(draft.allyChamps || []).length ? escapeHtmlText(draft.allyChamps.join(', ')) : 'noch keine Picks'}</span>`);
+    pills.push(`<span class="ss-draft-pill">Gegner: ${(draft.enemyChamps || []).length ? escapeHtmlText(draft.enemyChamps.join(', ')) : 'noch keine Picks'}</span>`);
+    if ((draft.bannedChamps || []).length) {
+      pills.push(`<span class="ss-draft-pill">Bans: ${escapeHtmlText(draft.bannedChamps.slice(0, 6).join(', '))}${draft.bannedChamps.length > 6 ? '…' : ''}</span>`);
+    }
+    for (const warn of draft.teamWarnings || []) {
+      pills.push(`<span class="ss-draft-pill warn">${escapeHtmlText(warn)}</span>`);
+    }
+    metaEl.innerHTML = pills.join('');
+  }
+
+  const cSub = document.getElementById('ssDraftCounterSub');
+  if (cSub) cSub.textContent = draft.modeCounter === 'blind' ? 'Sichere Blind-Picks' : `vs ${draft.enemyChamps.length} Gegner-Pick(s)`;
+  const sSub = document.getElementById('ssDraftSynergySub');
+  if (sSub) sSub.textContent = draft.modeSynergy === 'blind' ? 'Flexible Team-Picks' : `mit ${draft.allyChamps.length} Ally-Pick(s)`;
+
+  const cList = document.getElementById('ssDraftCountersList');
+  if (cList) cList.innerHTML = (draft.topCounters || []).map((it, i) => renderDraftCard(it, i)).join('');
+  const sList = document.getElementById('ssDraftSynergiesList');
+  if (sList) sList.innerHTML = (draft.topSynergies || []).map((it, i) => renderDraftCard(it, i)).join('');
+}
+
 function renderChampSelect(state) {
+  lastChampSelectData = state;
   document.getElementById('ssViewWaiting').classList.add('hidden');
   document.getElementById('ssViewInGame').classList.add('hidden');
   document.getElementById('ssViewChampSelect').classList.remove('hidden');
   document.getElementById('ssWardBanner').classList.add('hidden');
   document.getElementById('ssPhasePill').textContent = 'CHAMP SELECT';
-  document.getElementById('ssCsMyRole').textContent = state.myPosition || '—';
+  document.getElementById('ssCsMyRole').textContent = ROLE_LABELS[String(state.myPosition || '').toUpperCase()] || state.myPosition || '—';
+  const timerEl = document.getElementById('ssCsTimer');
+  if (timerEl) timerEl.textContent = `${state.timer || 0}s`;
 
+  renderDraftAdvisor(state);
+
+  // 1-Click Runes, Spells, Skill-Order & Counter/Ban Bar
+  const runeBar = document.getElementById('ssChampRuneBar');
+  currentChampSelectPreset = state.myBuildPreset || null;
+  if (runeBar) {
+    if (state.myBuildPreset) {
+      runeBar.classList.remove('hidden');
+      const bp = state.myBuildPreset;
+      document.getElementById('ssCrbTitle').textContent = `⚡ ${bp.championName} • ${bp.keystoneName} (${bp.summary})`;
+      document.getElementById('ssCrbMeta').textContent = `Skill-Order: ${bp.skillOrder} • Spells: ${(bp.spellNames || []).join(' + ')} • ${bp.tips || ''}`;
+      const tags = [];
+      const bans = state.counterAdvice?.suggestedBans || bp.bans || [];
+      if (bans.length) tags.push(`<span class="ss-crb-tag">🚫 Bans: ${escapeHtmlText(bans.slice(0, 3).join(', '))}</span>`);
+      for (const note of state.counterAdvice?.teamCompNotes || []) {
+        tags.push(`<span class="ss-crb-tag tip">💡 ${escapeHtmlText(note)}</span>`);
+      }
+      document.getElementById('ssCrbTags').innerHTML = tags.join('');
+    } else {
+      runeBar.classList.add('hidden');
+    }
+  }
+
+  // Full Porofessor-style Team Scouting Cards
   const allyEl = document.getElementById('ssCsAllyList');
   if (allyEl) {
     allyEl.innerHTML = (state.myTeam || [])
-      .map(
-        (p) => `<div class="ss-cs-row">
-          <div class="ss-cs-left">
-            ${p.champion?.icon ? `<img src="${p.champion.icon}" alt="" />` : ''}
-            <div>
-              <div class="ss-cs-name">${p.isMe ? '⭐ ' : ''}${p.champion?.name || 'Offen'} <span style="color:#94a3b8;font-size:11px;">(${ROLE_LABELS[String(p.position || '').toUpperCase()] || p.position || '—'})</span></div>
-              <div class="ss-cs-sub">${p.summonerName || ''} • ${p.rank || 'Unranked'} • ${p.winrate ?? 50}% WR</div>
+      .map((p) => {
+        const wr = Number(p.winrate ?? 50);
+        const wrClass = wr >= 55 ? 'high' : wr <= 47 ? 'low' : '';
+        const totalGames = (p.wins || 0) + (p.losses || 0);
+        const tagsHtml = (p.tags || [])
+          .map((t) => `<span class="ss-poro-tag ${escapeHtmlText(t.type || 'neutral')}">${escapeHtmlText(t.label)}</span>`)
+          .join('');
+        return `<div class="ss-scout-card ${p.isMe ? 'me' : ''}">
+          <div class="ss-scout-top">
+            <div class="ss-scout-ident">
+              ${p.champion?.icon ? `<img src="${escapeHtmlText(p.champion.icon)}" alt="" />` : ''}
+              <div style="min-width:0;">
+                <div class="ss-scout-role">${escapeHtmlText(ROLE_LABELS[String(p.position || '').toUpperCase()] || p.position || 'FLEX')} • ${escapeHtmlText(p.champion?.name || 'Selecting...')}</div>
+                <div class="ss-scout-name" title="${escapeHtmlText(p.summonerName || '')}">${p.isMe ? '⭐ ' : ''}${escapeHtmlText(p.summonerName || '')}</div>
+              </div>
+            </div>
+            <div class="ss-scout-rank">
+              <strong>${escapeHtmlText(p.rank || 'Unranked')}</strong>
+              <small>${p.lp || 0} LP</small>
             </div>
           </div>
-        </div>`
-      )
+          <div class="ss-wr-box">
+            <div class="ss-wr-row">
+              <span>WR (${totalGames}G): <strong class="${wrClass}">${wr}%</strong></span>
+              <span>KDA: <strong>${escapeHtmlText(p.recentKda || '—')}</strong> (${p.kdaRatio ?? '—'})</span>
+            </div>
+            <div class="ss-wr-bar"><div class="ss-wr-fill" style="width:${Math.min(100, Math.max(10, wr))}%"></div></div>
+          </div>
+          ${tagsHtml ? `<div class="ss-scout-tags">${tagsHtml}</div>` : ''}
+        </div>`;
+      })
       .join('');
   }
 
@@ -721,8 +1032,19 @@ function renderChampSelect(state) {
   if (enemyEl) {
     const names = state.enemyTeamChamps || [];
     enemyEl.innerHTML = names.length
-      ? names.map((n) => `<div class="ss-cs-row"><div class="ss-cs-name">⚔️ ${n}</div></div>`).join('')
+      ? names.map((n) => `<div class="ss-cs-row"><div class="ss-cs-name">⚔️ ${escapeHtmlText(n)}</div></div>`).join('')
       : '<div style="color:#94a3b8;font-size:13px;">Warte auf gegnerische Picks...</div>';
+  }
+
+  const bansEl = document.getElementById('ssCsBansRow');
+  if (bansEl) {
+    const bans = state.bannedChamps || [];
+    if (bans.length > 0) {
+      bansEl.classList.remove('hidden');
+      bansEl.textContent = `🚫 Bans: ${bans.join(', ')}`;
+    } else {
+      bansEl.classList.add('hidden');
+    }
   }
 }
 
@@ -732,6 +1054,15 @@ function renderWaiting(state) {
   document.getElementById('ssViewWaiting').classList.remove('hidden');
   document.getElementById('ssWardBanner').classList.add('hidden');
   document.getElementById('ssPhasePill').textContent = state?.connected ? (state.phase || 'LOBBY') : 'BEREIT';
+  const titleEl = document.getElementById('ssWaitTitle');
+  const subEl = document.getElementById('ssWaitSub');
+  if (state?.connected) {
+    if (titleEl) titleEl.textContent = `League Client erkannt (${state.summoner || 'Verbunden'})`;
+    if (subEl) subEl.textContent = `Aktuelle Phase: ${state.phase || 'Lobby'}. Sobald du in die Champion-Auswahl gehst, erscheinen hier automatisch Scouting, Draft Advisor, Runen-Import & AI Coach — und im Match schaltet alles direkt auf Summoner-Timer, Macro Coach & Build Advisor um.`;
+  } else {
+    if (titleEl) titleEl.textContent = '2. Bildschirm Live Companion bereit';
+    if (subEl) subEl.textContent = 'Starte League of Legends — sobald du in die Lobby, Champ Select oder ins Match gehst, schaltet dieses Dashboard automatisch um.';
+  }
   const meta = document.getElementById('ssWaitMeta');
   if (meta) {
     meta.textContent = state?.connected
@@ -845,6 +1176,70 @@ document.getElementById('ssMoveMonitorBtn')?.addEventListener('click', () => {
 
 document.getElementById('ssOpenHubBtn')?.addEventListener('click', () => {
   window.poromac.openProfileWindow();
+});
+
+document.getElementById('ssSettingsBtn')?.addEventListener('click', () => {
+  window.poromac.openSettings?.();
+});
+
+// Champ Select Draft Role Switcher
+document.querySelectorAll('#ssDraftRoleChips .ss-dchip').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedDraftRole = btn.dataset.drole || 'AUTO';
+    document.querySelectorAll('#ssDraftRoleChips .ss-dchip').forEach((b) => b.classList.toggle('active', b === btn));
+    if (lastChampSelectData) renderDraftAdvisor(lastChampSelectData);
+  });
+});
+
+// 1-Click Rune & Spell Import in Champ Select
+document.getElementById('ssBtnImportRunes')?.addEventListener('click', async () => {
+  const fb = document.getElementById('ssCrbFeedback');
+  if (!currentChampSelectPreset?.runePage) return;
+  const res = await window.poromac.importRunes?.(currentChampSelectPreset.runePage);
+  if (fb) {
+    fb.textContent = res?.ok ? '✅ Runen importiert!' : `⚠️ ${res?.error || 'Fehler'}`;
+    fb.style.color = res?.ok ? '#6ee7b7' : '#f87171';
+    fb.classList.remove('hidden');
+    clearTimeout(fb._t);
+    fb._t = setTimeout(() => fb.classList.add('hidden'), 4000);
+  }
+});
+
+document.getElementById('ssBtnImportSpells')?.addEventListener('click', async () => {
+  const fb = document.getElementById('ssCrbFeedback');
+  if (!currentChampSelectPreset?.spells?.length) return;
+  const [spell1Id, spell2Id] = currentChampSelectPreset.spells;
+  const res = await window.poromac.importSpells?.({ spell1Id, spell2Id });
+  if (fb) {
+    fb.textContent = res?.ok ? '✅ Spells gesetzt!' : `⚠️ ${res?.error || 'Fehler'}`;
+    fb.style.color = res?.ok ? '#6ee7b7' : '#f87171';
+    fb.classList.remove('hidden');
+    clearTimeout(fb._t);
+    fb._t = setTimeout(() => fb.classList.add('hidden'), 4000);
+  }
+});
+
+// On-Demand AI Coach in Champ Select
+document.getElementById('ssBtnAiChampCoach')?.addEventListener('click', () => {
+  if (!lastChampSelectData) return;
+  const selectedRole = selectedDraftRole && selectedDraftRole !== 'AUTO' ? selectedDraftRole : lastChampSelectData.myPosition;
+  triggerSecondScreenAiCoach(
+    'champSelect',
+    { ...lastChampSelectData, selectedRole },
+    document.getElementById('ssBtnAiChampCoach'),
+    document.getElementById('ssAiChampResult')
+  );
+});
+
+document.getElementById('ssBtnAiChampRunes')?.addEventListener('click', () => {
+  if (!lastChampSelectData) return;
+  const selectedRole = selectedDraftRole && selectedDraftRole !== 'AUTO' ? selectedDraftRole : lastChampSelectData.myPosition;
+  triggerSecondScreenAiCoach(
+    'champSelectRunes',
+    { ...lastChampSelectData, selectedRole },
+    document.getElementById('ssBtnAiChampRunes'),
+    document.getElementById('ssAiChampResult')
+  );
 });
 
 document.getElementById('ssResetSpellsBtn')?.addEventListener('click', () => {

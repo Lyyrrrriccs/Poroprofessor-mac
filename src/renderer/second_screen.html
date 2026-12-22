@@ -35,6 +35,9 @@
         <button type="button" class="ss-chip-btn primary" id="ssOpenHubBtn" title="Accounts, Match-Historie & Ward-Analyse öffnen">
           👤 Accounts Hub
         </button>
+        <button type="button" class="ss-chip-btn" id="ssSettingsBtn" title="Einstellungen, Hotkeys & AI-Config öffnen">
+          ⚙️
+        </button>
       </div>
     </header>
 
@@ -74,22 +77,87 @@
       </div>
     </main>
 
-    <!-- VIEW: Champ Select -->
+    <!-- VIEW: Champ Select (Full Lobby Scouting, Draft Advisor, Runes & AI Coach) -->
     <main class="ss-champselect hidden" id="ssViewChampSelect">
-      <div class="ss-cs-grid">
-        <section class="ss-panel">
-          <div class="ss-panel-head">
-            <h2>🛡️ DEIN TEAM — SCOUTING</h2>
+      <div class="ss-cs-scroll">
+        <div class="ss-panel ss-cs-header">
+          <div class="ss-cs-head-left">
+            <h2>🛡️ LOBBY &amp; CHAMP SELECT SCOUTING</h2>
             <span id="ssCsMyRole" class="ss-sub-pill">—</span>
+            <span id="ssCsTimer" class="ss-timer-pill">0s</span>
           </div>
-          <div class="ss-cs-list" id="ssCsAllyList"></div>
-        </section>
-        <section class="ss-panel">
-          <div class="ss-panel-head">
-            <h2>⚔️ GEGNER-PICKS</h2>
+          <div class="ss-cs-head-actions">
+            <button type="button" class="ss-ai-btn" id="ssBtnAiChampCoach" title="AI Counter-Picks, Team-Synergy &amp; Draft-Vorschläge">✨ AI Picks &amp; Synergy</button>
+            <button type="button" class="ss-ai-btn" id="ssBtnAiChampRunes" title="Optimale Anti-Counter Runen &amp; Lane-Plan falls du gecountert wurdest">🛡️ Counter-Runen</button>
           </div>
-          <div class="ss-cs-list" id="ssCsEnemyList"></div>
+        </div>
+
+        <!-- On-Demand AI Coach Result (hidden until clicked) -->
+        <div class="ss-ai-card hidden" id="ssAiChampResult"></div>
+
+        <!-- 1-Click Runes, Summoner Spells, Skill-Order & Counter/Ban Bar -->
+        <section class="ss-panel ss-rune-bar hidden" id="ssChampRuneBar">
+          <div class="ss-crb-left">
+            <div class="ss-crb-title" id="ssCrbTitle">⚡ Runen-Empfehlung</div>
+            <div class="ss-crb-meta" id="ssCrbMeta">—</div>
+            <div class="ss-crb-tags" id="ssCrbTags"></div>
+          </div>
+          <div class="ss-crb-actions">
+            <button type="button" class="ss-crb-btn primary" id="ssBtnImportRunes">⚡ Runen importieren</button>
+            <button type="button" class="ss-crb-btn secondary" id="ssBtnImportSpells">✨ Spells setzen</button>
+            <span class="ss-crb-feedback hidden" id="ssCrbFeedback"></span>
+          </div>
         </section>
+
+        <!-- Draft Advisor: Top 3 Counter & Top 3 Synergy Picks -->
+        <section class="ss-panel ss-draft-panel hidden" id="ssChampDraftAdvisor">
+          <div class="ss-draft-head">
+            <div class="ss-draft-title">🧠 DRAFT ADVISOR — TOP 3 COUNTER &amp; SYNERGY</div>
+            <div class="ss-draft-chips" id="ssDraftRoleChips">
+              <button type="button" class="ss-dchip active" data-drole="AUTO">Auto</button>
+              <button type="button" class="ss-dchip" data-drole="TOP">Top</button>
+              <button type="button" class="ss-dchip" data-drole="JUNGLE">Jungle</button>
+              <button type="button" class="ss-dchip" data-drole="MIDDLE">Mid</button>
+              <button type="button" class="ss-dchip" data-drole="BOTTOM">ADC</button>
+              <button type="button" class="ss-dchip" data-drole="UTILITY">Support</button>
+            </div>
+          </div>
+          <div class="ss-draft-meta" id="ssDraftMetaStrip"></div>
+          <div class="ss-draft-cols">
+            <div class="ss-draft-col counter">
+              <div class="ss-draft-col-head">
+                <span>⚔️ TOP 3 COUNTER PICKS</span>
+                <small id="ssDraftCounterSub">vs Gegner-Picks</small>
+              </div>
+              <div class="ss-draft-list" id="ssDraftCountersList"></div>
+            </div>
+            <div class="ss-draft-col synergy">
+              <div class="ss-draft-col-head">
+                <span>🤝 TOP 3 SYNERGY PICKS</span>
+                <small id="ssDraftSynergySub">mit deinem Team</small>
+              </div>
+              <div class="ss-draft-list" id="ssDraftSynergiesList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Team Scouting Cards & Enemy Picks / Bans -->
+        <div class="ss-cs-grid">
+          <section class="ss-panel">
+            <div class="ss-panel-head">
+              <h2>🛡️ DEIN TEAM — SCOUTING</h2>
+              <span class="ss-head-hint">WR, KDA, Ranks &amp; Streaks über lokale LCU-API</span>
+            </div>
+            <div class="ss-scout-grid" id="ssCsAllyList"></div>
+          </section>
+          <section class="ss-panel">
+            <div class="ss-panel-head">
+              <h2>⚔️ GEGNER-PICKS &amp; BANS</h2>
+            </div>
+            <div class="ss-cs-list" id="ssCsEnemyList"></div>
+            <div class="ss-cs-bans hidden" id="ssCsBansRow"></div>
+          </section>
+        </div>
       </div>
     </main>
 
@@ -221,36 +289,73 @@
         </section>
       </div>
 
-      <!-- Right Column (~62%): HUGE Enemy Summoner Spells Board -->
-      <section class="ss-panel ss-spells-panel">
-        <div class="ss-panel-head">
-          <div>
-            <h2>⚡ GEGNER SUMMONER SPELLS</h2>
-            <div class="ss-head-hint">TAB-Klick → Timer + Auto-Copy (im Chat nur <b>Enter → ⌘V → Enter</b>)</div>
+      <!-- Right Column (~62%): HUGE Enemy Summoner Spells Board + Smart Build Advisor -->
+      <div class="ss-main-col">
+        <section class="ss-panel ss-spells-panel">
+          <div class="ss-panel-head">
+            <div>
+              <h2>⚡ GEGNER SUMMONER SPELLS</h2>
+              <div class="ss-head-hint">TAB-Klick → Timer + Auto-Copy (im Chat nur <b>Enter → ⌘V → Enter</b>)</div>
+            </div>
+            <div class="ss-head-btns">
+              <button type="button" class="ss-chip-btn" id="ssAutoCopyToggle" title="Kopiert aktive Cooldowns mit In-Game-Timestamp bei jedem TAB-Klick automatisch in die Zwischenablage">📋 Auto-Copy: AN</button>
+              <button type="button" class="ss-chip-btn" id="ssOcrDebugToggle" title="Zeigt welcher Monitor gescannt wird &amp; zuletzt gelesene Chat-Zeilen">🔍 OCR-Info</button>
+              <button type="button" class="ss-chip-btn" id="ssCopySpellsBtn" title="Aktive Cooldowns für den LoL-Chat kopieren">📋 Kopieren</button>
+              <button type="button" class="ss-chip-btn" id="ssResetSpellsBtn" title="Alle aktiven Spell-Timer zurücksetzen">↺ Reset</button>
+            </div>
           </div>
-          <div class="ss-head-btns">
-            <button type="button" class="ss-chip-btn" id="ssAutoCopyToggle" title="Kopiert aktive Cooldowns mit In-Game-Timestamp bei jedem TAB-Klick automatisch in die Zwischenablage">📋 Auto-Copy: AN</button>
-            <button type="button" class="ss-chip-btn" id="ssOcrDebugToggle" title="Zeigt welcher Monitor gescannt wird &amp; zuletzt gelesene Chat-Zeilen">🔍 OCR-Info</button>
-            <button type="button" class="ss-chip-btn" id="ssCopySpellsBtn" title="Aktive Cooldowns für den LoL-Chat kopieren">📋 Kopieren</button>
-            <button type="button" class="ss-chip-btn" id="ssResetSpellsBtn" title="Alle aktiven Spell-Timer zurücksetzen">↺ Reset</button>
+
+          <!-- Optional Live OCR Diagnostic Strip -->
+          <div class="ss-ocr-debug hidden" id="ssOcrDebugBox">
+            <div class="ss-ocr-debug-top">
+              <span id="ssOcrDebugMeta">Scanner: —</span>
+              <button type="button" class="ss-chip-btn" id="ssOcrGrantBtn" style="padding:2px 8px;font-size:10.5px;">🔒 Bildschirmaufnahme öffnen</button>
+            </div>
+            <div class="ss-ocr-debug-lines" id="ssOcrDebugLines">Noch keine Chat-Zeilen gescannt.</div>
           </div>
-        </div>
 
-        <!-- Optional Live OCR Diagnostic Strip -->
-        <div class="ss-ocr-debug hidden" id="ssOcrDebugBox">
-          <div class="ss-ocr-debug-top">
-            <span id="ssOcrDebugMeta">Scanner: —</span>
-            <button type="button" class="ss-chip-btn" id="ssOcrGrantBtn" style="padding:2px 8px;font-size:10.5px;">🔒 Bildschirmaufnahme öffnen</button>
+          <!-- Active Cooldowns Strip -->
+          <div class="ss-active-strip hidden" id="ssActiveTimersStrip"></div>
+
+          <!-- 5 HUGE Enemy Spell Cards -->
+          <div class="ss-enemy-cards" id="ssEnemyCards"></div>
+        </section>
+
+        <!-- Smart In-Game Build Advisor (directly beneath Summoner Tracking) -->
+        <section class="ss-panel ss-build-panel hidden" id="ssBuildPanel">
+          <div class="ss-panel-head">
+            <h2>🛡️ SMART IN-GAME BUILD ADVISOR</h2>
+            <span class="ss-sub-pill" id="ssBuildArchetype">CORE</span>
           </div>
-          <div class="ss-ocr-debug-lines" id="ssOcrDebugLines">Noch keine Chat-Zeilen gescannt.</div>
-        </div>
 
-        <!-- Active Cooldowns Strip -->
-        <div class="ss-active-strip hidden" id="ssActiveTimersStrip"></div>
+          <div class="ss-build-top-grid">
+            <div class="ss-dmg-box">
+              <div class="ss-dmg-labels">
+                <span class="ad" id="ssEnemyAdLabel">Gegner AD: 50%</span>
+                <span class="ap" id="ssEnemyApLabel">AP: 50%</span>
+              </div>
+              <div class="ss-dmg-split-bar">
+                <div class="ss-dmg-ad-fill" id="ssEnemyAdBar" style="width: 50%"></div>
+                <div class="ss-dmg-ap-fill" id="ssEnemyApBar" style="width: 50%"></div>
+              </div>
+              <div class="ss-threat-row" id="ssThreatAlertsRow"></div>
+            </div>
 
-        <!-- 5 HUGE Enemy Spell Cards -->
-        <div class="ss-enemy-cards" id="ssEnemyCards"></div>
-      </section>
+            <div class="ss-inv-strip">
+              <span class="ss-inv-label">INVENTAR</span>
+              <div class="ss-owned-slots" id="ssOwnedItemsContainer"></div>
+            </div>
+          </div>
+
+          <div class="ss-recall-banner farm" id="ssRecallAdviceBanner">
+            <strong id="ssRecallHeadline">Lade Kauf-Analyse...</strong>
+            <span id="ssRecallSubtext"></span>
+          </div>
+
+          <div class="ss-next-items-title">EMPFOHLENE NÄCHSTE ITEMS</div>
+          <div class="ss-next-items-grid" id="ssNextItemsContainer"></div>
+        </section>
+      </div>
     </main>
   </div>
 
