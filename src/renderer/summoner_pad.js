@@ -18,6 +18,23 @@ let latestState = null;
 let syncedTimers = {};
 let oledEnabled = true;
 let oledStep = 0;
+let padInteracting = false;
+
+// Full-surface click shield: any miss-click on gaps/labels/borders never steals focus from League
+document.addEventListener('mousedown', (e) => {
+  if (!padInteracting) e.preventDefault();
+});
+document.addEventListener('mouseup', () => {
+  if (!padInteracting) window.poromac.refocusGameIfInGame?.();
+});
+document.addEventListener('dblclick', (e) => {
+  e.preventDefault();
+  window.poromac.refocusGameIfInGame?.();
+});
+document.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  window.poromac.refocusGameIfInGame?.();
+});
 
 const OLED_ORBIT = [
   [0, 0], [2, -1], [4, 0], [3, 2], [1, 3], [-1, 3],
@@ -167,6 +184,7 @@ if (header && shell) {
     origBounds = await window.poromac.getSummonerPadBounds();
     if (!origBounds) return;
     dragging = true;
+    padInteracting = true;
     shell.classList.add('interacting');
     startScreenX = e.screenX;
     startScreenY = e.screenY;
@@ -186,6 +204,7 @@ if (header && shell) {
   window.addEventListener('mouseup', () => {
     if (!dragging) return;
     dragging = false;
+    padInteracting = false;
     shell.classList.remove('interacting');
     if (lastBounds) {
       window.poromac.setSummonerPadBounds({ ...lastBounds, save: true });
@@ -210,6 +229,7 @@ if (grip && shell) {
     origBounds = await window.poromac.getSummonerPadBounds();
     if (!origBounds) return;
     resizing = true;
+    padInteracting = true;
     shell.classList.add('interacting');
     rStartX = e.screenX;
     rStartY = e.screenY;
@@ -228,6 +248,7 @@ if (grip && shell) {
   window.addEventListener('mouseup', () => {
     if (!resizing) return;
     resizing = false;
+    padInteracting = false;
     shell.classList.remove('interacting');
     if (lastBounds) {
       window.poromac.setSummonerPadBounds({ ...lastBounds, save: true });

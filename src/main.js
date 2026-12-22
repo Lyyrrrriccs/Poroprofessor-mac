@@ -27,6 +27,8 @@ let isVisible = true;
 let isCurrentlyInGame = false;
 let forceShowTopbarInGame = false;
 let lastRefocusMs = 0;
+let lastPadInteractionMs = 0;
+let trailingRefocusTimer = null;
 let currentDisplayIndex = 0;
 let latestLiveEnemyPlayers = [];
 let forcePostGameView = false;
@@ -192,6 +194,56 @@ function syncChatPingWatcherState() {
   );
 }
 
+function getFocusLolBinaryPath() {
+  const localBin = path.join(__dirname, '..', 'bin', 'poromac-focus-lol');
+  if (fs.existsSync(localBin)) return localBin;
+  if (process.resourcesPath) {
+    const resBin = path.join(process.resourcesPath, 'app', 'bin', 'poromac-focus-lol');
+    if (fs.existsSync(resBin)) return resBin;
+  }
+  return null;
+}
+
+function invokeLeagueRefocusNow() {
+  if (!isCurrentlyInGame) return;
+  if (overlayWindow && !overlayWindow.isDestroyed()) {
+    overlayWindow.blur();
+  }
+  if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+    summonerPadWindow.blur();
+  }
+  if (process.platform === 'darwin') {
+    const focusBin = getFocusLolBinaryPath();
+    if (focusBin) {
+      execFile(focusBin, [], () => {});
+      return;
+    }
+    const lolGameApp = '/Applications/League of Legends.app/Contents/LoL/Game/LeagueofLegends.app';
+    if (fs.existsSync(lolGameApp)) {
+      execFile('open', [lolGameApp], () => {});
+    }
+  }
+}
+
+function refocusLeagueGameWindow({ trailing = true } = {}) {
+  if (!isCurrentlyInGame) return;
+  const now = Date.now();
+  lastPadInteractionMs = now;
+  if (now - lastRefocusMs >= 60) {
+    lastRefocusMs = now;
+    invokeLeagueRefocusNow();
+  }
+  if (trailing) {
+    if (trailingRefocusTimer) {
+      clearTimeout(trailingRefocusTimer);
+    }
+    trailingRefocusTimer = setTimeout(() => {
+      trailingRefocusTimer = null;
+      invokeLeagueRefocusNow();
+    }, 55);
+  }
+}
+
 function getPreferredSecondDisplay() {
   const displays = screen.getAllDisplays();
   const primary = screen.getPrimaryDisplay();
@@ -243,6 +295,17 @@ function createSecondScreenWindow(targetDisplay = null) {
     secondScreenWindow.webContents.send('summoner-timers-sync', activeSpellTimers);
     if (accountStore) {
       secondScreenWindow.webContents.send('settings-updated', accountStore.getSettings());
+    }
+  });
+
+  secondScreenWindow.on('focus', () => {
+    if (!isCurrentlyInGame || !secondScreenWindow || secondScreenWindow.isDestroyed()) return;
+    const pt = screen.getCursorScreenPoint();
+    const b = secondScreenWindow.getBounds();
+    const cursorInside = pt.x >= b.x && pt.x <= b.x + b.width && pt.y >= b.y && pt.y <= b.y + b.height;
+    if (!cursorInside) {
+      secondScreenWindow.blur();
+      refocusLeagueGameWindow({ trailing: true });
     }
   });
 
@@ -357,6 +420,11 @@ function createSummonerPadWindow() {
     skipTaskbar: true,
     alwaysOnTop: true,
     resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    hiddenInMissionControl: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -383,6 +451,13 @@ function createSummonerPadWindow() {
       summonerPadWindow.webContents.send('settings-updated', accountStore.getSettings());
     }
     assertSummonerPadOnTop();
+  });
+
+  summonerPadWindow.on('focus', () => {
+    if (isCurrentlyInGame && summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+      summonerPadWindow.blur();
+      refocusLeagueGameWindow({ trailing: true });
+    }
   });
 
   summonerPadWindow.on('closed', () => {
@@ -1364,19 +1439,7 @@ app.whenReady().then(() => {
   });
 
   ipcMain.on('refocus-game-if-ingame', () => {
-    if (!isCurrentlyInGame) return;
-    if (overlayWindow && !overlayWindow.isDestroyed()) {
-      overlayWindow.blur();
-    }
-    const now = Date.now();
-    if (now - lastRefocusMs < 250) return;
-    lastRefocusMs = now;
-    if (process.platform === 'darwin') {
-      const lolGameApp = '/Applications/League of Legends.app/Contents/LoL/Game/LeagueofLegends.app';
-      if (fs.existsSync(lolGameApp)) {
-        execFile('open', [lolGameApp], () => {});
-      }
-    }
+    refocusLeagueGameWindow({ trailing: true });
   });
 
   ipcMain.handle('copy-to-clipboard', (_event, text) => {
@@ -1425,6 +1488,9 @@ app.whenReady().then(() => {
   });
 
   ipcMain.on('toggle-spell-timer', (_event, payload = {}) => {
+    if (summonerPadWindow && !summonerPadWindow.isDestroyed() && _event?.sender === summonerPadWindow.webContents) {
+      lastPadInteractionMs = Date.now();
+    }
     const key = payload?.key || (payload?.championName && payload?.spellName ? `${payload.championName}_${payload.spellName}` : '');
     if (!key) return;
     const now = Date.now();

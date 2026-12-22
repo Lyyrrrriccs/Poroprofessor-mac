@@ -19,6 +19,10 @@ html, body {
   user-select: none;
 }
 
+body {
+  padding: 5px;
+}
+
 .pad-shell {
   position: relative;
   width: 100%;

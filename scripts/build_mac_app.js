@@ -35,18 +35,40 @@ if (fs.existsSync(ocrSrc)) {
   }
 }
 
+// 2c. Compile native AppKit League GameClient refocus helper (zero tab-out)
+const focusSrc = path.join(rootDir, 'scripts', 'focus_lol.swift');
+const focusBin = path.join(binDir, 'poromac-focus-lol');
+if (fs.existsSync(focusSrc)) {
+  try {
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.mkdirSync('/tmp/swift-module-cache', { recursive: true });
+    execSync(`swiftc -O -module-cache-path /tmp/swift-module-cache -framework AppKit "${focusSrc}" -o "${focusBin}"`);
+    fs.chmodSync(focusBin, 0o755);
+    console.log('🎯 Compiled League refocus helper: bin/poromac-focus-lol');
+  } catch (err) {
+    console.warn('Focus helper compile notice:', err.message);
+  }
+}
+
 // 3. Copy application source into Contents/Resources/app
 const resourcesAppDir = path.join(targetApp, 'Contents', 'Resources', 'app');
 fs.mkdirSync(resourcesAppDir, { recursive: true });
 
 fs.copyFileSync(path.join(rootDir, 'package.json'), path.join(resourcesAppDir, 'package.json'));
 execSync(`cp -R "${path.join(rootDir, 'src')}" "${path.join(resourcesAppDir, 'src')}"`);
-if (fs.existsSync(ocrBin)) {
+if (fs.existsSync(ocrBin) || fs.existsSync(focusBin)) {
   const destBinDir = path.join(resourcesAppDir, 'bin');
   fs.mkdirSync(destBinDir, { recursive: true });
-  const destOcrBin = path.join(destBinDir, 'poromac-chat-ocr');
-  fs.copyFileSync(ocrBin, destOcrBin);
-  fs.chmodSync(destOcrBin, 0o755);
+  if (fs.existsSync(ocrBin)) {
+    const destOcrBin = path.join(destBinDir, 'poromac-chat-ocr');
+    fs.copyFileSync(ocrBin, destOcrBin);
+    fs.chmodSync(destOcrBin, 0o755);
+  }
+  if (fs.existsSync(focusBin)) {
+    const destFocusBin = path.join(destBinDir, 'poromac-focus-lol');
+    fs.copyFileSync(focusBin, destFocusBin);
+    fs.chmodSync(destFocusBin, 0o755);
+  }
 }
 if (fs.existsSync(assetsDir)) {
   execSync(`cp -R "${assetsDir}" "${path.join(resourcesAppDir, 'assets')}"`);
