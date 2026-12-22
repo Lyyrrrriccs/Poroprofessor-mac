@@ -257,6 +257,9 @@ function createSecondScreenWindow(targetDisplay = null) {
       const wa = targetDisplay.workArea;
       secondScreenWindow.setBounds({ x: wa.x, y: wa.y, width: wa.width, height: wa.height });
     }
+    if (secondScreenWindow.isMinimized()) {
+      secondScreenWindow.restore();
+    }
     secondScreenWindow.show();
     secondScreenWindow.focus();
     updateTrayMenu();
@@ -570,7 +573,8 @@ function broadcastSettings(settings) {
   }
 }
 
-function applyLaunchAtLogin(settings) {
+function applyLaunchAtLogin(settings, force = false) {
+  if (!force && !settings?.launchAtLogin) return;
   try {
     if (process.platform === 'darwin' || process.platform === 'win32') {
       app.setLoginItemSettings({
@@ -1344,7 +1348,25 @@ async function getOrRefreshPostGame(gameId) {
   return fresh;
 }
 
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (app.isReady()) {
+      createSecondScreenWindow();
+    }
+  });
+}
+
+app.on('activate', () => {
+  if (app.isReady()) {
+    createSecondScreenWindow();
+  }
+});
+
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
   accountStore = new AccountStore(app.getPath('userData'));
   createOverlayWindow();
   createTray();
@@ -1656,7 +1678,7 @@ app.whenReady().then(() => {
       syncChatPingWatcherState();
     }
     if (patch && 'launchAtLogin' in patch) {
-      applyLaunchAtLogin(updated);
+      applyLaunchAtLogin(updated, true);
     }
     broadcastSettings(updated);
     return { ok: true, settings: updated, failedHotkeys: hotkeyRes.failed };
