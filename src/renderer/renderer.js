@@ -2401,56 +2401,23 @@ window.poromac.onLeagueStateUpdate((state) => {
     document.getElementById('hudConfigPopover')?.classList.add('hidden');
   }
 
-  if (state.phase === 'ChampSelect') {
-    viewWaiting.classList.add('hidden');
-    viewInGame.classList.add('hidden');
-    viewPostGame.classList.add('hidden');
-    viewRoleStats.classList.add('hidden');
-    viewChampSelect.classList.remove('hidden');
-    renderChampSelect(state);
-  } else if (state.phase === 'InProgress') {
-    viewWaiting.classList.add('hidden');
-    viewChampSelect.classList.add('hidden');
-    viewPostGame.classList.add('hidden');
-    viewRoleStats.classList.add('hidden');
-    viewInGame.classList.remove('hidden');
-    renderInGame(state);
-  } else if (state.phase === 'PostGame') {
-    viewWaiting.classList.add('hidden');
-    viewChampSelect.classList.add('hidden');
-    viewInGame.classList.add('hidden');
+  // Keep Monitor 1 strictly clean: only the Top Bar outside matches,
+  // plus Post-Game / Role Stats when explicitly opened from the Top Bar.
+  viewWaiting.classList.add('hidden');
+  viewChampSelect.classList.add('hidden');
+  viewInGame.classList.add('hidden');
+
+  if (state.phase === 'PostGame') {
     viewRoleStats.classList.add('hidden');
     viewPostGame.classList.remove('hidden');
     renderPostGame(state);
   } else if (state.phase === 'RoleStats') {
-    viewWaiting.classList.add('hidden');
-    viewChampSelect.classList.add('hidden');
-    viewInGame.classList.add('hidden');
     viewPostGame.classList.add('hidden');
     viewRoleStats.classList.remove('hidden');
     const isNewDataset = !currentRoleStatsState || currentRoleStatsState.matches?.length !== state.matches?.length;
     renderRoleStats(state, isNewDataset);
   } else {
-    viewChampSelect.classList.add('hidden');
-    viewInGame.classList.add('hidden');
     viewPostGame.classList.add('hidden');
     viewRoleStats.classList.add('hidden');
-    viewWaiting.classList.remove('hidden');
-
-    const titleEl = document.getElementById('waitingTitle');
-    const subEl = document.getElementById('waitingSub');
-    if (state.phase === 'RoleStatsError') {
-      titleEl.textContent = 'Rollen-Übersicht: League Client nicht offen';
-      subEl.innerHTML = `${state.errorMessage || 'Starte den League Client für deine Match-Daten.'}`;
-    } else if (state.phase === 'PostGameError') {
-      titleEl.textContent = 'Post-Game Analyse nicht verfügbar';
-      subEl.innerHTML = `${state.errorMessage || 'Starte zuerst den League Client auf deinem Mac.'}`;
-    } else if (state.connected) {
-      titleEl.textContent = `League Client erkannt (${state.summoner || 'Bereit'})`;
-      subEl.innerHTML = `Aktuelle Phase: <strong>${state.phase}</strong>. Sobald du in die Champion-Auswahl, ins Match oder ins Post-Game gehst, schaltet das Overlay automatisch um!`;
-    } else {
-      titleEl.textContent = 'Warte auf League of Legends...';
-      subEl.innerHTML = 'Starte League of Legends – PoroMac erkennt deinen Client automatisch und blendet Champ Select, In-Game HUD & Post-Game Analyse ein.';
-    }
   }
 });

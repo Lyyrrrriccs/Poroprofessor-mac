@@ -17,13 +17,15 @@ let secondScreenDisplayId = null;
 let hasAutoOpenedSecondScreen = false;
 let summonerPadWindow = null;
 let hasAutoOpenedSummonerPad = false;
+let userDismissedSummonerPadThisMatch = false;
+let summonerPadOpenedManually = false;
 let activeSpellTimers = {}; // Single source of truth synced to Monitor 1 & Monitor 2
 let lastLiveGameTimeSec = 0;
 let lastBroadcastState = null;
 let tray = null;
 let accountStore = null;
 let isClickThrough = true;
-let isVisible = false;
+let isVisible = true;
 let isCurrentlyInGame = false;
 let forceShowTopbarInGame = false;
 let lastRefocusMs = 0;
@@ -480,18 +482,36 @@ function createSummonerPadWindow() {
 
 function toggleSummonerPadWindow() {
   if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+    if (isCurrentlyInGame) {
+      userDismissedSummonerPadThisMatch = true;
+    }
+    summonerPadOpenedManually = false;
     summonerPadWindow.close();
   } else {
+    userDismissedSummonerPadThisMatch = false;
+    summonerPadOpenedManually = true;
     createSummonerPadWindow();
   }
 }
 
-function maybeAutoOpenSummonerPad() {
-  if (hasAutoOpenedSummonerPad) return;
-  if (summonerPadWindow && !summonerPadWindow.isDestroyed()) return;
+function ensureSummonerPadInGame() {
   if (accountStore?.getSettings()?.autoOpenSummonerPad === false) return;
-  hasAutoOpenedSummonerPad = true;
-  createSummonerPadWindow();
+  if (userDismissedSummonerPadThisMatch) return;
+  if (!summonerPadWindow || summonerPadWindow.isDestroyed()) {
+    hasAutoOpenedSummonerPad = true;
+    summonerPadOpenedManually = false;
+    createSummonerPadWindow();
+  } else {
+    assertSummonerPadOnTop();
+  }
+}
+
+function handleLeftInGameForSummonerPad() {
+  userDismissedSummonerPadThisMatch = false;
+  hasAutoOpenedSummonerPad = false;
+  if (summonerPadWindow && !summonerPadWindow.isDestroyed() && !summonerPadOpenedManually) {
+    summonerPadWindow.close();
+  }
 }
 
 function getAssetsDir() {
@@ -629,6 +649,7 @@ function updateTrayMenu() {
       label: forceShowTopbarInGame ? 'Topbar In-Game: SICHTBAR' : 'Topbar In-Game: AUSGEBLENDET',
       click: () => {
         forceShowTopbarInGame = !forceShowTopbarInGame;
+        syncOverlayInGameVisibility();
         updateTrayMenu();
         pollLeagueState();
       }
@@ -931,7 +952,7 @@ function moveOverlayToDisplay(index) {
 }
 
 function assertOverlayOnTop() {
-  if (!overlayWindow) return;
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
   if (process.platform === 'darwin') {
     overlayWindow.setVisibleOnAllWorkspaces(true, {
       visibleOnFullScreen: true,
@@ -942,6 +963,19 @@ function assertOverlayOnTop() {
   overlayWindow.showInactive();
   assertSummonerPadOnTop();
   overlayWindow.moveTop();
+}
+
+function syncOverlayInGameVisibility() {
+  if (!overlayWindow || overlayWindow.isDestroyed()) return;
+  if (!isVisible) {
+    if (overlayWindow.isVisible()) overlayWindow.hide();
+    return;
+  }
+  if (isCurrentlyInGame && !forceShowTopbarInGame) {
+    if (overlayWindow.isVisible()) overlayWindow.hide();
+  } else if (!overlayWindow.isVisible()) {
+    assertOverlayOnTop();
+  }
 }
 
 function createOverlayWindow() {
@@ -963,7 +997,6 @@ function createOverlayWindow() {
     height,
     x,
     y,
-    show: false,
     transparent: true,
     frame: false,
     alwaysOnTop: true,
@@ -987,7 +1020,8 @@ function createOverlayWindow() {
     }
   });
 
-  // Keep Monitor 1 overlay hidden by default; user can toggle it manually via Tray or hotkey
+  // Show sleek Top Bar at top of Monitor 1 outside of matches (auto-hides in Borderless In-Game)
+  assertOverlayOnTop();
   // CRITICAL: Start in click-through mode so the rest of the screen is NEVER blocked!
   // forward: true still sends mousemove events to the renderer so hovering topbar buttons works!
   overlayWindow.setIgnoreMouseEvents(true, { forward: true });
@@ -1073,9 +1107,10 @@ async function pollLeagueState() {
 
   // Periodically re-assert Always-On-Top level so switching into LoL never hides active overlays
   if (pollTick % 2 === 1) {
-    if (isVisible && overlayWindow && !overlayWindow.isDestroyed()) {
+    if (isVisible && (!isCurrentlyInGame || forceShowTopbarInGame) && overlayWindow && !overlayWindow.isDestroyed()) {
       assertOverlayOnTop();
-    } else if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
+    }
+    if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
       assertSummonerPadOnTop();
     }
   }
@@ -1195,7 +1230,8 @@ async function pollLeagueState() {
     latestLiveEnemyPlayers = Array.isArray(liveData.teams?.[enemyKey]) ? liveData.teams[enemyKey] : [];
     syncChatPingWatcherState();
     maybeAutoOpenSecondScreen();
-    maybeAutoOpenSummonerPad();
+    syncOverlayInGameVisibility();
+    ensureSummonerPadInGame();
     broadcastLeagueState({
       connected: true,
       forcePostGameView: false,
@@ -1232,6 +1268,8 @@ async function pollLeagueState() {
       lastLiveGameTimeSec = 0;
       resetSpellTimers();
       syncChatPingWatcherState();
+      syncOverlayInGameVisibility();
+      handleLeftInGameForSummonerPad();
       maybeAutoOpenSecondScreen();
       cachedPostGame = null; // Invalidate cache for next match
       dismissedEndOfGame = false;
@@ -1258,6 +1296,8 @@ async function pollLeagueState() {
     if (phase === 'EndOfGame' || phase === 'PreEndOfGame' || phase === 'WaitingForStats') {
       isCurrentlyInGame = false;
       syncChatPingWatcherState();
+      syncOverlayInGameVisibility();
+      handleLeftInGameForSummonerPad();
       // Also archive the freshly finished match for all saved accounts
       if (pollTick % 6 === 0) {
         syncAllAccountsInBackground('post-game').catch(() => {});
@@ -1288,6 +1328,8 @@ async function pollLeagueState() {
       const enemyKey = fallbackData.myTeamKey === 'CHAOS' ? 'ORDER' : 'CHAOS';
       latestLiveEnemyPlayers = Array.isArray(fallbackData.teams?.[enemyKey]) ? fallbackData.teams[enemyKey] : [];
       syncChatPingWatcherState();
+      syncOverlayInGameVisibility();
+      ensureSummonerPadInGame();
       broadcastLeagueState({
         connected: true,
         forcePostGameView: false,
@@ -1304,6 +1346,8 @@ async function pollLeagueState() {
     lastLiveGameTimeSec = 0;
     resetSpellTimers();
     syncChatPingWatcherState();
+    syncOverlayInGameVisibility();
+    handleLeftInGameForSummonerPad();
     // Connected to League Client, e.g. Lobby / Matchmaking / None
     const currentSummoner = await connector.lcuRequest('/lol-summoner/v1/current-summoner').catch(() => null);
     broadcastLeagueState({
@@ -1321,6 +1365,8 @@ async function pollLeagueState() {
     lastLiveGameTimeSec = 0;
     resetSpellTimers();
     syncChatPingWatcherState();
+    syncOverlayInGameVisibility();
+    handleLeftInGameForSummonerPad();
     hasSyncedOnLcuConnect = false;
     broadcastLeagueState({
       connected: false,
@@ -1552,6 +1598,8 @@ app.whenReady().then(() => {
   });
 
   ipcMain.on('open-summoner-pad', () => {
+    userDismissedSummonerPadThisMatch = false;
+    summonerPadOpenedManually = true;
     createSummonerPadWindow();
   });
 
@@ -1560,6 +1608,10 @@ app.whenReady().then(() => {
   });
 
   ipcMain.on('close-summoner-pad', () => {
+    if (isCurrentlyInGame) {
+      userDismissedSummonerPadThisMatch = true;
+    }
+    summonerPadOpenedManually = false;
     if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
       summonerPadWindow.close();
     }
