@@ -87,6 +87,7 @@
             <span id="ssCsTimer" class="ss-timer-pill">0s</span>
           </div>
           <div class="ss-cs-head-actions">
+            <button type="button" class="ss-chip-btn on" id="ssAutoAiToggle" title="Startet den Lobby AI-Analyzer automatisch bei Champ-Select-Änderungen (ohne Klick)">🤖 Auto-AI: AN</button>
             <button type="button" class="ss-ai-btn" id="ssBtnAiChampCoach" title="AI Counter-Picks, Team-Synergy &amp; Draft-Vorschläge">✨ AI Picks &amp; Synergy</button>
             <button type="button" class="ss-ai-btn" id="ssBtnAiChampRunes" title="Optimale Anti-Counter Runen &amp; Lane-Plan falls du gecountert wurdest">🛡️ Counter-Runen</button>
           </div>
@@ -325,7 +326,10 @@
         <section class="ss-panel ss-build-panel hidden" id="ssBuildPanel">
           <div class="ss-panel-head">
             <h2>🛡️ SMART IN-GAME BUILD ADVISOR</h2>
-            <span class="ss-sub-pill" id="ssBuildArchetype">CORE</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="ss-source-pill hidden" id="ssBuildSourcePill">📊 Lolalytics</span>
+              <span class="ss-sub-pill" id="ssBuildArchetype">CORE</span>
+            </div>
           </div>
 
           <div class="ss-build-top-grid">
@@ -350,6 +354,14 @@
           <div class="ss-recall-banner farm" id="ssRecallAdviceBanner">
             <strong id="ssRecallHeadline">Lade Kauf-Analyse...</strong>
             <span id="ssRecallSubtext"></span>
+          </div>
+
+          <div class="ss-build-runes hidden" id="ssBuildRunesBox">
+            <div class="ss-br-top">
+              <strong id="ssBuildRunesTitle">⚡ Lolalytics Runen</strong>
+              <span class="ss-br-skill" id="ssBuildSkillOrder">Q &gt; W &gt; E</span>
+            </div>
+            <div class="ss-br-preview" id="ssBuildRunesPreview">—</div>
           </div>
 
           <div class="ss-next-items-title">EMPFOHLENE NÄCHSTE ITEMS</div>

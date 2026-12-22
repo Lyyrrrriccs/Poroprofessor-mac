@@ -23,6 +23,12 @@ let lastPingUntil = 0;
 let selectedDraftRole = 'AUTO';
 let currentChampSelectPreset = null;
 let lastChampSelectData = null;
+let autoChampSelectAi = true;
+let aiConfigReady = false;
+let lastAutoAiSig = '';
+let lastAutoAiRunAt = 0;
+let autoAiDebounceTimer = null;
+let aiRequestInFlight = false;
 const seenSpikeKeys = new Map(); // key -> timestamp ms when first detected
 
 const OLED_ORBIT = [
@@ -630,6 +636,8 @@ function renderInGame(state) {
   if ((Number(state.gameTime) || 0) < 30) {
     seenSpikeKeys.clear();
   }
+  clearTimeout(autoAiDebounceTimer);
+  lastAutoAiSig = '';
   document.getElementById('ssAiChampResult')?.classList.add('hidden');
   renderWardBanner(state.wardBaseAlert);
   renderWavePanel(state);
@@ -709,6 +717,20 @@ function renderBuildAdvisor(build) {
   const archEl = document.getElementById('ssBuildArchetype');
   if (archEl) archEl.textContent = build.archetype || 'CORE';
 
+  const srcPill = document.getElementById('ssBuildSourcePill');
+  if (srcPill) {
+    const src = build.buildSource;
+    if (src && src.name === 'Lolalytics') {
+      const parts = [`📊 Lolalytics${src.patch ? ` ${src.patch}` : ''}`];
+      if (src.tier) parts.push(src.tier);
+      if (src.winrate !== null && src.winrate !== undefined) parts.push(`${src.winrate}% WR`);
+      srcPill.textContent = parts.join(' • ');
+      srcPill.classList.remove('hidden');
+    } else {
+      srcPill.classList.add('hidden');
+    }
+  }
+
   // 1. Enemy Damage Split & Threat Alerts
   const threat = build.threatAnalysis || { adPercent: 50, apPercent: 50, alerts: [] };
   const adLabel = document.getElementById('ssEnemyAdLabel');
@@ -768,6 +790,21 @@ function renderBuildAdvisor(build) {
     subtext.textContent = advice.subtext || '';
   }
 
+  // 3b. Live Lolalytics Runes & Skill Priority strip
+  const runesBox = document.getElementById('ssBuildRunesBox');
+  if (runesBox) {
+    const rr = build.recommendedRunes;
+    if (rr && (rr.keystoneName || rr.perkPreview)) {
+      runesBox.classList.remove('hidden');
+      const wrTxt = rr.winrate !== null && rr.winrate !== undefined ? ` • ${rr.winrate}% WR` : '';
+      document.getElementById('ssBuildRunesTitle').textContent = `⚡ ${rr.keystoneName || 'Runen'} (${rr.summary || 'Lolalytics'}${wrTxt})`;
+      document.getElementById('ssBuildSkillOrder').textContent = build.skillOrder ? `Skill: ${build.skillOrder}` : 'Q > W > E';
+      document.getElementById('ssBuildRunesPreview').textContent = rr.perkPreview || '';
+    } else {
+      runesBox.classList.add('hidden');
+    }
+  }
+
   // 4. Recommended Next Items
   const nextContainer = document.getElementById('ssNextItemsContainer');
   if (nextContainer) {
@@ -809,7 +846,8 @@ function formatAiMarkdown(text) {
 }
 
 async function triggerSecondScreenAiCoach(type, payload, btnEl, resultEl) {
-  if (!btnEl || !resultEl) return;
+  if (!btnEl || !resultEl || aiRequestInFlight) return;
+  aiRequestInFlight = true;
   const origText = btnEl.textContent;
   btnEl.disabled = true;
   btnEl.textContent = '⏳ Analysiere...';
@@ -822,6 +860,7 @@ async function triggerSecondScreenAiCoach(type, payload, btnEl, resultEl) {
   } catch (err) {
     res = { ok: false, error: err?.message || 'Verbindungsfehler zur AI.' };
   } finally {
+    aiRequestInFlight = false;
     btnEl.disabled = false;
     btnEl.textContent = origText;
   }
@@ -956,6 +995,58 @@ function renderDraftAdvisor(data) {
   if (sList) sList.innerHTML = (draft.topSynergies || []).map((it, i) => renderDraftCard(it, i)).join('');
 }
 
+function updateAutoAiButtonUi() {
+  const btn = document.getElementById('ssAutoAiToggle');
+  if (!btn) return;
+  btn.textContent = autoChampSelectAi ? '🤖 Auto-AI: AN' : '🤖 Auto-AI: AUS';
+  btn.classList.toggle('on', autoChampSelectAi);
+}
+
+function scheduleAutoChampSelectAi(state) {
+  if (!autoChampSelectAi || !state || state.phase !== 'ChampSelect' || aiRequestInFlight) return;
+  const effectiveRole = selectedDraftRole && selectedDraftRole !== 'AUTO' ? selectedDraftRole : (state.myPosition || 'MIDDLE');
+  const myChamp = state.myChampion?.name || state.myBuildPreset?.championName || '';
+  const allies = [...(state.allyLobbyChamps || [])].sort().join(',');
+  const enemies = [...(state.enemyTeamChamps || [])].sort().join(',');
+  const draftSig = `${effectiveRole}|${myChamp}|A:${allies}|E:${enemies}`;
+  if (draftSig === lastAutoAiSig) return;
+
+  clearTimeout(autoAiDebounceTimer);
+  const elapsed = Date.now() - lastAutoAiRunAt;
+  const waitMs = Math.max(2500, elapsed < 12000 ? 12000 - elapsed : 2500);
+
+  autoAiDebounceTimer = setTimeout(async () => {
+    if (!autoChampSelectAi || !latestState || latestState.phase !== 'ChampSelect' || aiRequestInFlight) return;
+    if (!aiConfigReady) {
+      try {
+        const cfgRes = await window.poromac.getAiConfig?.();
+        const cfg = cfgRes?.config || cfgRes || {};
+        aiConfigReady = Boolean(cfg.hasKey || cfg.provider === 'ollama');
+      } catch (_e) {
+        aiConfigReady = false;
+      }
+      if (!aiConfigReady) {
+        const resultEl = document.getElementById('ssAiChampResult');
+        if (resultEl) {
+          resultEl.classList.remove('hidden');
+          resultEl.innerHTML = '<div class="ss-ai-card-head"><span>🤖 AUTO-AI BEREIT</span></div><div class="ss-ai-body" style="color:#94a3b8;">Trage unter <b>⚙️ Einstellungen</b> einen Gemini-/OpenAI-Key oder lokales Ollama ein — dann analysiert PoroMac jede Champ Select automatisch.</div>';
+        }
+        lastAutoAiSig = draftSig;
+        return;
+      }
+    }
+
+    const activeRole = selectedDraftRole && selectedDraftRole !== 'AUTO' ? selectedDraftRole : (latestState.myPosition || 'MIDDLE');
+    const activeChamp = latestState.myChampion?.name || latestState.myBuildPreset?.championName || '';
+    const mode = activeChamp ? 'champSelectRunes' : 'champSelect';
+    const btnEl = document.getElementById(mode === 'champSelectRunes' ? 'ssBtnAiChampRunes' : 'ssBtnAiChampCoach');
+    const resultEl = document.getElementById('ssAiChampResult');
+    lastAutoAiSig = draftSig;
+    lastAutoAiRunAt = Date.now();
+    triggerSecondScreenAiCoach(mode, { ...latestState, selectedRole: activeRole }, btnEl, resultEl);
+  }, waitMs);
+}
+
 function renderChampSelect(state) {
   lastChampSelectData = state;
   document.getElementById('ssViewWaiting').classList.add('hidden');
@@ -976,9 +1067,15 @@ function renderChampSelect(state) {
     if (state.myBuildPreset) {
       runeBar.classList.remove('hidden');
       const bp = state.myBuildPreset;
-      document.getElementById('ssCrbTitle').textContent = `⚡ ${bp.championName} • ${bp.keystoneName} (${bp.summary})`;
-      document.getElementById('ssCrbMeta').textContent = `Skill-Order: ${bp.skillOrder} • Spells: ${(bp.spellNames || []).join(' + ')} • ${bp.tips || ''}`;
+      const srcSuffix = bp.source === 'Lolalytics'
+        ? ` • 📊 Lolalytics${bp.patch ? ` ${bp.patch}` : ''}${bp.runeWinrate ? ` (${bp.runeWinrate}% WR)` : ''}`
+        : '';
+      document.getElementById('ssCrbTitle').textContent = `⚡ ${bp.championName} • ${bp.keystoneName} (${bp.summary})${srcSuffix}`;
+      document.getElementById('ssCrbMeta').textContent = `Skill-Order: ${bp.skillOrder} • Spells: ${(bp.spellNames || []).join(' + ')}${bp.perkPreview ? ` • ${bp.perkPreview}` : bp.tips ? ` • ${bp.tips}` : ''}`;
       const tags = [];
+      if (bp.source === 'Lolalytics') {
+        tags.push(`<span class="ss-crb-tag tip">📊 Live-Meta${bp.tier ? ` • Tier ${escapeHtmlText(bp.tier)}` : ''}${bp.winrate ? ` • ${bp.winrate}% WR` : ''}</span>`);
+      }
       const bans = state.counterAdvice?.suggestedBans || bp.bans || [];
       if (bans.length) tags.push(`<span class="ss-crb-tag">🚫 Bans: ${escapeHtmlText(bans.slice(0, 3).join(', '))}</span>`);
       for (const note of state.counterAdvice?.teamCompNotes || []) {
@@ -1046,9 +1143,13 @@ function renderChampSelect(state) {
       bansEl.classList.add('hidden');
     }
   }
+
+  scheduleAutoChampSelectAi(state);
 }
 
 function renderWaiting(state) {
+  clearTimeout(autoAiDebounceTimer);
+  lastAutoAiSig = '';
   document.getElementById('ssViewChampSelect').classList.add('hidden');
   document.getElementById('ssViewInGame').classList.add('hidden');
   document.getElementById('ssViewWaiting').classList.remove('hidden');
@@ -1135,6 +1236,10 @@ window.poromac.onSettingsUpdated((settings) => {
     autoCopyEnabled = settings.autoCopySpellCallout;
     updateAutoCopyButtonUi();
   }
+  if (typeof settings?.autoChampSelectAi === 'boolean') {
+    autoChampSelectAi = settings.autoChampSelectAi;
+    updateAutoAiButtonUi();
+  }
   if (typeof settings?.hud?.oledPixelShift === 'boolean') {
     oledEnabled = settings.hud.oledPixelShift;
     updateOledShift();
@@ -1216,6 +1321,18 @@ document.getElementById('ssBtnImportSpells')?.addEventListener('click', async ()
     fb.classList.remove('hidden');
     clearTimeout(fb._t);
     fb._t = setTimeout(() => fb.classList.add('hidden'), 4000);
+  }
+});
+
+document.getElementById('ssAutoAiToggle')?.addEventListener('click', () => {
+  autoChampSelectAi = !autoChampSelectAi;
+  updateAutoAiButtonUi();
+  window.poromac.saveSettings({ autoChampSelectAi });
+  if (autoChampSelectAi && latestState?.phase === 'ChampSelect') {
+    lastAutoAiSig = '';
+    scheduleAutoChampSelectAi(latestState);
+  } else if (!autoChampSelectAi) {
+    clearTimeout(autoAiDebounceTimer);
   }
 });
 
@@ -1311,6 +1428,14 @@ window.poromac.getSettings().then((s) => {
     autoCopyEnabled = s.autoCopySpellCallout;
   }
   updateAutoCopyButtonUi();
+  if (typeof s?.autoChampSelectAi === 'boolean') {
+    autoChampSelectAi = s.autoChampSelectAi;
+  }
+  updateAutoAiButtonUi();
+  window.poromac.getAiConfig?.().then((res) => {
+    const cfg = res?.config || res || {};
+    aiConfigReady = Boolean(cfg.hasKey || cfg.provider === 'ollama');
+  }).catch(() => {});
   if (typeof s?.hud?.oledPixelShift === 'boolean') {
     oledEnabled = s.hud.oledPixelShift;
   }

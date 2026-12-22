@@ -581,18 +581,28 @@ class BuildAdvisor {
   /**
    * Generates a complete situational build recommendation for the active player
    */
-  generateRecommendations({ championName, position, currentGold = 0, ownedItems = [], enemyTeam = [] }) {
+  generateRecommendations({ championName, position, currentGold = 0, ownedItems = [], enemyTeam = [], externalBuild = null }) {
     const archetype = this.inferArchetype(championName, position);
     const baseTemplate = ARCHETYPE_BUILDS[archetype] || ARCHETYPE_BUILDS.MAGE;
     const champKey = String(championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const override = CHAMPION_CORE_OVERRIDES[champKey] || null;
-    const template = override
+    const baseWithOverride = override
       ? {
           ...baseTemplate,
           boots: override.boots || baseTemplate.boots,
           core: Array.isArray(override.core) && override.core.length ? override.core : baseTemplate.core
         }
       : baseTemplate;
+    const useExternal = Boolean(externalBuild && typeof externalBuild === 'object');
+    const template = useExternal
+      ? {
+          ...baseWithOverride,
+          boots: externalBuild.bootsId || baseWithOverride.boots,
+          core: Array.isArray(externalBuild.coreIds) && externalBuild.coreIds.length
+            ? externalBuild.coreIds
+            : baseWithOverride.core
+        }
+      : baseWithOverride;
     const threatAnalysis = this.analyzeEnemyThreats(enemyTeam);
 
     // Normalize 6 inventory slots + trinket
@@ -839,8 +849,23 @@ class BuildAdvisor {
       }
     }
 
+    const buildSource = useExternal
+      ? {
+          name: 'Lolalytics',
+          patch: externalBuild.patch || '',
+          lane: externalBuild.lane || '',
+          tier: externalBuild.tier || '',
+          winrate: externalBuild.winrate ?? null,
+          games: externalBuild.games || 0
+        }
+      : { name: 'Lokal' };
+
     return {
       archetype,
+      buildSource,
+      recommendedRunes: useExternal ? (externalBuild.runes || null) : null,
+      skillOrder: useExternal ? (externalBuild.skillOrder || null) : null,
+      recommendedSpells: useExternal ? (externalBuild.spells || null) : null,
       inventorySlots: inventory.slots,
       trinketSlot: inventory.trinket,
       currentItems: nonTrinketOwned,

@@ -14,6 +14,7 @@ const wardAnalyzer = require('../src/ward_analyzer');
 const objectiveNotifier = require('../src/objective_notifier');
 const waveTimer = require('../src/wave_timer');
 const macroCoach = require('../src/macro_coach');
+const lolalyticsClient = require('../src/lolalytics_client');
 const { parseChatLinesForEnemyPings } = require('../src/chat_ping_watcher');
 
 test('AccountStore: atomic save, settings deep-merge, HUD reset, LP dedupe & JSON/CSV backup', () => {
@@ -1028,4 +1029,85 @@ test('macro_coach: contest vs trade, plates & soul-point, lv6 & item spikes, roa
   });
   assert.equal(roamReturn.state, 'RETURN');
   assert.equal(roamReturn.severity, 'warn');
+});
+
+test('lolalytics_client & build_advisor: Qwik SSR parsing, slug/lane mapping, live runes (incl. 8992) & externalBuild override', () => {
+  // 1. Slug & lane mapping
+  assert.equal(lolalyticsClient.toChampionSlug('Wukong'), 'monkeyking');
+  assert.equal(lolalyticsClient.toChampionSlug("Kai'Sa"), 'kaisa');
+  assert.equal(lolalyticsClient.toChampionSlug('Dr. Mundo'), 'drmundo');
+  assert.equal(lolalyticsClient.toChampionSlug('Nunu & Willump'), 'nunu');
+  assert.equal(lolalyticsClient.toLolalyticsLane('UTILITY'), 'support');
+  assert.equal(lolalyticsClient.toLolalyticsLane('MIDDLE'), 'middle');
+  assert.equal(lolalyticsClient.toLolalyticsLane('BOTTOM'), 'bottom');
+
+  // 2. Parse minimal realistic Qwik SSR HTML fixture
+  const fixture = {
+    objs: [
+      /* 0 */ { summary: '1', header: '2', runes: '3', spells: '4' },
+      /* 1 */ { pick: '5' },
+      /* 2 */ { patch: '6', lane: '7', tier: '8', wr: 53.4, n: 153088 },
+      /* 3 */ {},
+      /* 4 */ {},
+      /* 5 */ { skillpriority: '9', sums: 'a', runes: 'b', items: 'c' },
+      /* 6 */ '16.24',
+      /* 7 */ 'support',
+      /* 8 */ 'S',
+      /* 9 */ { id: 'd' },
+      /* 10 (a) */ { ids: [4, 7] },
+      /* 11 (b) */ { wr: 53.7, page: 'e', set: 'f' },
+      /* 12 (c) */ { start: 'g', core: 'h', item4: 'i', item5: 'j', item6: 'k' },
+      /* 13 (d) */ 'QWE',
+      /* 14 (e) */ { pri: 2, sec: 4 },
+      /* 15 (f) */ { pri: [8992, 8226, 8234, 8236], sec: [8304, 8316], mod: [5005, 5008, 5011] },
+      /* 16 (g) */ { setUnique: [3865, 2003] },
+      /* 17 (h) */ { set: [3877, 3071, 3009] },
+      /* 18 (i) */ [{ id: 3087 }, { id: 3094 }],
+      /* 19 (j) */ [{ id: 3094 }, { id: 3031 }],
+      /* 20 (k) */ [{ id: 6609 }],
+      /* 21 (l) */ { patch: '6', items: '3', runes: 'm' },
+      /* 22 (m) */ { '8992': 'Deathfire Touch', '8226': 'Manaflow Band', '8234': 'Celerity', '8236': 'Gathering Storm', '8304': 'Magical Footwear', '8316': 'Jack of All Trades', '5005': 'Attack Speed', '5008': 'Adaptive Force', '5011': 'HP Flat' }
+    ]
+  };
+  const html = `<html><head></head><body><script type="qwik/json">${JSON.stringify(fixture)}</script></body></html>`;
+  const parsed = lolalyticsClient.parseLolalyticsHtml(html, { championName: 'Senna', position: 'UTILITY' });
+  assert.ok(parsed);
+  assert.equal(parsed.patch, '16.24');
+  assert.equal(parsed.lane, 'support');
+  assert.equal(parsed.tier, 'S');
+  assert.equal(parsed.bootsId, 3009);
+  assert.equal(parsed.supportUpgradeId, 3877);
+  assert.equal(parsed.coreIds[0], 3071);
+  assert.equal(parsed.coreIds.includes(3009), false);
+  assert.equal(parsed.coreIds.includes(3877), false);
+  assert.equal(parsed.skillOrder, 'Q > W > E');
+  assert.deepEqual(parsed.spells, [4, 7]);
+  assert.equal(parsed.runes.primaryStyleId, 8200);
+  assert.equal(parsed.runes.subStyleId, 8300);
+  assert.equal(parsed.runes.selectedPerkIds.length, 9);
+  assert.equal(parsed.runes.keystoneName, 'Deathfire Touch');
+
+  // 3. BuildAdvisor uses externalBuild override and exposes source/runes/skillOrder
+  const ba = new BuildAdvisor('16.24.1');
+  const rec = ba.generateRecommendations({
+    championName: 'Senna',
+    position: 'UTILITY',
+    currentGold: 1500,
+    ownedItems: [],
+    enemyTeam: [],
+    externalBuild: parsed
+  });
+  assert.equal(rec.buildSource.name, 'Lolalytics');
+  assert.equal(rec.buildSource.patch, '16.24');
+  assert.equal(rec.skillOrder, 'Q > W > E');
+  assert.equal(rec.recommendedRunes.keystoneName, 'Deathfire Touch');
+
+  // 4. AccountStore default autoChampSelectAi is true
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-lola-'));
+  try {
+    const store = new AccountStore(dir);
+    assert.equal(store.getSettings().autoChampSelectAi, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

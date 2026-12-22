@@ -11,6 +11,7 @@ const wardAnalyzer = require('./ward_analyzer');
 const objectiveNotifier = require('./objective_notifier');
 const waveTimer = require('./wave_timer');
 const macroCoach = require('./macro_coach');
+const { LolalyticsClient } = require('./lolalytics_client');
 
 const httpsAgent = new https.Agent({
   rejectUnauthorized: false
@@ -22,6 +23,7 @@ class LcuConnector {
     this.championMap = {};
     this.latestDDragonVersion = '16.22.1';
     this.buildAdvisor = new BuildAdvisor(this.latestDDragonVersion);
+    this.lolalytics = new LolalyticsClient();
     this._liveScoutingCache = null; // { key, ts, byName: { [normName]: { rank, winrate, tags } }, running }
     this.initDDragon();
   }
@@ -596,9 +598,43 @@ class LcuConnector {
     });
     const draftRecommendations = draftByRole[myPosition] || draftByRole.MIDDLE;
 
-    const myBuildPreset = myChampName
+    let myBuildPreset = myChampName
       ? runeRecommender.getChampionBuildPreset(myChampName, myPosition)
       : null;
+    let lolalyticsBuild = null;
+    if (myChampName) {
+      this.lolalytics.ensureBuild(myChampName, myPosition);
+      lolalyticsBuild = this.lolalytics.getCachedBuild(myChampName, myPosition);
+      if (lolalyticsBuild && myBuildPreset) {
+        const mergedSpells =
+          Array.isArray(lolalyticsBuild.spells) && lolalyticsBuild.spells.length === 2
+            ? lolalyticsBuild.spells
+            : myBuildPreset.spells;
+        const mergedSpellNames =
+          Array.isArray(lolalyticsBuild.spells) && lolalyticsBuild.spells.length === 2
+            ? lolalyticsBuild.spells.map((sid) => runeRecommender.SUMMONER_SPELLS?.[sid]?.name || String(sid))
+            : myBuildPreset.spellNames;
+        myBuildPreset = {
+          ...myBuildPreset,
+          source: 'Lolalytics',
+          patch: lolalyticsBuild.patch || '',
+          tier: lolalyticsBuild.tier || '',
+          winrate: lolalyticsBuild.winrate ?? null,
+          runeWinrate: lolalyticsBuild.runes?.winrate ?? null,
+          skillOrder: lolalyticsBuild.skillOrder || myBuildPreset.skillOrder,
+          spells: mergedSpells,
+          spellNames: mergedSpellNames,
+          ...(lolalyticsBuild.runes?.runePage
+            ? {
+                runePage: lolalyticsBuild.runes.runePage,
+                keystoneName: lolalyticsBuild.runes.keystoneName || myBuildPreset.keystoneName,
+                summary: lolalyticsBuild.runes.summary || myBuildPreset.summary,
+                perkPreview: lolalyticsBuild.runes.perkPreview || ''
+              }
+            : {})
+        };
+      }
+    }
     const counterAdvice = myChampName
       ? runeRecommender.getCounterAndBanAdvice({
           myChampName,
@@ -617,6 +653,7 @@ class LcuConnector {
       draftByRole,
       myChampion: myChampName ? { ...myChampInfo, position: myPosition } : null,
       myBuildPreset,
+      lolalyticsBuild,
       counterAdvice,
       enemyTeamChamps,
       timer: session.timer?.adjustedTimeLeftInPhase
@@ -669,12 +706,17 @@ class LcuConnector {
     const currentGold = Math.round(activePlayer.currentGold || 0);
     const ownedItems = Array.isArray(me.items) ? me.items : [];
 
+    const myLiveChamp = me.championName || 'Ahri';
+    const myLivePos = me.position || 'MIDDLE';
+    this.lolalytics.ensureBuild(myLiveChamp, myLivePos);
+    const lolaLiveBuild = this.lolalytics.getCachedBuild(myLiveChamp, myLivePos);
     const buildAnalysis = this.buildAdvisor.generateRecommendations({
-      championName: me.championName || 'Ahri',
-      position: me.position || 'MIDDLE',
+      championName: myLiveChamp,
+      position: myLivePos,
       currentGold,
       ownedItems,
-      enemyTeam
+      enemyTeam,
+      externalBuild: lolaLiveBuild
     });
 
     const champStatsClean = activePlayer.championStats

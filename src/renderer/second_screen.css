@@ -1883,3 +1883,50 @@ html, body {
 .ss-rec-name { font-size: 13px; font-weight: 800; color: #f8fafc; }
 .ss-rec-reason { font-size: 11px; color: #94a3b8; line-height: 1.3; }
 .ss-rec-comp-owned { font-size: 10px; color: #6ee7b7; font-weight: 700; }
+
+.ss-source-pill {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  color: #6ee7b7;
+}
+
+.ss-build-runes {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 9px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ss-br-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: #e0f2fe;
+}
+
+.ss-br-skill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--gold);
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.ss-br-preview {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}

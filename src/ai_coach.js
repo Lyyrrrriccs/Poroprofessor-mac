@@ -24,7 +24,7 @@ const STYLE_SLOTS = {
     row3: new Set([8135, 8105, 8106])
   },
   8200: {
-    keystones: new Set([8214, 8229, 8230]),
+    keystones: new Set([8214, 8229, 8230, 8992]),
     row1: new Set([8224, 8226, 8275]),
     row2: new Set([8210, 8234, 8233]),
     row3: new Set([8237, 8232, 8236])
@@ -81,6 +81,7 @@ const PERK_NAMES = {
   8214: 'Summon Aery',
   8229: 'Arcane Comet',
   8230: 'Phase Rush',
+  8992: 'Deathfire Touch',
   8224: 'Axiom Arcanist',
   8226: 'Manaflow Band',
   8275: 'Nimbus Cloak',

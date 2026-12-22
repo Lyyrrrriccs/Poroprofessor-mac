@@ -15,6 +15,7 @@ const DEFAULT_SETTINGS = {
   autoAcceptQueue: false,
   autoOpenPostGame: true,
   autoImportRunes: false,
+  autoChampSelectAi: true,
   autoOpenSecondScreen: true,
   autoOpenSummonerPad: true,
   autoCopySpellCallout: true,
