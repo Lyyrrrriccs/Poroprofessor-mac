@@ -140,6 +140,12 @@ const NO_MAGE_KEYSTONE_CHAMPS = new Set([
 
 const BANNED_MAGE_KEYSTONES = new Set([8229, 8214, 8369, 8128]);
 
+const PURE_ADC_CHAMPS = new Set([
+  'smolder', 'jinx', 'caitlyn', 'kaisa', 'ezreal', 'jhin', 'vayne', 'draven',
+  'lucian', 'samira', 'tristana', 'kogmaw', 'xayah', 'aphelios', 'sivir',
+  'zeri', 'twitch', 'varus', 'missfortune', 'kalista', 'nilah', 'yunara'
+]);
+
 function normChampKey(name) {
   return String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -221,16 +227,58 @@ class AiCoach {
     });
   }
 
-  isSupportMatchObj(m) {
-    if (!m) return false;
-    if (this.hasSupportItemInMatch(m)) return true;
-    const r = String(m.role || m.position || '').toUpperCase();
-    if (r === 'UTILITY' || r === 'SUPPORT') return true;
+  resolveMatchRole(m) {
+    if (!m) return 'OTHER';
+    const qid = Number(m.queueId || 0);
+    const gm = String(m.gameMode || m.queueCategory || '').toUpperCase();
+    if (qid === 450 || gm === 'ARAM') return 'ARAM';
+
+    if (this.hasSupportItemInMatch(m)) return 'UTILITY';
+
+    const rawRole = String(m.role || m.position || '').toUpperCase();
+    const normRole = rawRole === 'SUPPORT' ? 'UTILITY' : rawRole === 'BOT' || rawRole === 'ADC' ? 'BOTTOM' : rawRole === 'MID' ? 'MIDDLE' : rawRole;
     const csPerMin = Number(m.csPerMin || 0);
     const vision = Number(m.visionScore || 0);
-    if (vision >= 38 && csPerMin <= 3.8) return true;
-    if (vision >= 22 && csPerMin <= 2.8) return true;
-    return false;
+    const isPureAdc = PURE_ADC_CHAMPS.has(normChampKey(m.championName));
+
+    // Check teammates in scoreboard for unambiguous Support Quest Item owner
+    let myTeamList = [];
+    if (m.scoreboard && (Array.isArray(m.scoreboard.BLUE) || Array.isArray(m.scoreboard.RED))) {
+      const blue = Array.isArray(m.scoreboard.BLUE) ? m.scoreboard.BLUE : [];
+      const red = Array.isArray(m.scoreboard.RED) ? m.scoreboard.RED : [];
+      if (blue.some((p) => p?.isMe)) myTeamList = blue;
+      else if (red.some((p) => p?.isMe)) myTeamList = red;
+    }
+
+    const teammateHasSupportItem = myTeamList.some((p) => !p?.isMe && this.hasSupportItemInMatch(p));
+    if (teammateHasSupportItem) {
+      if (['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM'].includes(normRole)) return normRole;
+      const otherBotExists = myTeamList.some(
+        (p) => !p?.isMe && !this.hasSupportItemInMatch(p) && String(p?.role || '').toUpperCase() === 'BOTTOM'
+      );
+      if (isPureAdc || !otherBotExists) return 'BOTTOM';
+      const taken = new Set(myTeamList.filter((p) => !p?.isMe).map((p) => String(p?.role || '').toUpperCase()));
+      return ['BOTTOM', 'MIDDLE', 'TOP', 'JUNGLE'].find((r) => !taken.has(r)) || 'BOTTOM';
+    }
+
+    // Even without scoreboard, never trust a false UTILITY label on an ADC/carry without a support item
+    const hasItemsData = Array.isArray(m.items) && m.items.length > 0;
+    if (normRole === 'UTILITY' && (hasItemsData || vision < 16)) {
+      if (csPerMin >= 3.8 || (vision < 16 && csPerMin >= 2.8) || (isPureAdc && csPerMin >= 2.5)) {
+        return 'BOTTOM';
+      }
+    }
+
+    if (normRole === 'UTILITY') return 'UTILITY';
+    if (!teammateHasSupportItem) {
+      if (vision >= 38 && csPerMin <= 3.5) return 'UTILITY';
+      if (vision >= 22 && csPerMin <= 2.6) return 'UTILITY';
+    }
+    return normRole || 'OTHER';
+  }
+
+  isSupportMatchObj(m) {
+    return this.resolveMatchRole(m) === 'UTILITY';
   }
 
   buildPrompt(type, payload) {
@@ -338,14 +386,33 @@ class AiCoach {
           `Die Einzelspiel AI-Analyse ist nur für Ranked Solo/Duo und Ranked Flex verfügbar (dieses Match ist: ${m.queueLabel || m.queueCategory || 'Unbekannt'}).`
         );
       }
-      const isSupport = this.isSupportMatchObj(m);
-      const roleLabel = isSupport ? 'SUPPORT (UTILITY — CS ist NICHT relevant!)' : String(m.role || 'Unbekannt').toUpperCase();
+      const resolvedRole = this.resolveMatchRole(m);
+      const isSupport = resolvedRole === 'UTILITY';
+      const isAdc = resolvedRole === 'BOTTOM';
+      const ROLE_DISPLAY = {
+        TOP: 'TOP',
+        JUNGLE: 'JUNGLE',
+        MIDDLE: 'MID',
+        BOTTOM: 'ADC (BOTTOM)',
+        UTILITY: 'SUPPORT (UTILITY — CS ist NICHT relevant!)'
+      };
+      const roleLabel = ROLE_DISPLAY[resolvedRole] || resolvedRole || 'Unbekannt';
       const durMin = Math.round((m.gameDuration || 0) / 60);
       const det = m.details || {};
-      const meSb = m.scoreboard
-        ? [...(m.scoreboard.BLUE || []), ...(m.scoreboard.RED || [])].find((p) => p.isMe)
-        : null;
-      const kp = det.kp ?? meSb?.kp ?? 'unbekannt';
+      const blueList = Array.isArray(m.scoreboard?.BLUE) ? m.scoreboard.BLUE : [];
+      const redList = Array.isArray(m.scoreboard?.RED) ? m.scoreboard.RED : [];
+      const myTeamIsRed = redList.some((p) => p?.isMe);
+      const myTeamList = myTeamIsRed ? redList : blueList;
+      const enemyTeamList = myTeamIsRed ? blueList : redList;
+      const meSb = myTeamList.find((p) => p?.isMe) || null;
+
+      const myTeamKills = myTeamList.reduce((s, p) => s + (Number(p?.kills) || 0), 0);
+      const enemyTeamKills = enemyTeamList.reduce((s, p) => s + (Number(p?.kills) || 0), 0);
+      const myInvolvement = (Number(m.kills) || 0) + (Number(m.assists) || 0);
+      const computedKp = myTeamKills > 0 ? Math.min(100, Math.round((myInvolvement / myTeamKills) * 100)) : null;
+      const kp = computedKp !== null ? computedKp : (det.kp ?? meSb?.kp ?? 'unbekannt');
+      const kpDisplay = myTeamKills > 0 ? `${kp}% (${myInvolvement}/${myTeamKills} Team-Kills)` : `${kp}%`;
+
       const dmgShare = det.dmgShare ?? meSb?.dmgShare ?? 'unbekannt';
       const wardsPlaced = det.wardsPlaced ?? meSb?.wardsPlaced ?? m.wardsPlaced ?? 'unbekannt';
       const wardsKilled = det.wardsKilled ?? meSb?.wardsKilled ?? m.wardsKilled ?? 'unbekannt';
@@ -353,18 +420,37 @@ class AiCoach {
       const lanePhase = m.lanePhase ? `${m.lanePhase.me}:${m.lanePhase.opp}` : 'unbekannt';
       const opTag = m.opTag || (m.opRank ? `Platz ${m.opRank}/10` : 'unbekannt');
 
-      const blueStr = (m.scoreboard?.BLUE || [])
-        .map((p) => `${p.isMe ? '[ICH] ' : ''}${p.championName} ${p.kills}/${p.deaths}/${p.assists} (${Math.round((p.dmg || 0) / 1000)}k DMG)`)
-        .join(', ');
-      const redStr = (m.scoreboard?.RED || [])
-        .map((p) => `${p.isMe ? '[ICH] ' : ''}${p.championName} ${p.kills}/${p.deaths}/${p.assists} (${Math.round((p.dmg || 0) / 1000)}k DMG)`)
-        .join(', ');
+      const fmtTeamLine = (p) => {
+        const supTag = this.hasSupportItemInMatch(p) ? ' [SUP-ITEM]' : '';
+        const roleTag = p?.role ? `${p.role}` : '';
+        const visTxt = p?.visionScore !== undefined ? `, ${p.visionScore} Vis` : '';
+        const csTxt = p?.cs !== undefined ? `, ${p.cs} CS` : '';
+        return `${p.isMe ? '[ICH] ' : ''}${roleTag ? `${roleTag} ` : ''}${p.championName}${supTag} ${p.kills}/${p.deaths}/${p.assists} (${Math.round((p.dmg || 0) / 1000)}k DMG${csTxt}${visTxt})`;
+      };
+      const myTeamStr = myTeamList.map(fmtTeamLine).join(', ');
+      const enemyTeamStr = enemyTeamList.map(fmtTeamLine).join(', ');
+
+      const isEarlyStomp =
+        (durMin > 0 && durMin <= 19 && enemyTeamKills >= myTeamKills + 10) ||
+        (!m.win && durMin > 0 && durMin <= 18);
+      const contextNotes = [];
+      if (isEarlyStomp) {
+        contextNotes.push(
+          `Match-Kontext: Frühe Aufgabe / einseitiger Stomp (${durMin} Min., Team-Kills ${myTeamKills} vs ${enemyTeamKills}) — bewerte realistisch unter Stomp-/Weakside-Bedingungen (Überleben, Farm unter Druck, Schaden-Anteil) statt unfaire End-Game-Erwartungen.`
+        );
+      }
+      if (isAdc) {
+        contextNotes.push(
+          'WICHTIG: Spieler war ADC (NICHT Support)! Kritisiere KEINE fehlenden Support-Wards/Control-Wards als Hauptfehler — bewerte primär CS/Farm, Überleben/Tode, Schaden-Anteil, Positioning & ggf. 1v2-/Weakside-Situation.'
+        );
+      }
+      const contextBlock = contextNotes.length ? `${contextNotes.join('\n')}\n` : '';
 
       const farmOrVisionLine = isSupport
         ? `Vision Score: ${m.visionScore || 0} | Wards platziert: ${wardsPlaced} | Wards zerstört: ${wardsKilled} | Control Wards: ${controlWards}`
         : `CS: ${m.cs || 0} (${m.csPerMin || 0}/m) | Vision Score: ${m.visionScore || 0} (Control Wards: ${controlWards})`;
       const waSum = m.wardAnalysis?.summary;
-      const wardAnalysisLine = waSum?.totalWards > 0
+      const wardAnalysisLine = (isSupport && waSum?.totalWards > 0)
         ? `Ward-Placement-Analyse: Note ${waSum.grade} (${waSum.avgScore}/100) | ${waSum.optimalCount} optimal, ${waSum.okCount} OK, ${waSum.suboptimalCount} verbesserbar` +
           (waSum.takeaways?.length ? ` | Kernbefunde: ${waSum.takeaways.join(' / ')}` : '') + '\n'
         : '';
@@ -378,13 +464,14 @@ class AiCoach {
           `KDA: ${m.kills}/${m.deaths}/${m.assists} (${m.kdaRatio} KDA) | OP-Rang: ${opTag} | Lane-Phase: ${lanePhase}\n` +
           `${farmOrVisionLine}\n` +
           wardAnalysisLine +
-          `Schaden: ${m.damageDealt || 0} (${dmgShare}% Team) | Kill Participation (KP): ${kp}% | Gold: ${m.goldEarned || 0}\n` +
-          (blueStr ? `Blue Team: ${blueStr}\n` : '') +
-          (redStr ? `Red Team: ${redStr}\n` : '') +
+          `Schaden: ${m.damageDealt || 0} (${dmgShare}% Team) | Kill Participation (KP): ${kpDisplay} | Gold: ${m.goldEarned || 0}\n` +
+          contextBlock +
+          (myTeamStr ? `Mein Team: ${myTeamStr}\n` : '') +
+          (enemyTeamStr ? `Gegner-Team: ${enemyTeamStr}\n` : '') +
           (m.matchNote ? `Eigene Notiz des Spielers: "${m.matchNote}"\n` : '') +
           `\nAntworte in genau diesen 3 klaren Blöcken (max. 240 Wörter):\n` +
           `1. ✅ **Was du in diesem Spiel GUT gemacht hast** (2–3 konkrete Stärken mit deinen echten Zahlen aus dem Match)\n` +
-          `2. ❌ **Was SCHLECHT lief / Deine konkreten Fehler** (2–3 ehrliche, direkte Kritikpunkte anhand der Stats${isSupport ? ' — KEIN CS kritisieren, Spieler war Support!' : ''})\n` +
+          `2. ❌ **Was SCHLECHT lief / Deine konkreten Fehler** (2–3 ehrliche, direkte Kritikpunkte anhand der Stats${isSupport ? ' — KEIN CS kritisieren, Spieler war Support!' : isAdc ? ' — Spieler war ADC, NICHT Support! Keine fehlenden Support-Wards als Hauptfehler!' : ''})\n` +
           `3. 🎯 **Fazit & 1 konkreter Tipp** für genau dieses Matchup beim nächsten Mal`
       };
     }
@@ -399,12 +486,22 @@ class AiCoach {
         payload.queueLabel ||
         (Number(payload.queueId) === 420 ? 'Ranked Solo/Duo' : 'Ranked Flex 5v5');
       const me = payload.me || {};
-      const rawRole = String(me.role || me.position || '').toUpperCase();
-      const isSupport = this.isSupportMatchObj(me);
-      const roleLabel = isSupport ? 'SUPPORT (UTILITY — CS ist hier NICHT relevant!)' : rawRole || 'Unbekannt';
+      const resolvedPgRole = this.resolveMatchRole({ ...me, scoreboard: payload.teams });
+      const isSupport = resolvedPgRole === 'UTILITY';
+      const roleLabel = isSupport
+        ? 'SUPPORT (UTILITY — CS ist hier NICHT relevant!)'
+        : resolvedPgRole === 'BOTTOM'
+          ? 'ADC (BOTTOM)'
+          : resolvedPgRole || 'Unbekannt';
       const csLine = isSupport
         ? `Vision Score: ${me.visionScore} (Wards: ${me.wardsPlaced || 0} platziert / ${me.wardsKilled || 0} zerstört)`
         : `CS: ${me.cs} (${me.csPerMin}/m) | Vision: ${me.visionScore}`;
+      const pgBlue = Array.isArray(payload.teams?.BLUE) ? payload.teams.BLUE : [];
+      const pgRed = Array.isArray(payload.teams?.RED) ? payload.teams.RED : [];
+      const pgMyTeam = pgRed.some((p) => p?.isMe) ? pgRed : pgBlue;
+      const pgTeamKills = pgMyTeam.reduce((s, p) => s + (Number(p?.kills) || 0), 0);
+      const pgInv = (Number(me.kills) || 0) + (Number(me.assists) || 0);
+      const pgKp = pgTeamKills > 0 ? `${Math.min(100, Math.round((pgInv / pgTeamKills) * 100))}% (${pgInv}/${pgTeamKills} Team-Kills)` : `${me.kp}%`;
 
       const moments = (payload.keyMoments || [])
         .slice(0, 12)
@@ -429,7 +526,7 @@ class AiCoach {
           `Ergebnis: ${payload.win ? 'SIEG' : 'NIEDERLAGE'} (${Math.round((payload.gameDuration || 0) / 60)} Min.)\n` +
           `Spieler: ${me.champion?.name} | Rolle: ${roleLabel}\n` +
           `KDA: ${me.kills}/${me.deaths}/${me.assists} (${me.kdaRatio}) | ${csLine} | ` +
-          `Schaden: ${me.damageDealt} (${me.dmgShare}% Team) | KP: ${me.kp}%\n` +
+          `Schaden: ${me.damageDealt} (${me.dmgShare}% Team) | KP: ${pgKp}\n` +
           pgWardLine +
           `Blue Team: ${blue}\nRed Team: ${red}\n` +
           `Key Moments:\n${moments || 'Keine Timeline-Events'}\n\n` +
@@ -495,7 +592,7 @@ class AiCoach {
         champStats[cn].g++;
         if (m.win) champStats[cn].w++;
 
-        const rn = isSupportMatch(m) ? 'UTILITY' : (m.role || 'OTHER').toUpperCase();
+        const rn = isSupportMatch(m) ? 'UTILITY' : this.resolveMatchRole(m);
         if (!roleStats[rn]) roleStats[rn] = { g: 0, w: 0 };
         roleStats[rn].g++;
         if (m.win) roleStats[rn].w++;

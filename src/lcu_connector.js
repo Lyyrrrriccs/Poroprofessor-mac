@@ -1528,7 +1528,7 @@ class LcuConnector {
         participantId: p.participantId,
         isMe: p.participantId === myParticipantId,
         teamId: p.teamId,
-        role: this.normalizeRole(p, gameDetails.gameMode, gameDetails.queueId),
+        role: this.normalizeRole(p, gameDetails.gameMode, gameDetails.queueId, durationSec),
         name: ident.name,
         champion: champ,
         win: Boolean(s.win),
@@ -1884,10 +1884,6 @@ class LcuConnector {
     }
 
     const directPos = (part?.teamPosition || part?.individualPosition || '').toUpperCase();
-    if (['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(directPos)) {
-      return directPos;
-    }
-
     const tl = part?.timeline || {};
     const lane = (tl.lane || '').toUpperCase();
     const role = (tl.role || '').toUpperCase();
@@ -1895,6 +1891,15 @@ class LcuConnector {
     const mins = durationSec > 60 ? durationSec / 60 : 25;
     const csPerMin = cs / mins;
     const vision = Number(stats.visionScore || 0);
+
+    if (['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(directPos)) {
+      // Guard against Riot mislabeling a roaming-support ADC as UTILITY when no support quest item is owned
+      if (directPos === 'UTILITY' && csPerMin >= 4.2 && vision < 22) {
+        return 'BOTTOM';
+      }
+      return directPos;
+    }
+
     const looksLikeSupport =
       (vision >= 38 && csPerMin <= 3.8) ||
       (vision >= 22 && csPerMin <= 2.8) ||
@@ -1917,6 +1922,74 @@ class LcuConnector {
     if ((stats.neutralMinionsKilled || 0) >= 25) return 'JUNGLE';
     if (looksLikeSupport) return 'UTILITY';
     return 'OTHER';
+  }
+
+  reconcileTeamRoles(teamPlayers = []) {
+    if (!Array.isArray(teamPlayers) || teamPlayers.length === 0) return teamPlayers;
+    const PURE_ADC_CHAMPS = new Set([
+      'smolder', 'jinx', 'caitlyn', 'kaisa', 'ezreal', 'jhin', 'vayne', 'draven',
+      'lucian', 'samira', 'tristana', 'kogmaw', 'xayah', 'aphelios', 'sivir',
+      'zeri', 'twitch', 'varus', 'missfortune', 'kalista', 'nilah', 'corki', 'yunara'
+    ]);
+    const normChamp = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const playerHasSupItem = (p) => {
+      if (Array.isArray(p?.items) && p.items.some((it) => {
+        const id = Number(typeof it === 'object' ? it?.id || it?.itemID : it) || 0;
+        return id >= 3850 && id <= 3877;
+      })) {
+        return true;
+      }
+      return Boolean(p?.rawStats && this.hasSupportQuestItem(p.rawStats));
+    };
+    const playerHasSmite = (p) => {
+      const sp = Array.isArray(p?.spells) ? p.spells : [];
+      if (sp.some((s) => Number(s?.id) === 11 || String(s?.name || '').toLowerCase().includes('smite'))) {
+        return true;
+      }
+      return Number(p?.rawStats?.neutralMinionsKilled || 0) >= 25;
+    };
+
+    const meta = teamPlayers.map((p) => ({
+      p,
+      hasSupItem: playerHasSupItem(p),
+      hasSmite: playerHasSmite(p)
+    }));
+
+    // Lock unambiguous Support-item and Smite holders first
+    for (const m of meta) {
+      if (m.hasSupItem) m.p.role = 'UTILITY';
+      else if (m.hasSmite && m.p.role !== 'JUNGLE') m.p.role = 'JUNGLE';
+    }
+
+    const teamHasSupItem = meta.some((m) => m.hasSupItem);
+    const takenNonSup = new Set(
+      meta.filter((m) => !m.hasSupItem && ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM'].includes(m.p.role)).map((m) => m.p.role)
+    );
+
+    for (const m of meta) {
+      if (m.hasSupItem || m.p.role !== 'UTILITY') continue;
+      const csPerMin = Number(m.p.csPerMin || 0);
+      const vision = Number(m.p.visionScore || 0);
+      const isPureAdc = PURE_ADC_CHAMPS.has(normChamp(m.p.championName));
+      const shouldReassign =
+        teamHasSupItem ||
+        csPerMin >= 3.8 ||
+        (vision < 16 && csPerMin >= 2.8) ||
+        (isPureAdc && csPerMin >= 2.5);
+
+      if (!shouldReassign) continue;
+
+      if (!takenNonSup.has('BOTTOM') || isPureAdc) {
+        m.p.role = 'BOTTOM';
+        takenNonSup.add('BOTTOM');
+      } else {
+        const fallback = ['BOTTOM', 'MIDDLE', 'TOP', 'JUNGLE'].find((r) => !takenNonSup.has(r)) || 'BOTTOM';
+        m.p.role = fallback;
+        takenNonSup.add(fallback);
+      }
+    }
+
+    return teamPlayers;
   }
 
   mapQueueCategory(queueId, gameMode) {
@@ -2745,7 +2818,7 @@ class LcuConnector {
         participantId: p.participantId,
         isMe: p.participantId === myParticipantId,
         teamId: p.teamId,
-        role: this.normalizeRole(p, gameDetails.gameMode, gameDetails.queueId),
+        role: this.normalizeRole(p, gameDetails.gameMode, gameDetails.queueId, durationSec),
         name: ident.name,
         championName: champ.name,
         championIcon: champ.icon,
@@ -2775,6 +2848,8 @@ class LcuConnector {
     });
 
     const scoreboardPlayers = this.computeOpScores(scoreboardPlayersRaw, mins);
+    this.reconcileTeamRoles(scoreboardPlayers.filter((p) => p.teamId === 100));
+    this.reconcileTeamRoles(scoreboardPlayers.filter((p) => p.teamId === 200));
 
     const meEntry = scoreboardPlayers.find((p) => p.isMe) || scoreboardPlayers[0];
     const oppEntry = scoreboardPlayers.find((p) => p.teamId !== meEntry.teamId && p.role === meEntry.role && meEntry.role !== 'OTHER') || null;
@@ -2971,6 +3046,7 @@ class LcuConnector {
     });
 
     return {
+      role: meEntry.role,
       details,
       minuteFrames,
       buildOrder: buildOrder.slice(0, 80),

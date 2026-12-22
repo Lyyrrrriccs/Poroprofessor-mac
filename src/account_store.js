@@ -525,6 +525,7 @@ class AccountStore {
     const prev = this.data.matchArchives[accountId][key] || { gameId };
     const updated = {
       ...prev,
+      role: detailsPayload.role && detailsPayload.role !== 'OTHER' ? detailsPayload.role : prev.role,
       details: detailsPayload.details || prev.details || null,
       minuteFrames: Array.isArray(detailsPayload.minuteFrames) ? detailsPayload.minuteFrames : (prev.minuteFrames || []),
       buildOrder: Array.isArray(detailsPayload.buildOrder) ? detailsPayload.buildOrder : (prev.buildOrder || []),

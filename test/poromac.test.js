@@ -1111,3 +1111,81 @@ test('lolalytics_client & build_advisor: Qwik SSR parsing, slug/lane mapping, li
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('ai_coach & lcu_connector: ADC vs Support role disambiguation (roaming support / 1v2 bot), exact KP math & Senna Support preservation', () => {
+  const { AiCoach } = require('../src/ai_coach');
+  const { LcuConnector } = require('../src/lcu_connector');
+  const ai = new AiCoach();
+
+  // 1. Exact Smolder ADC 16-min stomp regression (mislabeled UTILITY in archive, Leona holds support quest item 3869)
+  const smolderAdcMatch = {
+    championName: 'Smolder',
+    role: 'UTILITY',
+    queueId: 420,
+    queueCategory: 'SOLO',
+    queueLabel: 'Ranked Solo/Duo',
+    gameDuration: 960,
+    win: false,
+    kills: 1,
+    deaths: 2,
+    assists: 3,
+    kdaRatio: 2.0,
+    cs: 92,
+    csPerMin: 5.8,
+    visionScore: 8,
+    wardsPlaced: 5,
+    controlWards: 0,
+    damageDealt: 7063,
+    items: [{ id: 3508 }, { id: 3158 }],
+    scoreboard: {
+      BLUE: [
+        { isMe: false, role: 'TOP', championName: 'Ornn', kills: 1, deaths: 5, assists: 0, dmg: 6000, cs: 80, visionScore: 7, items: [{ id: 3068 }] },
+        { isMe: false, role: 'JUNGLE', championName: 'Vi', kills: 2, deaths: 4, assists: 1, dmg: 6500, cs: 75, visionScore: 10, items: [{ id: 6692 }] },
+        { isMe: false, role: 'MIDDLE', championName: 'Orianna', kills: 1, deaths: 3, assists: 1, dmg: 7500, cs: 105, visionScore: 9, items: [{ id: 6655 }] },
+        { isMe: true, role: 'UTILITY', championName: 'Smolder', kills: 1, deaths: 2, assists: 3, dmg: 7063, cs: 92, visionScore: 8, items: [{ id: 3508 }, { id: 3158 }] },
+        { isMe: false, role: 'UTILITY', championName: 'Leona', kills: 0, deaths: 4, assists: 2, dmg: 3200, cs: 18, visionScore: 26, items: [{ id: 3869 }, { id: 3047 }] }
+      ],
+      RED: [
+        { isMe: false, role: 'TOP', championName: 'Sett', kills: 8, deaths: 2, assists: 1, dmg: 14000, cs: 130, visionScore: 11, items: [{ id: 6631 }] },
+        { isMe: false, role: 'JUNGLE', championName: 'Lillia', kills: 5, deaths: 0, assists: 4, dmg: 11000, cs: 110, visionScore: 15, items: [{ id: 6653 }] },
+        { isMe: false, role: 'MIDDLE', championName: 'Ahri', kills: 2, deaths: 1, assists: 5, dmg: 9000, cs: 120, visionScore: 12, items: [{ id: 3118 }] },
+        { isMe: false, role: 'BOTTOM', championName: 'Jinx', kills: 2, deaths: 1, assists: 4, dmg: 8500, cs: 125, visionScore: 8, items: [{ id: 3032 }] },
+        { isMe: false, role: 'UTILITY', championName: 'Nautilus', kills: 1, deaths: 1, assists: 8, dmg: 4000, cs: 22, visionScore: 29, items: [{ id: 3869 }] }
+      ]
+    }
+  };
+  assert.equal(ai.resolveMatchRole(smolderAdcMatch), 'BOTTOM');
+  assert.equal(ai.isSupportMatchObj(smolderAdcMatch), false);
+
+  const prompt = ai.buildPrompt('singleMatch', { match: smolderAdcMatch });
+  assert.ok(prompt.userPrompt.includes('ADC (BOTTOM)'), 'Prompt must label Smolder as ADC (BOTTOM)');
+  assert.ok(prompt.userPrompt.includes('80% (4/5 Team-Kills)'), 'KP must be exact 80% (4/5)');
+  assert.ok(prompt.userPrompt.includes('Frühe Aufgabe / einseitiger Stomp'), 'Prompt must note early stomp context');
+  assert.ok(prompt.userPrompt.includes('NICHT Support'), 'Prompt must forbid treating ADC as Support');
+
+  // 2. Senna Support preservation (holds support quest item 3877)
+  const sennaSupMatch = {
+    championName: 'Senna',
+    role: 'BOTTOM',
+    queueId: 420,
+    gameDuration: 1800,
+    win: true,
+    csPerMin: 2.1,
+    visionScore: 68,
+    items: [{ id: 3877 }, { id: 3009 }]
+  };
+  assert.equal(ai.resolveMatchRole(sennaSupMatch), 'UTILITY');
+  assert.equal(ai.isSupportMatchObj(sennaSupMatch), true);
+
+  // 3. LcuConnector.reconcileTeamRoles fixes duplicate UTILITY on 5-player team
+  const team = [
+    { role: 'TOP', championName: 'Ornn', csPerMin: 6.2, visionScore: 10, items: [{ id: 3068 }], spells: [{ id: 4 }, { id: 12 }] },
+    { role: 'JUNGLE', championName: 'Vi', csPerMin: 5.5, visionScore: 14, items: [{ id: 6692 }], spells: [{ id: 4 }, { id: 11 }] },
+    { role: 'MIDDLE', championName: 'Orianna', csPerMin: 7.1, visionScore: 12, items: [{ id: 6655 }], spells: [{ id: 4 }, { id: 12 }] },
+    { role: 'UTILITY', championName: 'Smolder', csPerMin: 5.8, visionScore: 8, items: [{ id: 3508 }], spells: [{ id: 4 }, { id: 21 }] },
+    { role: 'UTILITY', championName: 'Leona', csPerMin: 1.1, visionScore: 26, items: [{ id: 3869 }], spells: [{ id: 4 }, { id: 14 }] }
+  ];
+  LcuConnector.prototype.reconcileTeamRoles(team);
+  assert.equal(team[3].role, 'BOTTOM');
+  assert.equal(team[4].role, 'UTILITY');
+});
