@@ -21,6 +21,7 @@ class LcuConnector {
   constructor() {
     this.credentials = null;
     this.championMap = {};
+    this.runeTrees = [];
     this.latestDDragonVersion = '16.22.1';
     this.buildAdvisor = new BuildAdvisor(this.latestDDragonVersion);
     this.lolalytics = new LolalyticsClient();
@@ -231,7 +232,8 @@ class LcuConnector {
       syncStatus: this.lolalytics.getSyncStatus(),
       champions,
       championById,
-      itemCatalog
+      itemCatalog,
+      runeTrees: this.runeTrees || []
     };
   }
 
@@ -253,7 +255,7 @@ class LcuConnector {
     let build = null;
 
     const isStale12h = exact ? (Date.now() - (Number(exact.fetchedAt) || 0) >= AUTO_SYNC_INTERVAL_MS) : true;
-    if (forceRefresh || !exact || !exact.itemStats || !exact.matchupStats || isStale12h) {
+    if (forceRefresh || !exact || !exact.itemStats || !exact.matchupStats || !exact.runeStats || isStale12h) {
       build = await this.lolalytics.fetchBuild(name, position, { forceRefresh: true, eloTier: elo, region: reg });
     } else {
       build = exact;
@@ -298,7 +300,7 @@ class LcuConnector {
         this.latestDDragonVersion = versions[0];
         this.buildAdvisor.setVersion(this.latestDDragonVersion);
       }
-      const [champData, itemData, itemDataDe] = await Promise.all([
+      const [champData, itemData, itemDataDe, runesDe, runesEn] = await Promise.all([
         this.fetchJson(
           `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/champion.json`
         ).catch(() => null),
@@ -307,10 +309,21 @@ class LcuConnector {
         ).catch(() => null),
         this.fetchJson(
           `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/de_DE/item.json`
+        ).catch(() => null),
+        this.fetchJson(
+          `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/de_DE/runesReforged.json`
+        ).catch(() => null),
+        this.fetchJson(
+          `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/runesReforged.json`
         ).catch(() => null)
       ]);
       if (itemData && itemData.data) {
         this.buildAdvisor.loadLiveItemData(itemData, itemDataDe);
+      }
+      if (Array.isArray(runesDe) && runesDe.length > 0) {
+        this.runeTrees = runesDe;
+      } else if (Array.isArray(runesEn) && runesEn.length > 0) {
+        this.runeTrees = runesEn;
       }
       if (champData && champData.data) {
         for (const key of Object.keys(champData.data)) {

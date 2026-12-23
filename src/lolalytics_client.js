@@ -149,6 +149,33 @@ function parseMatchupStats(rawEnemy, primaryLane = '', totalGames = 0) {
   return { defaultLane, byLane };
 }
 
+function parseRuneStats(rawRunesObj) {
+  const stats = rawRunesObj && typeof rawRunesObj === 'object' ? rawRunesObj.stats : null;
+  if (!stats || typeof stats !== 'object') return null;
+  const out = {};
+  let count = 0;
+  for (const [idStr, arr] of Object.entries(stats)) {
+    const id = Number(idStr);
+    if (!Number.isFinite(id) || id <= 0 || !Array.isArray(arr) || !Array.isArray(arr[0])) continue;
+    const pri = arr[0];
+    const pr = Number.isFinite(Number(pri[0])) ? Number(Number(pri[0]).toFixed(1)) : null;
+    const wr = Number.isFinite(Number(pri[1])) ? Number(Number(pri[1]).toFixed(1)) : null;
+    const n = Number.isFinite(Number(pri[2])) ? Math.round(Number(pri[2])) : 0;
+    const sec = Array.isArray(arr[1]) && Number(arr[1][2]) > 0 ? arr[1] : null;
+    if (n <= 0 && !sec) continue;
+    out[String(id)] = {
+      pr,
+      wr,
+      n,
+      secPr: sec && Number.isFinite(Number(sec[0])) ? Number(Number(sec[0]).toFixed(1)) : null,
+      secWr: sec && Number.isFinite(Number(sec[1])) ? Number(Number(sec[1]).toFixed(1)) : null,
+      secN: sec && Number.isFinite(Number(sec[2])) ? Math.round(Number(sec[2])) : 0
+    };
+    count++;
+  }
+  return count > 0 ? out : null;
+}
+
 function toChampionSlug(championName) {
   const cleaned = String(championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!cleaned) return '';
@@ -423,6 +450,7 @@ function parseLolalyticsHtml(html, { championName = '', position = '', eloTier =
   const mostCommonCore = parseCoreSummary(summary.pick?.items?.core);
   const highestWinCore = parseCoreSummary(summary.win?.items?.core);
   const matchupStats = root.enemy ? parseMatchupStats(deref(root.enemy), lane, games) : null;
+  const runeStats = root.runes ? parseRuneStats(deref(root.runes)) : null;
 
   return {
     source: 'lolalytics',
@@ -451,6 +479,7 @@ function parseLolalyticsHtml(html, { championName = '', position = '', eloTier =
     mostCommonCore,
     highestWinCore,
     itemStats,
+    runeStats,
     spells,
     skillOrder,
     runes,

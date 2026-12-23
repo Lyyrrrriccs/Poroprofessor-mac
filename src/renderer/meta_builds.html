@@ -21,7 +21,11 @@
         <div class="meta-view-tabs" id="metaViewTabs">
           <button type="button" class="meta-vtab active" data-view="meta">📊 Meta &amp; WR</button>
           <button type="button" class="meta-vtab" data-view="editor">🛠️ Item-Editor</button>
+          <button type="button" class="meta-vtab" data-view="runes">⚡ Runen-Editor</button>
         </div>
+        <button type="button" class="meta-btn small ghost" id="btnOpenWrPopup" title="Separates Fenster mit Item-WR &amp; Runen-WR für den aktuellen Champion öffnen">
+          📊 WR-Fenster
+        </button>
         <select id="metaEloSelect" class="meta-elo-select" title="Elo-Filter für Winrates, Items &amp; Counters">
           <option value="emerald_plus">Emerald+</option>
           <option value="all">Alle Ränge</option>
@@ -357,6 +361,86 @@
           <div class="ed-insp-section hidden" id="edInspIntoSec">
             <div class="ed-insp-sec-title">⬆️ Baut zu (Upgrades)</div>
             <div id="edInspIntoList" class="ed-tree-list"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Runen-Editor Workspace (2 Columns: Rune Page Builder | Rune Inspector) -->
+    <div class="re-layout hidden" id="metaRuneEditorView">
+      <section class="re-builder">
+        <div class="meta-card ed-toolbar-card">
+          <div class="ed-toolbar-row">
+            <select id="reSavedPagesSelect" class="meta-select ed-sets-select" title="Gespeicherte Runen-Seite laden">
+              <option value="">— Neue ungespeicherte Runen-Seite —</option>
+            </select>
+            <button type="button" class="meta-btn small" id="btnReNewPage">+ Neu</button>
+            <button type="button" class="meta-btn small primary" id="btnReFillLolalytics" title="Aktuelle Lolalytics-Runen für diesen Champion übernehmen">
+              ⚡ Aus Lolalytics füllen
+            </button>
+          </div>
+          <div class="ed-toolbar-row fields">
+            <input type="text" id="rePageTitle" class="meta-search ed-title-input" placeholder="Name der Runen-Seite (z. B. Wukong Conqueror)" maxlength="40" />
+            <select id="reChampSelect" class="meta-select ed-champ-select" title="Champion für Live Runen-WR"></select>
+          </div>
+          <div class="ed-toolbar-row actions">
+            <span class="meta-hint" id="reStatusHint">Klicke auf Runen, um sie auszuwählen &amp; die deutsche Beschreibung + WR zu sehen.</span>
+            <div class="ed-action-btns">
+              <button type="button" class="meta-btn small primary" id="btnReSavePage">💾 Speichern</button>
+              <button type="button" class="meta-btn small ghost" id="btnReExportLcu" title="Diese Runen-Seite direkt in deinen League Client importieren">📤 In LoL Client</button>
+              <button type="button" class="meta-btn small danger" id="btnReDeletePage" title="Gespeicherte Runen-Seite löschen">🗑️</button>
+            </div>
+          </div>
+          <div class="ed-feedback hidden" id="reFeedback"></div>
+        </div>
+
+        <div class="re-trees-grid">
+          <div class="meta-card re-tree-card">
+            <div class="re-tree-head">
+              <strong>Primärer Pfad</strong>
+              <span id="rePrimaryLabel" class="re-tree-label">—</span>
+            </div>
+            <div class="re-style-bar" id="rePrimaryStyles"></div>
+            <div class="re-slots-col" id="rePrimarySlots"></div>
+          </div>
+
+          <div class="meta-card re-tree-card">
+            <div class="re-tree-head">
+              <strong>Sekundärer Pfad &amp; Stat-Shards</strong>
+              <span id="reSecondaryLabel" class="re-tree-label">—</span>
+            </div>
+            <div class="re-style-bar" id="reSecondaryStyles"></div>
+            <div class="re-slots-col" id="reSecondarySlots"></div>
+            <div class="re-shards-wrap">
+              <div class="re-shards-title">💎 Stat-Shards (3 wählen)</div>
+              <div class="re-slots-col" id="reShardsGrid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="ed-inspector" id="reInspector">
+        <div class="meta-empty ed-insp-empty" id="reInspEmpty">
+          <div class="meta-empty-icon">⚡</div>
+          <p>Wähle eine Rune oder einen Shard, um deutsche Beschreibung und Live-Winrate zu sehen.</p>
+        </div>
+        <div class="ed-insp-body hidden" id="reInspBody">
+          <div class="ed-insp-head">
+            <img id="reInspIcon" class="ed-insp-icon round" src="" alt="" />
+            <div class="ed-insp-titles">
+              <h2 id="reInspName">—</h2>
+              <div id="reInspTree" class="ed-insp-sub">—</div>
+            </div>
+          </div>
+
+          <div class="ed-insp-section">
+            <div class="ed-insp-sec-title" id="reInspWrTitle">📊 Live Runen-WR</div>
+            <div id="reInspWrBody" class="ed-insp-wr-body"></div>
+          </div>
+
+          <div class="ed-insp-section">
+            <div class="ed-insp-sec-title">📖 Beschreibung</div>
+            <div id="reInspDesc" class="ed-insp-desc"></div>
           </div>
         </div>
       </aside>

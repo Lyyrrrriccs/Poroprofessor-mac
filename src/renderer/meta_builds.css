@@ -1932,3 +1932,234 @@ html, body {
     grid-template-columns: 290px 1fr 290px;
   }
 }
+
+/* Drag & Drop Visual Feedback */
+.ed-item-row[draggable="true"],
+.ed-pill-item[draggable="true"] {
+  cursor: grab;
+}
+
+.ed-item-row.dragging,
+.ed-pill-item.dragging {
+  opacity: 0.4;
+}
+
+.ed-block-card.drop-target {
+  border-color: rgba(52, 211, 153, 0.85) !important;
+  background: rgba(16, 185, 129, 0.12) !important;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.3);
+}
+
+.ed-pill-item.drop-before {
+  box-shadow: -3px 0 0 0 #34d399;
+  border-color: rgba(52, 211, 153, 0.7);
+}
+
+/* Runen-Editor Workspace */
+.re-layout {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.re-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.re-trees-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.re-tree-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.re-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text-bright);
+}
+
+.re-tree-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.re-style-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.re-style-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.re-style-btn img {
+  width: 22px;
+  height: 22px;
+}
+
+.re-style-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-bright);
+}
+
+.re-style-btn.active {
+  background: rgba(245, 196, 81, 0.16);
+  border-color: rgba(245, 196, 81, 0.6);
+  color: var(--gold);
+}
+
+.re-slots-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.re-slot-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.re-slot-row:last-child {
+  border-bottom: none;
+}
+
+.re-rune-btn {
+  appearance: none;
+  flex: 1;
+  max-width: 118px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 5px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.re-rune-btn img {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  filter: grayscale(70%) brightness(0.75);
+  transition: filter 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.re-rune-btn.keystone img {
+  width: 52px;
+  height: 52px;
+}
+
+.re-rune-btn.shard img {
+  width: 32px;
+  height: 32px;
+}
+
+.re-rune-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.re-rune-btn:hover img {
+  filter: grayscale(20%) brightness(0.95);
+}
+
+.re-rune-btn.selected {
+  background: rgba(245, 196, 81, 0.1);
+  border-color: rgba(245, 196, 81, 0.55);
+  color: var(--text-bright);
+}
+
+.re-rune-btn.selected img {
+  filter: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(245, 196, 81, 0.35);
+}
+
+.re-rname {
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.re-rwr {
+  font-size: 10.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.re-rpr {
+  font-size: 9.2px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.re-shards-wrap {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.re-shards-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ddd6fe;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ed-insp-icon.round {
+  border-radius: 999px;
+}
+
+@media (max-width: 1100px) {
+  .re-layout {
+    grid-template-columns: 1fr 290px;
+  }
+  .re-trees-grid {
+    grid-template-columns: 1fr;
+  }
+}

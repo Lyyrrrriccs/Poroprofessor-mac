@@ -122,6 +122,7 @@ class AccountStore {
           uiPrefs: parsed.uiPrefs && typeof parsed.uiPrefs === 'object' ? parsed.uiPrefs : {},
           lpHistory: parsed.lpHistory && typeof parsed.lpHistory === 'object' ? parsed.lpHistory : {},
           customItemSets: Array.isArray(parsed.customItemSets) ? parsed.customItemSets : [],
+          customRunePages: Array.isArray(parsed.customRunePages) ? parsed.customRunePages : [],
           settings: mergeSettings(DEFAULT_SETTINGS, parsed.settings || {})
         };
       }
@@ -139,6 +140,7 @@ class AccountStore {
       uiPrefs: {},
       lpHistory: {},
       customItemSets: [],
+      customRunePages: [],
       settings: mergeSettings(DEFAULT_SETTINGS, {})
     };
   }
@@ -814,6 +816,56 @@ class AccountStore {
       bootsId,
       coreIds: coreIds.slice(0, 5)
     };
+  }
+
+  getCustomRunePages() {
+    const pages = Array.isArray(this.data.customRunePages) ? this.data.customRunePages : [];
+    return [...pages]
+      .map((p) => JSON.parse(JSON.stringify(p)))
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+  }
+
+  saveCustomRunePage(rawPage = {}) {
+    if (!Array.isArray(this.data.customRunePages)) {
+      this.data.customRunePages = [];
+    }
+    const id = rawPage.id ? String(rawPage.id).trim() : `rune_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const title = String(rawPage.title || 'Neue Runen-Seite').trim().slice(0, 40) || 'Neue Runen-Seite';
+    const championName = String(rawPage.championName || '').trim();
+    const championId = Number(rawPage.championId) > 0 ? Number(rawPage.championId) : null;
+    const primaryStyleId = Number(rawPage.primaryStyleId) || 8000;
+    const subStyleId = Number(rawPage.subStyleId) || 8300;
+    const selectedPerkIds = Array.isArray(rawPage.selectedPerkIds)
+      ? rawPage.selectedPerkIds.slice(0, 9).map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0)
+      : [];
+    const entry = {
+      id,
+      title,
+      championName,
+      championId,
+      primaryStyleId,
+      subStyleId,
+      selectedPerkIds,
+      updatedAt: Date.now()
+    };
+    const existingIdx = this.data.customRunePages.findIndex((p) => p && p.id === id);
+    if (existingIdx >= 0) {
+      this.data.customRunePages[existingIdx] = entry;
+    } else {
+      this.data.customRunePages.push(entry);
+    }
+    this.save();
+    return JSON.parse(JSON.stringify(entry));
+  }
+
+  deleteCustomRunePage(pageId) {
+    if (!Array.isArray(this.data.customRunePages)) {
+      this.data.customRunePages = [];
+    }
+    const target = String(pageId || '');
+    this.data.customRunePages = this.data.customRunePages.filter((p) => p && String(p.id) !== target);
+    this.save();
+    return this.getCustomRunePages();
   }
 }
 

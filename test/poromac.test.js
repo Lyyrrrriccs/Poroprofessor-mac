@@ -1720,3 +1720,60 @@ test('Item Editor: DE/EN item descriptions, Lolalytics allItems, custom item set
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Rune Editor: Lolalytics runeStats parsing (primary & secondary) and AccountStore custom rune pages persistence', () => {
+  const fixture = {
+    objs: [
+      { summary: '1', header: '2', runes: '3', spells: '4' },
+      { pick: '5' },
+      { patch: '6', lane: '7', tier: '8', wr: 52.7, n: 136449 },
+      { stats: '9' },
+      {},
+      { items: 'a', runes: '4', sums: '4', skillpriority: 'b' },
+      '16.24',
+      'jungle',
+      'A-',
+      {
+        '8010': [[97.5, 52.8, 133184]],
+        '8304': [[88.1, 53.1, 120000], [64.2, 53.4, 87500]],
+        '5005': [[96.9, 52.7, 132398]]
+      },
+      { core: 'c' },
+      { id: 'QEW' },
+      { set: [3078, 3047, 3071] }
+    ]
+  };
+  const parsed = lolalyticsClient.parseLolalyticsHtml(
+    `<html><body><script type="qwik/json">${JSON.stringify(fixture)}</script></body></html>`,
+    { championName: 'Wukong' }
+  );
+  assert.ok(parsed.runeStats);
+  assert.equal(parsed.runeStats['8010'].wr, 52.8);
+  assert.equal(parsed.runeStats['8010'].pr, 97.5);
+  assert.equal(parsed.runeStats['8304'].secWr, 53.4);
+  assert.equal(parsed.runeStats['8304'].secPr, 64.2);
+  assert.equal(parsed.runeStats['5005'].n, 132398);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-runepages-'));
+  try {
+    const s1 = new AccountStore(dir);
+    const saved = s1.saveCustomRunePage({
+      title: 'Wukong Conqueror',
+      championName: 'Wukong',
+      championId: 62,
+      primaryStyleId: 8000,
+      subStyleId: 8300,
+      selectedPerkIds: [8010, 9111, 9104, 8299, 8304, 8347, 5005, 5008, 5011]
+    });
+    assert.ok(saved.id);
+    const s2 = new AccountStore(dir);
+    const loaded = s2.getCustomRunePages();
+    assert.equal(loaded.length, 1);
+    assert.equal(loaded[0].title, 'Wukong Conqueror');
+    assert.equal(loaded[0].selectedPerkIds.length, 9);
+    s2.deleteCustomRunePage(saved.id);
+    assert.equal(s2.getCustomRunePages().length, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoroMac — Champion Item- &amp; Runen-WR</title>
+  <link rel="stylesheet" href="item_wr_popup.css" />
+</head>
+<body>
+  <div class="pop-app">
+    <header class="pop-topbar">
+      <div class="pop-brand">
+        <span class="pop-logo">📊</span>
+        <span class="pop-title">Champion WR</span>
+        <span class="pop-pill" id="popFilterPill">Emerald+</span>
+      </div>
+      <div class="pop-tabs" id="popTabs">
+        <button type="button" class="pop-tab active" data-tab="items">🛡️ Item-WR</button>
+        <button type="button" class="pop-tab" data-tab="runes">⚡ Runen-WR</button>
+      </div>
+    </header>
+
+    <div class="pop-controls">
+      <img id="popChampIcon" class="pop-champ-icon" src="" alt="" />
+      <select id="popChampSelect" class="pop-select" title="Champion wählen"></select>
+      <button type="button" class="pop-refresh-btn" id="popRefreshBtn" title="Neu laden">🔄</button>
+    </div>
+
+    <div class="pop-summary" id="popSummary">—</div>
+
+    <main class="pop-scroll" id="popScroll">
+      <div id="popItemsView" class="pop-view"></div>
+      <div id="popRunesView" class="pop-view hidden"></div>
+    </main>
+  </div>
+
+  <script src="item_wr_popup.js"></script>
+</body>
+</html>

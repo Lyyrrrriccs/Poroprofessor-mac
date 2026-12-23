@@ -14,6 +14,7 @@ const analyticsEngine = require('./analytics_engine');
 let overlayWindow = null;
 let profileWindow = null;
 let metaWindow = null;
+let itemWrWindow = null;
 let secondScreenWindow = null;
 let secondScreenDisplayId = null;
 let hasAutoOpenedSecondScreen = false;
@@ -1142,6 +1143,68 @@ function openMetaWindow(initialChampion = null, initialView = 'meta') {
   });
 }
 
+function openItemWrWindow(payload = {}) {
+  if (itemWrWindow && !itemWrWindow.isDestroyed()) {
+    if (itemWrWindow.isMinimized()) itemWrWindow.restore();
+    itemWrWindow.show();
+    itemWrWindow.focus();
+    itemWrWindow.webContents.send('wr-popup-sync', payload || {});
+    return;
+  }
+
+  const iconPath = path.join(getAssetsDir(), 'icon.png');
+  const winWidth = 470;
+  const winHeight = 800;
+  let x;
+  let y;
+  try {
+    const refBounds = metaWindow && !metaWindow.isDestroyed() ? metaWindow.getBounds() : null;
+    const disp = refBounds ? screen.getDisplayMatching(refBounds) : screen.getPrimaryDisplay();
+    const wa = disp?.workArea || { x: 0, y: 0, width: 1440, height: 900 };
+    if (refBounds) {
+      const rightSpace = wa.x + wa.width - (refBounds.x + refBounds.width);
+      if (rightSpace >= winWidth - 20) {
+        x = Math.min(refBounds.x + refBounds.width + 10, wa.x + wa.width - winWidth);
+      } else {
+        x = Math.max(wa.x, refBounds.x - winWidth - 10);
+      }
+      y = Math.max(wa.y, Math.min(refBounds.y, wa.y + wa.height - winHeight));
+    }
+  } catch (_e) {}
+
+  itemWrWindow = new BrowserWindow({
+    width: winWidth,
+    height: winHeight,
+    minWidth: 380,
+    minHeight: 540,
+    x,
+    y,
+    title: 'PoroMac — Champion Item- & Runen-WR',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    backgroundColor: '#060913',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 14 } : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  itemWrWindow.loadFile(path.join(__dirname, 'renderer', 'item_wr_popup.html'));
+  itemWrWindow.webContents.once('did-finish-load', () => {
+    if (itemWrWindow && !itemWrWindow.isDestroyed()) {
+      itemWrWindow.webContents.send('wr-popup-sync', payload || {});
+    }
+  });
+  itemWrWindow.on('closed', () => {
+    itemWrWindow = null;
+    if (metaWindow && !metaWindow.isDestroyed()) {
+      metaWindow.webContents.send('wr-popup-closed');
+    }
+  });
+}
+
 function toggleOverlayVisibility() {
   if (!overlayWindow) return;
   if (isVisible) {
@@ -2069,6 +2132,43 @@ app.whenReady().then(() => {
       return await connector.exportItemSetToLcu(itemSet);
     } catch (err) {
       return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('rune-pages-list', () => {
+    return { ok: true, pages: accountStore.getCustomRunePages() };
+  });
+
+  ipcMain.handle('rune-pages-save', (_event, page) => {
+    try {
+      const saved = accountStore.saveCustomRunePage(page || {});
+      return { ok: true, page: saved, pages: accountStore.getCustomRunePages() };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('rune-pages-delete', (_event, pageId) => {
+    try {
+      return { ok: true, pages: accountStore.deleteCustomRunePage(pageId) };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.on('open-item-wr-window', (_event, payload) => {
+    openItemWrWindow(payload || {});
+  });
+
+  ipcMain.on('sync-item-wr-window', (_event, payload) => {
+    if (itemWrWindow && !itemWrWindow.isDestroyed()) {
+      itemWrWindow.webContents.send('wr-popup-sync', payload || {});
+    }
+  });
+
+  ipcMain.on('wr-popup-add-item', (_event, itemId) => {
+    if (metaWindow && !metaWindow.isDestroyed()) {
+      metaWindow.webContents.send('meta-add-item-from-popup', Number(itemId));
     }
   });
 

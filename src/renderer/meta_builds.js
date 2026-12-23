@@ -661,9 +661,18 @@ function renderDetail() {
   state.counterLane = b.matchupStats?.defaultLane || String(b.lane || '').toLowerCase();
   renderCountersSection();
 
-  // Keep Item Editor WR badges live when Elo/Region/Champion changes
+  // Keep Item/Rune Editor WR badges & separate WR popup live when Elo/Region/Champion changes
   if (editorState.view === 'editor') {
     renderEditorAll();
+  } else if (editorState.view === 'runes') {
+    renderRuneEditorAll();
+  }
+  if (!editorState.userClosedWrPopup && (editorState.view === 'editor' || editorState.view === 'runes')) {
+    window.poromac.syncItemWrWindow?.({
+      championName: c.name,
+      eloTier: state.eloTier,
+      region: state.region
+    });
   }
 }
 
@@ -782,6 +791,10 @@ function applyOverviewPayload(data) {
   state.champions = Array.isArray(data.champions) ? data.champions : [];
   state.championById = data.championById || {};
   state.itemCatalog = data.itemCatalog || {};
+  if (Array.isArray(data.runeTrees) && data.runeTrees.length > 0) {
+    state.runeTrees = data.runeTrees;
+    indexRuneTreesForEditor(data.runeTrees);
+  }
   updateSyncBadge(data.syncStatus);
   updatePatchBadge();
   renderChampionList();
@@ -936,15 +949,43 @@ function wireEvents() {
   });
 
   window.poromac.onMetaSwitchView?.((viewName) => {
-    switchMetaView(viewName === 'editor' ? 'editor' : 'meta');
+    switchMetaView(['editor', 'runes'].includes(viewName) ? viewName : 'meta');
+  });
+
+  window.poromac.onWrPopupClosed?.(() => {
+    editorState.userClosedWrPopup = true;
+  });
+
+  window.poromac.onMetaAddItemFromPopup?.((itemId) => {
+    const id = Number(itemId);
+    if (!id) return;
+    if (editorState.view !== 'editor') {
+      switchMetaView('editor');
+    }
+    addItemToActiveBlock(id);
+    selectInspectorItem(id);
+    showEdFeedback(`➕ ${getEditorItemDisplayName(id)} aus dem WR-Fenster hinzugefügt!`, 'ok');
+  });
+
+  document.getElementById('btnOpenWrPopup')?.addEventListener('click', () => {
+    editorState.userClosedWrPopup = false;
+    window.poromac.openItemWrWindow?.({
+      championName: state.currentChampMeta?.name || state.selectedChampName || 'Wukong',
+      eloTier: state.eloTier,
+      region: state.region,
+      tab: editorState.view === 'runes' ? 'runes' : 'items'
+    });
   });
 
   wireEditorEvents();
+  wireRuneEditorEvents();
 }
 
-// --- Item Editor (Shop Browser, Descriptions, Live Champ Item-WR, Custom Sets & LCU Export) ---
+// --- Item Editor (Shop Browser, Descriptions, Drag & Drop, Live Champ Item-WR, Custom Sets & LCU Export) ---
+let itemDragPayload = null;
 const editorState = {
   view: 'meta',
+  userClosedWrPopup: false,
   search: '',
   cat: 'all',
   sortBy: 'wr',
@@ -968,15 +1009,30 @@ const editorState = {
 };
 
 function switchMetaView(viewName = 'meta') {
-  editorState.view = viewName === 'editor' ? 'editor' : 'meta';
+  editorState.view = ['editor', 'runes'].includes(viewName) ? viewName : 'meta';
   const metaView = document.getElementById('metaExplorerView');
   const edView = document.getElementById('metaEditorView');
+  const reView = document.getElementById('metaRuneEditorView');
   document.querySelectorAll('#metaViewTabs .meta-vtab').forEach((btn) => {
     btn.classList.toggle('active', btn.getAttribute('data-view') === editorState.view);
   });
+
+  metaView?.classList.toggle('hidden', editorState.view !== 'meta');
+  edView?.classList.toggle('hidden', editorState.view !== 'editor');
+  reView?.classList.toggle('hidden', editorState.view !== 'runes');
+
+  if (editorState.view === 'editor' || editorState.view === 'runes') {
+    if (!editorState.userClosedWrPopup) {
+      window.poromac.openItemWrWindow?.({
+        championName: state.currentChampMeta?.name || state.selectedChampName || 'Wukong',
+        eloTier: state.eloTier,
+        region: state.region,
+        tab: editorState.view === 'runes' ? 'runes' : 'items'
+      });
+    }
+  }
+
   if (editorState.view === 'editor') {
-    metaView?.classList.add('hidden');
-    edView?.classList.remove('hidden');
     if (!editorState.currentSet.championName && state.currentChampMeta?.name) {
       editorState.currentSet.championName = state.currentChampMeta.name;
       editorState.currentSet.championId = state.currentChampMeta.cid || null;
@@ -991,9 +1047,15 @@ function switchMetaView(viewName = 'meta') {
         }
       }
     });
-  } else {
-    edView?.classList.add('hidden');
-    metaView?.classList.remove('hidden');
+  } else if (editorState.view === 'runes') {
+    if (!runeEditorState.currentPage.championName && state.currentChampMeta?.name) {
+      runeEditorState.currentPage.championName = state.currentChampMeta.name;
+      runeEditorState.currentPage.championId = state.currentChampMeta.cid || null;
+    }
+    syncRuneChampDropdown();
+    loadCustomRunePages().then(() => {
+      renderRuneEditorAll();
+    });
   }
 }
 
@@ -1159,7 +1221,7 @@ function renderEditorBrowser() {
       const active = Number(editorState.selectedItemId) === Number(it.id);
       const wrTxt = it.wrInfo?.wr !== null && it.wrInfo?.wr !== undefined ? fmtPct(it.wrInfo.wr, 1) : '';
       return `
-        <div class="ed-item-row${active ? ' active' : ''}" data-item-id="${it.id}" title="${escapeHtml(nameDe)} — Doppelklick fügt hinzu">
+        <div class="ed-item-row${active ? ' active' : ''}" draggable="true" data-item-id="${it.id}" title="${escapeHtml(nameDe)} — Ziehen (Drag &amp; Drop) oder Doppelklick">
           <img src="${escapeHtml(getItemIconUrl(it.id))}" alt="${escapeHtml(nameDe)}" loading="lazy" />
           <div class="eir-mid">
             <span class="eir-name">${escapeHtml(nameDe)}</span>
@@ -1184,6 +1246,19 @@ function renderEditorBrowser() {
     row.addEventListener('dblclick', (e) => {
       if (e.target.closest('.eir-add-btn')) return;
       addItemToActiveBlock(id);
+    });
+    row.addEventListener('dragstart', (e) => {
+      itemDragPayload = { source: 'shop', itemId: id };
+      row.classList.add('dragging');
+      try {
+        e.dataTransfer.effectAllowed = 'copy';
+        e.dataTransfer.setData('text/plain', JSON.stringify(itemDragPayload));
+      } catch (_err) {}
+    });
+    row.addEventListener('dragend', () => {
+      itemDragPayload = null;
+      row.classList.remove('dragging');
+      document.querySelectorAll('.drop-target, .drop-before').forEach((el) => el.classList.remove('drop-target', 'drop-before'));
     });
   });
 
@@ -1366,7 +1441,7 @@ function renderEditorBlocks() {
               const wi = wrMap.get(Number(id));
               const wrTxt = wi && wi.wr !== null ? fmtPct(wi.wr, 1) : '';
               return `
-                <div class="ed-pill-item" data-inspect-id="${id}" title="${escapeHtml(name)}">
+                <div class="ed-pill-item" draggable="true" data-inspect-id="${id}" data-drag-block="${bIdx}" data-drag-idx="${iIdx}" title="${escapeHtml(name)} — Zum Umsortieren ziehen">
                   <img src="${escapeHtml(getItemIconUrl(id))}" alt="${escapeHtml(name)}" />
                   <div class="epi-meta">
                     <span class="epi-name">${escapeHtml(name)}</span>
@@ -1410,9 +1485,44 @@ function renderEditorBlocks() {
   }
 
   listEl.querySelectorAll('.ed-block-card').forEach((card) => {
+    const targetBlockIdx = Number(card.getAttribute('data-block-idx')) || 0;
     card.addEventListener('click', (e) => {
       if (e.target.closest('button') || e.target.closest('input') || e.target.closest('.ed-pill-item')) return;
-      editorState.activeBlockIdx = Number(card.getAttribute('data-block-idx')) || 0;
+      editorState.activeBlockIdx = targetBlockIdx;
+      renderEditorBlocks();
+    });
+    card.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      try {
+        e.dataTransfer.dropEffect = itemDragPayload?.source === 'block' ? 'move' : 'copy';
+      } catch (_err) {}
+      card.classList.add('drop-target');
+    });
+    card.addEventListener('dragleave', (e) => {
+      if (!card.contains(e.relatedTarget)) {
+        card.classList.remove('drop-target');
+      }
+    });
+    card.addEventListener('drop', (e) => {
+      e.preventDefault();
+      card.classList.remove('drop-target');
+      let payload = itemDragPayload;
+      if (!payload) {
+        try { payload = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (_err) { payload = null; }
+      }
+      if (!payload || !payload.itemId) return;
+      const targetItems = editorState.currentSet.blocks[targetBlockIdx]?.items;
+      if (!Array.isArray(targetItems)) return;
+      if (payload.source === 'block') {
+        const srcArr = editorState.currentSet.blocks[payload.blockIdx]?.items;
+        if (!Array.isArray(srcArr)) return;
+        const [moved] = srcArr.splice(payload.itemIdx, 1);
+        if (moved) targetItems.push(moved);
+      } else {
+        targetItems.push(Number(payload.itemId));
+      }
+      editorState.activeBlockIdx = targetBlockIdx;
+      itemDragPayload = null;
       renderEditorBlocks();
     });
   });
@@ -1454,9 +1564,61 @@ function renderEditorBlocks() {
   });
 
   listEl.querySelectorAll('[data-inspect-id]').forEach((pill) => {
+    const pBlockIdx = Number(pill.getAttribute('data-drag-block'));
+    const pItemIdx = Number(pill.getAttribute('data-drag-idx'));
+    const pItemId = Number(pill.getAttribute('data-inspect-id'));
     pill.addEventListener('click', (e) => {
       if (e.target.closest('button')) return;
-      selectInspectorItem(Number(pill.getAttribute('data-inspect-id')));
+      selectInspectorItem(pItemId);
+    });
+    pill.addEventListener('dragstart', (e) => {
+      itemDragPayload = { source: 'block', blockIdx: pBlockIdx, itemIdx: pItemIdx, itemId: pItemId };
+      pill.classList.add('dragging');
+      try {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', JSON.stringify(itemDragPayload));
+      } catch (_err) {}
+    });
+    pill.addEventListener('dragend', () => {
+      itemDragPayload = null;
+      pill.classList.remove('dragging');
+      document.querySelectorAll('.drop-target, .drop-before').forEach((el) => el.classList.remove('drop-target', 'drop-before'));
+    });
+    pill.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      pill.classList.add('drop-before');
+    });
+    pill.addEventListener('dragleave', () => {
+      pill.classList.remove('drop-before');
+    });
+    pill.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      pill.classList.remove('drop-before');
+      let payload = itemDragPayload;
+      if (!payload) {
+        try { payload = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (_err) { payload = null; }
+      }
+      if (!payload || !payload.itemId) return;
+      const targetArr = editorState.currentSet.blocks[pBlockIdx]?.items;
+      if (!Array.isArray(targetArr)) return;
+      if (payload.source === 'block') {
+        const srcArr = editorState.currentSet.blocks[payload.blockIdx]?.items;
+        if (!Array.isArray(srcArr)) return;
+        const [moved] = srcArr.splice(payload.itemIdx, 1);
+        if (!moved) return;
+        let insertAt = pItemIdx;
+        if (payload.blockIdx === pBlockIdx && payload.itemIdx < pItemIdx) {
+          insertAt = Math.max(0, pItemIdx - 1);
+        }
+        targetArr.splice(insertAt, 0, moved);
+      } else {
+        targetArr.splice(pItemIdx, 0, Number(payload.itemId));
+      }
+      editorState.activeBlockIdx = pBlockIdx;
+      itemDragPayload = null;
+      renderEditorBlocks();
     });
   });
 
@@ -1682,6 +1844,492 @@ function wireEditorEvents() {
       }
     } catch (err) {
       showEdFeedback(`⚠️ Export fehlgeschlagen: ${err.message}`, 'err');
+    }
+  });
+}
+
+// --- Runen-Editor (Data Dragon DE descriptions, live Lolalytics per-rune WR/PR, Saved Pages & LCU Import) ---
+const SHARD_ROWS = [
+  [
+    { id: 5008, name: 'Adaptive Kraft', desc: '+5,4 Angriffsschaden oder +9 Fähigkeitsstärke (adaptiv).', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
+    { id: 5005, name: 'Angriffstempo', desc: '+10% zusätzliches Angriffstempo.', icon: 'perk-images/StatMods/StatModsAttackSpeedIcon.png' },
+    { id: 5007, name: 'Fähigkeitstempo', desc: '+8 Fähigkeitstempo.', icon: 'perk-images/StatMods/StatModsCDRScalingIcon.png' }
+  ],
+  [
+    { id: 5008, name: 'Adaptive Kraft', desc: '+5,4 Angriffsschaden oder +9 Fähigkeitsstärke (adaptiv).', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
+    { id: 5010, name: 'Lauftempo', desc: '+2% zusätzliches Lauftempo.', icon: 'perk-images/StatMods/StatModsMovementSpeedIcon.png' },
+    { id: 5001, name: 'Leben (skal.)', desc: '+10–180 Leben (abhängig von der Stufe).', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' }
+  ],
+  [
+    { id: 5011, name: 'Leben (flach)', desc: '+65 Leben.', icon: 'perk-images/StatMods/StatModsHealthPlusIcon.png' },
+    { id: 5013, name: 'Zähigkeit', desc: '+10% Zähigkeit und Verlangsamungsresistenz.', icon: 'perk-images/StatMods/StatModsTenacityIcon.png' },
+    { id: 5001, name: 'Leben (skal.)', desc: '+10–180 Leben (abhängig von der Stufe).', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' }
+  ]
+];
+
+const runeEditorState = {
+  runeById: {},
+  treeById: {},
+  savedPages: [],
+  selectedRuneId: 8010,
+  currentPage: {
+    id: null,
+    title: 'Neue Runen-Seite',
+    championName: '',
+    championId: null,
+    primaryStyleId: 8000,
+    subStyleId: 8300,
+    pri: [8010, 9111, 9104, 8299],
+    sec: [
+      { row: 1, id: 8304 },
+      { row: 3, id: 8347 }
+    ],
+    shards: [5005, 5008, 5011]
+  }
+};
+
+function getRuneIconUrl(relPath) {
+  return relPath ? `https://ddragon.leagueoflegends.com/cdn/img/${relPath}` : '';
+}
+
+function indexRuneTreesForEditor(trees) {
+  const rMap = {};
+  const tMap = {};
+  for (const row of SHARD_ROWS) {
+    for (const s of row) {
+      rMap[String(s.id)] = { id: s.id, name: s.name, icon: s.icon, longDesc: s.desc, shortDesc: s.desc, treeName: 'Stat-Shard', isShard: true };
+    }
+  }
+  for (const tree of Array.isArray(trees) ? trees : []) {
+    tMap[String(tree.id)] = tree;
+    (tree.slots || []).forEach((slot, sIdx) => {
+      for (const r of slot.runes || []) {
+        rMap[String(r.id)] = { ...r, treeId: tree.id, treeName: tree.name, slotIdx: sIdx, isShard: false };
+      }
+    });
+  }
+  runeEditorState.runeById = rMap;
+  runeEditorState.treeById = tMap;
+}
+
+function formatRuneDescription(rawHtml) {
+  if (!rawHtml) return '<span class="meta-hint">Keine Beschreibung verfügbar.</span>';
+  let safe = escapeHtml(String(rawHtml));
+  safe = safe
+    .replace(/&lt;br\s*\/?&gt;/gi, '<br>')
+    .replace(/&lt;b&gt;/gi, '<strong class="dd-att">').replace(/&lt;\/b&gt;/gi, '</strong>')
+    .replace(/&lt;attention&gt;/gi, '<strong class="dd-att">').replace(/&lt;\/attention&gt;/gi, '</strong>')
+    .replace(/&lt;rules&gt;/gi, '<div class="dd-rules">').replace(/&lt;\/rules&gt;/gi, '</div>')
+    .replace(/&lt;\/?lol-uikit-tooltipped-keyword[^&]*&gt;/gi, '')
+    .replace(/&lt;\/?[a-zA-Z0-9_-]+(?:\s[^&]*)?&gt;/gi, '')
+    .replace(/&amp;nbsp;/gi, ' ');
+  return safe;
+}
+
+function getSelectedRunePerkIds() {
+  const cp = runeEditorState.currentPage;
+  return [
+    ...cp.pri.slice(0, 4),
+    ...cp.sec.slice(0, 2).map((s) => s.id),
+    ...cp.shards.slice(0, 3)
+  ].map(Number);
+}
+
+function showReFeedback(msg, type = 'ok') {
+  const el = document.getElementById('reFeedback');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = `ed-feedback ${type}`;
+}
+
+function syncRuneChampDropdown() {
+  const sel = document.getElementById('reChampSelect');
+  if (!sel) return;
+  const sorted = [...state.champions].sort((a, b) => a.name.localeCompare(b.name));
+  sel.innerHTML = `<option value="">Alle Champions</option>` +
+    sorted.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+  sel.value = runeEditorState.currentPage.championName || '';
+}
+
+function syncSavedRunePagesDropdown() {
+  const sel = document.getElementById('reSavedPagesSelect');
+  if (!sel) return;
+  sel.innerHTML = `<option value="">— Neue ungespeicherte Runen-Seite —</option>` +
+    runeEditorState.savedPages
+      .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)}${p.championName ? ` (${escapeHtml(p.championName)})` : ''}</option>`)
+      .join('');
+  sel.value = runeEditorState.currentPage.id || '';
+}
+
+function renderRuneInspector() {
+  const empty = document.getElementById('reInspEmpty');
+  const body = document.getElementById('reInspBody');
+  const r = runeEditorState.runeById[String(runeEditorState.selectedRuneId)];
+  if (!r) {
+    empty?.classList.remove('hidden');
+    body?.classList.add('hidden');
+    return;
+  }
+  empty?.classList.add('hidden');
+  body?.classList.remove('hidden');
+
+  document.getElementById('reInspIcon').src = getRuneIconUrl(r.icon);
+  document.getElementById('reInspName').textContent = r.name;
+  document.getElementById('reInspTree').textContent = r.treeName || '';
+
+  const champName = state.currentChampMeta?.name || 'Champion';
+  document.getElementById('reInspWrTitle').textContent = `📊 ${champName} WR (${getFilterLabel()})`;
+  const st = state.currentBuild?.runeStats?.[String(r.id)];
+  const wrBody = document.getElementById('reInspWrBody');
+  if (st) {
+    const secHtml = st.secN > 0
+      ? `<div class="meta-hint">Als Sekundär-Rune: <strong class="${wrClass(st.secWr)}">${st.secWr}% WR</strong> • PR ${st.secPr}% (${fmtNum(st.secN)})</div>`
+      : '';
+    wrBody.innerHTML = `
+      <div class="ed-wr-kpis">
+        <div class="ed-wr-box"><span>WINRATE</span><strong class="${wrClass(st.wr)}">${st.wr !== null ? `${st.wr}%` : '—'}</strong></div>
+        <div class="ed-wr-box"><span>PICKRATE</span><strong>${st.pr !== null ? `${st.pr}%` : '—'}</strong></div>
+        <div class="ed-wr-box"><span>SPIELE</span><strong>${fmtNum(st.n)}</strong></div>
+      </div>
+      ${secHtml}
+    `;
+  } else {
+    wrBody.innerHTML = `<span class="meta-hint">Keine WR-Daten für diese Rune auf ${escapeHtml(champName)}.</span>`;
+  }
+  document.getElementById('reInspDesc').innerHTML = formatRuneDescription(r.longDesc || r.shortDesc);
+}
+
+function renderRuneEditorAll() {
+  syncSavedRunePagesDropdown();
+  const cp = runeEditorState.currentPage;
+  const titleEl = document.getElementById('rePageTitle');
+  const champEl = document.getElementById('reChampSelect');
+  const delBtn = document.getElementById('btnReDeletePage');
+  if (titleEl && document.activeElement !== titleEl) titleEl.value = cp.title || '';
+  if (champEl && champEl.value !== (cp.championName || '')) champEl.value = cp.championName || '';
+  if (delBtn) delBtn.disabled = !cp.id;
+
+  const trees = Array.isArray(state.runeTrees) ? state.runeTrees : [];
+  if (!trees.length) {
+    document.getElementById('rePrimarySlots').innerHTML = '<div class="meta-hint">Lade Runen-Daten von Data Dragon...</div>';
+    document.getElementById('reSecondarySlots').innerHTML = '';
+    return;
+  }
+
+  const rs = state.currentBuild?.runeStats || {};
+  const styleOrder = [8000, 8100, 8200, 8400, 8300];
+  const orderedTrees = styleOrder.map((id) => runeEditorState.treeById[String(id)]).filter(Boolean);
+
+  if (!runeEditorState.treeById[String(cp.primaryStyleId)]) {
+    cp.primaryStyleId = orderedTrees[0].id;
+  }
+  if (!runeEditorState.treeById[String(cp.subStyleId)] || cp.subStyleId === cp.primaryStyleId) {
+    cp.subStyleId = orderedTrees.find((t) => t.id !== cp.primaryStyleId)?.id || 8300;
+  }
+
+  const priTree = runeEditorState.treeById[String(cp.primaryStyleId)];
+  const secTree = runeEditorState.treeById[String(cp.subStyleId)];
+  document.getElementById('rePrimaryLabel').textContent = priTree?.name || '';
+  document.getElementById('reSecondaryLabel').textContent = secTree?.name || '';
+
+  // Primary Style Buttons
+  const priStylesEl = document.getElementById('rePrimaryStyles');
+  priStylesEl.innerHTML = orderedTrees
+    .map((t) => `
+      <button type="button" class="re-style-btn${t.id === cp.primaryStyleId ? ' active' : ''}" data-pri-style="${t.id}">
+        <img src="${escapeHtml(getRuneIconUrl(t.icon))}" alt="${escapeHtml(t.name)}" />
+        <span>${escapeHtml(t.name)}</span>
+      </button>
+    `)
+    .join('');
+  priStylesEl.querySelectorAll('[data-pri-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextId = Number(btn.getAttribute('data-pri-style'));
+      if (nextId === cp.primaryStyleId) return;
+      cp.primaryStyleId = nextId;
+      const t = runeEditorState.treeById[String(nextId)];
+      cp.pri = (t?.slots || []).map((s) => s.runes?.[0]?.id || 0);
+      if (cp.subStyleId === nextId) {
+        const alt = orderedTrees.find((x) => x.id !== nextId);
+        cp.subStyleId = alt?.id || 8300;
+        cp.sec = [
+          { row: 1, id: alt?.slots?.[1]?.runes?.[0]?.id || 0 },
+          { row: 2, id: alt?.slots?.[2]?.runes?.[0]?.id || 0 }
+        ];
+      }
+      renderRuneEditorAll();
+    });
+  });
+
+  // Secondary Style Buttons
+  const secStylesEl = document.getElementById('reSecondaryStyles');
+  secStylesEl.innerHTML = orderedTrees
+    .filter((t) => t.id !== cp.primaryStyleId)
+    .map((t) => `
+      <button type="button" class="re-style-btn${t.id === cp.subStyleId ? ' active' : ''}" data-sec-style="${t.id}">
+        <img src="${escapeHtml(getRuneIconUrl(t.icon))}" alt="${escapeHtml(t.name)}" />
+        <span>${escapeHtml(t.name)}</span>
+      </button>
+    `)
+    .join('');
+  secStylesEl.querySelectorAll('[data-sec-style]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextId = Number(btn.getAttribute('data-sec-style'));
+      if (nextId === cp.subStyleId) return;
+      cp.subStyleId = nextId;
+      const t = runeEditorState.treeById[String(nextId)];
+      cp.sec = [
+        { row: 1, id: t?.slots?.[1]?.runes?.[0]?.id || 0 },
+        { row: 2, id: t?.slots?.[2]?.runes?.[0]?.id || 0 }
+      ];
+      renderRuneEditorAll();
+    });
+  });
+
+  // Primary Slots (Keystone + 3 minor rows)
+  const priSlotsEl = document.getElementById('rePrimarySlots');
+  priSlotsEl.innerHTML = (priTree?.slots || [])
+    .map((slot, sIdx) => `
+      <div class="re-slot-row">
+        ${(slot.runes || []).map((r) => {
+          const sel = Number(cp.pri[sIdx]) === Number(r.id);
+          const st = rs[String(r.id)];
+          return `
+            <button type="button" class="re-rune-btn${sIdx === 0 ? ' keystone' : ''}${sel ? ' selected' : ''}" data-pri-slot="${sIdx}" data-rune-id="${r.id}" title="${escapeHtml(r.name)}">
+              <img src="${escapeHtml(getRuneIconUrl(r.icon))}" alt="${escapeHtml(r.name)}" />
+              <span class="re-rname">${escapeHtml(r.name)}</span>
+              ${st?.wr !== null && st?.wr !== undefined ? `<span class="re-rwr ${wrClass(st.wr)}">${st.wr}%</span>` : ''}
+              ${st?.pr !== null && st?.pr !== undefined ? `<span class="re-rpr">PR ${st.pr}%</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `)
+    .join('');
+  priSlotsEl.querySelectorAll('[data-pri-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sIdx = Number(btn.getAttribute('data-pri-slot'));
+      const rId = Number(btn.getAttribute('data-rune-id'));
+      cp.pri[sIdx] = rId;
+      runeEditorState.selectedRuneId = rId;
+      renderRuneEditorAll();
+    });
+  });
+
+  // Secondary Slots (rows 1..3, max 2 from 2 different rows)
+  const secSlotsEl = document.getElementById('reSecondarySlots');
+  const secSelectedIds = new Set(cp.sec.map((s) => Number(s.id)));
+  secSlotsEl.innerHTML = (secTree?.slots || []).slice(1, 4)
+    .map((slot, idx) => {
+      const rowNum = idx + 1;
+      return `
+        <div class="re-slot-row">
+          ${(slot.runes || []).map((r) => {
+            const sel = secSelectedIds.has(Number(r.id));
+            const st = rs[String(r.id)];
+            const wrVal = st?.secN > 0 ? st.secWr : st?.wr;
+            const prVal = st?.secN > 0 ? st.secPr : st?.pr;
+            return `
+              <button type="button" class="re-rune-btn${sel ? ' selected' : ''}" data-sec-row="${rowNum}" data-rune-id="${r.id}" title="${escapeHtml(r.name)}">
+                <img src="${escapeHtml(getRuneIconUrl(r.icon))}" alt="${escapeHtml(r.name)}" />
+                <span class="re-rname">${escapeHtml(r.name)}</span>
+                ${wrVal !== null && wrVal !== undefined ? `<span class="re-rwr ${wrClass(wrVal)}">${wrVal}%</span>` : ''}
+                ${prVal !== null && prVal !== undefined ? `<span class="re-rpr">PR ${prVal}%</span>` : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    })
+    .join('');
+  secSlotsEl.querySelectorAll('[data-sec-row]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rowNum = Number(btn.getAttribute('data-sec-row'));
+      const rId = Number(btn.getAttribute('data-rune-id'));
+      const existingRowIdx = cp.sec.findIndex((s) => s.row === rowNum);
+      if (existingRowIdx >= 0) {
+        cp.sec[existingRowIdx].id = rId;
+      } else {
+        cp.sec.push({ row: rowNum, id: rId });
+        if (cp.sec.length > 2) cp.sec.shift();
+      }
+      runeEditorState.selectedRuneId = rId;
+      renderRuneEditorAll();
+    });
+  });
+
+  // Shards Grid (3 rows x 3)
+  const shardsEl = document.getElementById('reShardsGrid');
+  shardsEl.innerHTML = SHARD_ROWS
+    .map((row, rIdx) => `
+      <div class="re-slot-row">
+        ${row.map((s) => {
+          const sel = Number(cp.shards[rIdx]) === Number(s.id);
+          const st = rs[String(s.id)];
+          return `
+            <button type="button" class="re-rune-btn shard${sel ? ' selected' : ''}" data-shard-row="${rIdx}" data-rune-id="${s.id}" title="${escapeHtml(s.name)}">
+              <img src="${escapeHtml(getRuneIconUrl(s.icon))}" alt="${escapeHtml(s.name)}" />
+              <span class="re-rname">${escapeHtml(s.name)}</span>
+              ${st?.wr !== null && st?.wr !== undefined ? `<span class="re-rwr ${wrClass(st.wr)}">${st.wr}%</span>` : ''}
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `)
+    .join('');
+  shardsEl.querySelectorAll('[data-shard-row]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rIdx = Number(btn.getAttribute('data-shard-row'));
+      const rId = Number(btn.getAttribute('data-rune-id'));
+      cp.shards[rIdx] = rId;
+      runeEditorState.selectedRuneId = rId;
+      renderRuneEditorAll();
+    });
+  });
+
+  renderRuneInspector();
+}
+
+async function loadCustomRunePages() {
+  try {
+    const res = await window.poromac.getCustomRunePages?.();
+    if (res?.ok && Array.isArray(res.pages)) {
+      runeEditorState.savedPages = res.pages;
+    }
+  } catch (_e) {}
+}
+
+function applyPerksToRuneEditor(primaryStyleId, subStyleId, selectedPerkIds) {
+  if (!Array.isArray(selectedPerkIds) || selectedPerkIds.length < 9) return;
+  const sec = selectedPerkIds.slice(4, 6).map((id) => {
+    const meta = runeEditorState.runeById[String(id)];
+    return { row: meta?.slotIdx || 1, id: Number(id) };
+  });
+  runeEditorState.currentPage.primaryStyleId = Number(primaryStyleId);
+  runeEditorState.currentPage.subStyleId = Number(subStyleId);
+  runeEditorState.currentPage.pri = selectedPerkIds.slice(0, 4).map(Number);
+  runeEditorState.currentPage.sec = sec;
+  runeEditorState.currentPage.shards = selectedPerkIds.slice(6, 9).map(Number);
+  runeEditorState.selectedRuneId = Number(selectedPerkIds[0]);
+}
+
+function wireRuneEditorEvents() {
+  document.getElementById('rePageTitle')?.addEventListener('input', (e) => {
+    runeEditorState.currentPage.title = e.target.value || '';
+  });
+
+  document.getElementById('reChampSelect')?.addEventListener('change', async (e) => {
+    const name = e.target.value || '';
+    const found = state.champions.find((c) => c.name === name);
+    runeEditorState.currentPage.championName = name;
+    runeEditorState.currentPage.championId = found?.cid || null;
+    if (name && (!state.currentChampMeta || state.currentChampMeta.name !== name)) {
+      await selectChampion(name, '');
+    }
+    renderRuneEditorAll();
+  });
+
+  document.getElementById('reSavedPagesSelect')?.addEventListener('change', async (e) => {
+    const id = e.target.value;
+    if (!id) return;
+    const found = runeEditorState.savedPages.find((p) => p.id === id);
+    if (!found) return;
+    runeEditorState.currentPage.id = found.id;
+    runeEditorState.currentPage.title = found.title;
+    runeEditorState.currentPage.championName = found.championName || '';
+    runeEditorState.currentPage.championId = found.championId || null;
+    applyPerksToRuneEditor(found.primaryStyleId, found.subStyleId, found.selectedPerkIds);
+    if (found.championName && state.currentChampMeta?.name !== found.championName) {
+      await selectChampion(found.championName, '');
+    }
+    renderRuneEditorAll();
+    showReFeedback(`Geladen: „${found.title}“`, 'ok');
+  });
+
+  document.getElementById('btnReNewPage')?.addEventListener('click', () => {
+    runeEditorState.currentPage.id = null;
+    runeEditorState.currentPage.title = state.currentChampMeta?.name
+      ? `${state.currentChampMeta.name} Custom Runen`
+      : 'Neue Runen-Seite';
+    renderRuneEditorAll();
+    document.getElementById('reFeedback')?.classList.add('hidden');
+  });
+
+  document.getElementById('btnReFillLolalytics')?.addEventListener('click', () => {
+    const r = state.currentBuild?.runes;
+    const c = state.currentChampMeta;
+    if (!r || !Array.isArray(r.selectedPerkIds) || r.selectedPerkIds.length !== 9) {
+      showReFeedback('Keine Lolalytics-Runen für diesen Champion geladen.', 'err');
+      return;
+    }
+    runeEditorState.currentPage.title = `${c?.name || 'Champ'} (${getFilterLabel()})`.slice(0, 40);
+    runeEditorState.currentPage.championName = c?.name || '';
+    runeEditorState.currentPage.championId = c?.cid || null;
+    applyPerksToRuneEditor(r.primaryStyleId, r.subStyleId, r.selectedPerkIds);
+    renderRuneEditorAll();
+    showReFeedback(`⚡ Lolalytics-Runen für ${c?.name || 'Champion'} übernommen!`, 'ok');
+  });
+
+  document.getElementById('btnReSavePage')?.addEventListener('click', async () => {
+    const cp = runeEditorState.currentPage;
+    try {
+      const res = await window.poromac.saveCustomRunePage({
+        id: cp.id,
+        title: cp.title,
+        championName: cp.championName,
+        championId: cp.championId,
+        primaryStyleId: cp.primaryStyleId,
+        subStyleId: cp.subStyleId,
+        selectedPerkIds: getSelectedRunePerkIds()
+      });
+      if (res?.ok && res.page) {
+        runeEditorState.currentPage.id = res.page.id;
+        runeEditorState.savedPages = Array.isArray(res.pages) ? res.pages : runeEditorState.savedPages;
+        syncSavedRunePagesDropdown();
+        renderRuneEditorAll();
+        showReFeedback(`💾 Runen-Seite gespeichert: „${res.page.title}“`, 'ok');
+      } else {
+        showReFeedback(`⚠️ Fehler: ${res?.error || 'Konnte nicht speichern'}`, 'err');
+      }
+    } catch (err) {
+      showReFeedback(`⚠️ Fehler: ${err.message}`, 'err');
+    }
+  });
+
+  document.getElementById('btnReDeletePage')?.addEventListener('click', async () => {
+    if (!runeEditorState.currentPage.id) return;
+    try {
+      const res = await window.poromac.deleteCustomRunePage(runeEditorState.currentPage.id);
+      if (res?.ok) {
+        runeEditorState.savedPages = Array.isArray(res.pages) ? res.pages : [];
+        runeEditorState.currentPage.id = null;
+        syncSavedRunePagesDropdown();
+        renderRuneEditorAll();
+        showReFeedback('🗑️ Runen-Seite gelöscht.', 'ok');
+      }
+    } catch (err) {
+      showReFeedback(`⚠️ Fehler: ${err.message}`, 'err');
+    }
+  });
+
+  document.getElementById('btnReExportLcu')?.addEventListener('click', async () => {
+    const cp = runeEditorState.currentPage;
+    const page = {
+      name: `PoroMac: ${cp.title || 'Custom Runes'}`.slice(0, 25),
+      primaryStyleId: Number(cp.primaryStyleId),
+      subStyleId: Number(cp.subStyleId),
+      selectedPerkIds: getSelectedRunePerkIds(),
+      current: true
+    };
+    try {
+      const res = await window.poromac.importRunes(page);
+      if (res?.ok) {
+        showReFeedback(`📤 In deinen League Client importiert: „${page.name}“`, 'ok');
+      } else {
+        showReFeedback(`⚠️ Import fehlgeschlagen: ${res?.error || 'League Client nicht verbunden'}`, 'err');
+      }
+    } catch (err) {
+      showReFeedback(`⚠️ Import fehlgeschlagen: ${err.message}`, 'err');
     }
   });
 }

@@ -37,6 +37,21 @@ contextBridge.exposeInMainWorld('poromac', {
   saveCustomItemSet: (itemSet) => ipcRenderer.invoke('item-sets-save', itemSet),
   deleteCustomItemSet: (setId) => ipcRenderer.invoke('item-sets-delete', setId),
   exportItemSetToLcu: (itemSet) => ipcRenderer.invoke('item-sets-export-lcu', itemSet),
+  getCustomRunePages: () => ipcRenderer.invoke('rune-pages-list'),
+  saveCustomRunePage: (page) => ipcRenderer.invoke('rune-pages-save', page),
+  deleteCustomRunePage: (pageId) => ipcRenderer.invoke('rune-pages-delete', pageId),
+  openItemWrWindow: (payload) => ipcRenderer.send('open-item-wr-window', payload || {}),
+  syncItemWrWindow: (payload) => ipcRenderer.send('sync-item-wr-window', payload || {}),
+  onWrPopupSync: (callback) => {
+    ipcRenderer.on('wr-popup-sync', (_event, data) => callback(data));
+  },
+  onWrPopupClosed: (callback) => {
+    ipcRenderer.on('wr-popup-closed', () => callback());
+  },
+  addItemFromWrPopup: (itemId) => ipcRenderer.send('wr-popup-add-item', itemId),
+  onMetaAddItemFromPopup: (callback) => {
+    ipcRenderer.on('meta-add-item-from-popup', (_event, itemId) => callback(itemId));
+  },
   selectPostGameMatch: (gameId) => {
     ipcRenderer.send('select-post-game-match', gameId);
   },
