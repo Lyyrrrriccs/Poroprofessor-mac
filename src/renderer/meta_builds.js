@@ -32,6 +32,32 @@ const ELO_LABELS = {
   master_plus: 'Master+'
 };
 
+const REGION_LABELS = {
+  all: 'Alle Server',
+  euw: 'EUW',
+  eune: 'EUNE',
+  na: 'NA',
+  kr: 'KR',
+  br: 'BR',
+  lan: 'LAN',
+  las: 'LAS',
+  oce: 'OCE',
+  jp: 'JP',
+  tr: 'TR',
+  ru: 'RU',
+  vn: 'VN',
+  tw: 'TW'
+};
+
+function getFilterLabel(elo = state.eloTier, reg = state.region) {
+  const e = ELO_LABELS[elo] || 'Emerald+';
+  return reg && reg !== 'all' ? `${e} • ${REGION_LABELS[reg] || reg.toUpperCase()}` : e;
+}
+
+function getScopeKey(elo = state.eloTier, reg = state.region) {
+  return reg && reg !== 'all' ? `${elo}__${reg}` : elo;
+}
+
 const LANE_TO_POS = {
   '': '',
   top: 'TOP',
@@ -61,6 +87,7 @@ let state = {
   itemCatalog: {},
   syncStatus: null,
   eloTier: 'emerald_plus',
+  region: 'all',
   search: '',
   laneFilter: 'all',
   sortBy: 'wr',
@@ -163,17 +190,20 @@ function updateSyncBadge(status) {
   const btn = document.getElementById('btnMetaRefreshAll');
   if (!pill) return;
 
-  const eloLbl = ELO_LABELS[status.eloTier || state.eloTier] || 'Emerald+';
+  const activeReg = state.region || 'all';
+  const statusLbl = getFilterLabel(status.eloTier || state.eloTier, status.region || 'all');
+  const viewLbl = getFilterLabel(state.eloTier, activeReg);
   if (status.running) {
-    pill.textContent = `🔄 Sync ${eloLbl} ${status.completed}/${status.total}`;
+    pill.textContent = `🔄 Sync ${statusLbl} ${status.completed}/${status.total}`;
     pill.className = 'meta-pill sync running';
     pill.title = 'Synchronisiere Stats von Lolalytics...';
     if (btn) btn.disabled = true;
   } else {
     const count = state.champions.filter((c) => c.winrate !== null).length || status.cachedCount || 0;
-    const lastTs = Number(status.lastSyncByElo?.[state.eloTier]) || Number(status.lastFullSyncAt) || 0;
+    const scope = getScopeKey(state.eloTier, activeReg);
+    const lastTs = Number(status.lastSyncByElo?.[scope]) || (activeReg === 'all' && state.eloTier === 'emerald_plus' ? Number(status.lastFullSyncAt) || 0 : 0);
     const ageTxt = fmtAge(lastTs);
-    pill.textContent = `💾 ${count} Champs (${ELO_LABELS[state.eloTier] || 'Emerald+'})${ageTxt ? ` • ${ageTxt}` : ''}`;
+    pill.textContent = `💾 ${count} Champs (${viewLbl})${ageTxt ? ` • ${ageTxt}` : ''}`;
     pill.className = 'meta-pill sync ok';
     const timeStr = lastTs ? new Date(lastTs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '—';
     pill.title = `Lokal gespeichert • Auto-Sync bei Neustart & alle 12h (Letzter Sync: ${timeStr})`;
@@ -552,10 +582,10 @@ function renderDetail() {
 
   const rankEl = document.getElementById('heroRankPill');
   const laneTxt = LANE_LABELS[String(b.lane || '').toLowerCase()] || 'All';
-  const eloTxt = ELO_LABELS[b.eloTier || state.eloTier] || 'Emerald+';
+  const filterTxt = getFilterLabel(b.eloTier || state.eloTier, b.region || state.region);
   rankEl.textContent = b.rank && b.rankTotal
-    ? `#${b.rank} / ${b.rankTotal} ${laneTxt} • ${eloTxt}`
-    : `${laneTxt} • ${eloTxt} • Patch ${b.patch || '—'}`;
+    ? `#${b.rank} / ${b.rankTotal} ${laneTxt} • ${filterTxt}`
+    : `${laneTxt} • ${filterTxt} • Patch ${b.patch || '—'}`;
 
   document.getElementById('heroSkillOrder').textContent = `Skill: ${b.skillOrder || '—'}`;
   const spellsEl = document.getElementById('heroSpells');
@@ -654,9 +684,9 @@ async function selectChampion(championName, position = '', { forceRefresh = fals
 
   const reqId = ++state.detailReqId;
   const loader = document.getElementById('metaDetailLoading');
-  const eloLabel = ELO_LABELS[state.eloTier] || state.eloTier;
+  const filterLabel = getFilterLabel(state.eloTier, state.region);
   if (loader) {
-    loader.textContent = `⏳ Lade ${championName} (${eloLabel}) von Lolalytics...`;
+    loader.textContent = `⏳ Lade ${championName} (${filterLabel}) von Lolalytics...`;
     loader.classList.remove('hidden');
   }
 
@@ -665,18 +695,20 @@ async function selectChampion(championName, position = '', { forceRefresh = fals
       championName,
       position,
       forceRefresh,
-      eloTier: state.eloTier
+      eloTier: state.eloTier,
+      region: state.region
     });
     if (reqId !== state.detailReqId) return;
     if (res?.ddragonVersion) state.ddragonVersion = res.ddragonVersion;
     if (res?.ok && res.build) {
       state.currentBuild = res.build;
       state.currentChampMeta = res.champion;
-      // Keep sidebar row fresh when we upgraded or switched Elo for a champion
+      // Keep sidebar row fresh when we upgraded or switched Elo/Region for a champion
       const idx = state.champions.findIndex((c) => c.name.toLowerCase() === String(res.champion?.name || championName).toLowerCase());
       if (idx >= 0) {
         const b = res.build;
-        const shouldUpdateRow = (!position && (!b.eloTier || b.eloTier === state.eloTier)) || state.champions[idx].winrate === null;
+        const matchesFilter = (!b.eloTier || b.eloTier === state.eloTier) && ((!b.region || b.region === 'all' ? 'all' : b.region) === state.region);
+        const shouldUpdateRow = (!position && matchesFilter) || state.champions[idx].winrate === null;
         if (shouldUpdateRow) {
           state.champions[idx] = {
             ...state.champions[idx],
@@ -705,12 +737,14 @@ async function selectChampion(championName, position = '', { forceRefresh = fals
   }
 }
 
-async function loadOverview(initialChamp = null, { reloadDetail = true, eloTier = undefined } = {}) {
+async function loadOverview(initialChamp = null, { reloadDetail = true, eloTier = undefined, region = undefined } = {}) {
   const reqId = ++state.overviewReqId;
   const requestedElo = eloTier || state.eloTier;
-  const data = await window.poromac.getMetaOverview(requestedElo ? { eloTier: requestedElo } : {});
+  const requestedReg = region || state.region;
+  const data = await window.poromac.getMetaOverview({ eloTier: requestedElo, region: requestedReg });
   if (!data || reqId !== state.overviewReqId) return;
-  if (eloTier && data.eloTier && data.eloTier !== state.eloTier) return;
+  if (data.eloTier && data.eloTier !== state.eloTier) return;
+  if (data.region && data.region !== state.region) return;
   applyOverviewPayload(data);
 
   if (reloadDetail) {
@@ -730,9 +764,14 @@ async function loadOverview(initialChamp = null, { reloadDetail = true, eloTier 
 function applyOverviewPayload(data) {
   if (!data) return;
   if (data.eloTier) state.eloTier = data.eloTier;
+  if (data.region) state.region = data.region;
   const eloSelect = document.getElementById('metaEloSelect');
   if (eloSelect && eloSelect.value !== state.eloTier) {
     eloSelect.value = state.eloTier;
+  }
+  const regionSelect = document.getElementById('metaRegionSelect');
+  if (regionSelect && regionSelect.value !== state.region) {
+    regionSelect.value = state.region;
   }
   state.ddragonVersion = data.ddragonVersion || state.ddragonVersion;
   state.champions = Array.isArray(data.champions) ? data.champions : [];
@@ -790,15 +829,15 @@ function wireEvents() {
     renderCountersSection();
   });
 
-  document.getElementById('metaEloSelect')?.addEventListener('change', async (e) => {
-    const newElo = e.target.value || 'emerald_plus';
-    state.eloTier = newElo;
+  const handleFilterChange = async (nextElo, nextRegion) => {
+    state.eloTier = nextElo;
+    state.region = nextRegion;
     state.lastSidebarStreamRefreshAt = 0;
 
     const loader = document.getElementById('metaDetailLoading');
-    const eloLabel = ELO_LABELS[newElo] || newElo;
+    const filterLabel = getFilterLabel(nextElo, nextRegion);
     if (loader) {
-      loader.textContent = `⏳ Lade ${state.selectedChampName || 'Champion'} (${eloLabel}) von Lolalytics...`;
+      loader.textContent = `⏳ Lade ${state.selectedChampName || 'Champion'} (${filterLabel}) von Lolalytics...`;
       loader.classList.remove('hidden');
     }
 
@@ -808,23 +847,31 @@ function wireEvents() {
 
     const overviewPromise = (async () => {
       try {
-        const overview = await window.poromac.setMetaElo(newElo);
-        if (overview && state.eloTier === newElo) {
+        const overview = await window.poromac.setMetaFilter({ eloTier: nextElo, region: nextRegion });
+        if (overview && state.eloTier === nextElo && state.region === nextRegion) {
           applyOverviewPayload(overview);
         }
       } catch (_err) {
-        // Keep UI responsive even if saving Elo or overview refresh fails
+        // Keep UI responsive even if saving filter or overview refresh fails
       }
     })();
 
     await Promise.all([detailPromise, overviewPromise]);
+  };
+
+  document.getElementById('metaEloSelect')?.addEventListener('change', (e) => {
+    handleFilterChange(e.target.value || 'emerald_plus', state.region);
+  });
+
+  document.getElementById('metaRegionSelect')?.addEventListener('change', (e) => {
+    handleFilterChange(state.eloTier, e.target.value || 'all');
   });
 
   document.getElementById('btnMetaRefreshAll')?.addEventListener('click', async () => {
     const btn = document.getElementById('btnMetaRefreshAll');
     if (btn) btn.disabled = true;
-    await window.poromac.refreshMetaAll({ eloTier: state.eloTier });
-    await loadOverview(state.selectedChampName, { eloTier: state.eloTier });
+    await window.poromac.refreshMetaAll({ eloTier: state.eloTier, region: state.region });
+    await loadOverview(state.selectedChampName, { eloTier: state.eloTier, region: state.region });
   });
 
   document.getElementById('btnHeroRefreshChamp')?.addEventListener('click', () => {
@@ -839,6 +886,7 @@ function wireEvents() {
     const params = [];
     if (lane) params.push(`lane=${lane}`);
     if (state.eloTier && state.eloTier !== 'emerald_plus') params.push(`tier=${state.eloTier}`);
+    if (state.region && state.region !== 'all') params.push(`region=${state.region}`);
     const url = `https://lolalytics.com/lol/${slug}/build/${params.length ? `?${params.join('&')}` : ''}`;
     window.poromac.openExternal?.(url);
   });
@@ -865,14 +913,15 @@ function wireEvents() {
 
   window.poromac.onLolalyticsSyncProgress?.((status) => {
     updateSyncBadge(status);
-    if (status?.eloTier === state.eloTier) {
+    const statusReg = status?.region || 'all';
+    if (status?.eloTier === state.eloTier && statusReg === state.region) {
       if (status.running && Date.now() - state.lastSidebarStreamRefreshAt >= 1200) {
         state.lastSidebarStreamRefreshAt = Date.now();
-        loadOverview(state.selectedChampName, { reloadDetail: false, eloTier: state.eloTier });
+        loadOverview(state.selectedChampName, { reloadDetail: false, eloTier: state.eloTier, region: state.region });
       }
       if (!status.running && Number(status.finishedAt) > state.lastAppliedSyncFinishedAt) {
         state.lastAppliedSyncFinishedAt = Number(status.finishedAt);
-        loadOverview(state.selectedChampName, { reloadDetail: false, eloTier: state.eloTier });
+        loadOverview(state.selectedChampName, { reloadDetail: false, eloTier: state.eloTier, region: state.region });
       }
     }
   });

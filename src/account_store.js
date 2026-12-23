@@ -22,6 +22,7 @@ const DEFAULT_SETTINGS = {
   wardBaseSound: true,
   launchAtLogin: false,
   lolalyticsElo: 'emerald_plus',
+  lolalyticsRegion: 'all',
   language: 'de',
   hud: {
     opacity: 0.92,

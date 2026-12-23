@@ -1577,6 +1577,28 @@ test('lolalytics_client: Elo tier URLs and isolated per-Elo disk caching', async
     assert.ok(c3.getLastSyncForElo('silver') > 0);
     c3.lastSyncByElo.silver = Date.now() - lolalyticsClient.AUTO_SYNC_INTERVAL_MS - 1000;
     assert.equal(c3.isEloSyncDue('silver'), true);
+
+    // Server / Region filter URLs & isolated per-(Elo, Region) caching
+    assert.equal(
+      lolalyticsClient.buildLolalyticsUrl('Wukong', 'JUNGLE', 'silver', 'euw'),
+      'https://lolalytics.com/lol/wukong/build/?lane=jungle&tier=silver&region=euw'
+    );
+    assert.equal(
+      lolalyticsClient.buildLolalyticsUrl('Wukong', '', 'emerald_plus', 'euw'),
+      'https://lolalytics.com/lol/wukong/build/?region=euw'
+    );
+    const cReg = new lolalyticsClient.LolalyticsClient({
+      storageDir: dir,
+      fetchHtmlFn: async (url) => (url.includes('region=euw') ? makeEloHtml(51.8) : makeEloHtml(51.0))
+    });
+    await cReg.syncAllChampions(['Wukong'], { forceRefresh: true, eloTier: 'silver', region: 'euw', concurrency: 1, delayMs: 0 });
+    assert.equal(cReg.getCachedBuild('Wukong', '', 'silver', 'euw').winrate, 51.8);
+    assert.equal(cReg.getCachedBuild('Wukong', '', 'silver', 'all').winrate, 51.0);
+    assert.equal(cReg.isFilterSyncDue('silver', 'euw'), false);
+    assert.ok(cReg.lastSyncByElo.silver__euw > 0);
+    s1.saveSettings({ lolalyticsRegion: 'euw' });
+    const s3 = new AccountStore(dir);
+    assert.equal(s3.getSettings().lolalyticsRegion, 'euw');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

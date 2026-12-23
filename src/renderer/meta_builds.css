@@ -157,6 +157,17 @@ html, body {
   color: #f8fafc;
 }
 
+.meta-elo-select.region {
+  background: rgba(245, 196, 81, 0.12);
+  border-color: rgba(245, 196, 81, 0.45);
+  color: #fef08a;
+}
+
+.meta-elo-select.region:hover {
+  background: rgba(245, 196, 81, 0.2);
+  border-color: rgba(245, 196, 81, 0.7);
+}
+
 .meta-btn {
   appearance: none;
   border: 1px solid var(--border-strong);

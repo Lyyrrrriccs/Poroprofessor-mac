@@ -7,7 +7,7 @@ const { LcuConnector } = require('./lcu_connector');
 const { AccountStore } = require('./account_store');
 const { AiCoach } = require('./ai_coach');
 const { ChatPingWatcher } = require('./chat_ping_watcher');
-const { normalizeEloTier, AUTO_SYNC_INTERVAL_MS } = require('./lolalytics_client');
+const { normalizeEloTier, normalizeRegion, AUTO_SYNC_INTERVAL_MS } = require('./lolalytics_client');
 const stackTracker = require('./stack_tracker');
 const analyticsEngine = require('./analytics_engine');
 
@@ -687,6 +687,7 @@ function updateTrayMenu() {
         connector.syncAllLolalyticsBuilds({
           forceRefresh: true,
           eloTier: getSelectedLolalyticsElo(),
+          region: getSelectedLolalyticsRegion(),
           onProgress: broadcastLolalyticsSyncProgress
         }).catch(() => {});
       }
@@ -1083,6 +1084,10 @@ function openProfileWindow() {
 
 function getSelectedLolalyticsElo() {
   return accountStore?.getSettings()?.lolalyticsElo || 'emerald_plus';
+}
+
+function getSelectedLolalyticsRegion() {
+  return accountStore?.getSettings()?.lolalyticsRegion || 'all';
 }
 
 function broadcastLolalyticsSyncProgress(status) {
@@ -2011,11 +2016,12 @@ app.whenReady().then(() => {
     return { ok: true, status: connector.lolalytics.getSyncStatus() };
   });
 
-  ipcMain.handle('lolalytics-refresh-all', async (_event, { eloTier } = {}) => {
+  ipcMain.handle('lolalytics-refresh-all', async (_event, { eloTier, region } = {}) => {
     try {
       const status = await connector.syncAllLolalyticsBuilds({
         forceRefresh: true,
         eloTier: eloTier || getSelectedLolalyticsElo(),
+        region: region || getSelectedLolalyticsRegion(),
         onProgress: broadcastLolalyticsSyncProgress
       });
       return { ok: true, status };
@@ -2028,32 +2034,41 @@ app.whenReady().then(() => {
     openMetaWindow(champName || null);
   });
 
-  ipcMain.handle('meta-get-overview', (_event, { eloTier } = {}) => {
-    return connector.getLolalyticsOverviewData(eloTier || getSelectedLolalyticsElo());
+  ipcMain.handle('meta-get-overview', (_event, { eloTier, region } = {}) => {
+    return connector.getLolalyticsOverviewData(
+      eloTier || getSelectedLolalyticsElo(),
+      region || getSelectedLolalyticsRegion()
+    );
   });
 
-  ipcMain.handle('meta-get-champion', (_event, { championName, position = '', forceRefresh = false, eloTier } = {}) => {
+  ipcMain.handle('meta-get-champion', (_event, { championName, position = '', forceRefresh = false, eloTier, region } = {}) => {
     return connector.getLolalyticsChampionDetail(championName, position, {
       forceRefresh,
-      eloTier: eloTier || getSelectedLolalyticsElo()
+      eloTier: eloTier || getSelectedLolalyticsElo(),
+      region: region || getSelectedLolalyticsRegion()
     });
   });
 
-  ipcMain.handle('meta-set-elo', async (_event, eloTier) => {
-    const normalizedElo = normalizeEloTier(eloTier);
-    const saved = accountStore.saveSettings({ lolalyticsElo: normalizedElo });
-    const selectedElo = normalizeEloTier(saved?.lolalyticsElo || normalizedElo);
-    const overview = await connector.getLolalyticsOverviewData(selectedElo);
-    const needsSync = overview.syncDue || overview.cachedForEloCount < Math.max(10, overview.champions.length - 10);
+  const applyMetaFilter = async ({ eloTier, region } = {}) => {
+    const patch = {};
+    if (eloTier !== undefined) patch.lolalyticsElo = normalizeEloTier(eloTier);
+    if (region !== undefined) patch.lolalyticsRegion = normalizeRegion(region);
+    const saved = Object.keys(patch).length ? accountStore.saveSettings(patch) : accountStore.getSettings();
+    const selectedElo = normalizeEloTier(saved?.lolalyticsElo || getSelectedLolalyticsElo());
+    const selectedRegion = normalizeRegion(saved?.lolalyticsRegion || getSelectedLolalyticsRegion());
+    const overview = await connector.getLolalyticsOverviewData(selectedElo, selectedRegion);
+    const needsSync = overview.syncDue || overview.cachedForFilterCount < Math.max(10, overview.champions.length - 10);
     if (needsSync) {
       const syncPayload = {
         ...overview.syncStatus,
         running: true,
-        eloTier: selectedElo
+        eloTier: selectedElo,
+        region: selectedRegion
       };
       broadcastLolalyticsSyncProgress(syncPayload);
       connector.syncAllLolalyticsBuilds({
         eloTier: selectedElo,
+        region: selectedRegion,
         forceRefresh: overview.syncDue,
         onProgress: broadcastLolalyticsSyncProgress
       }).catch(() => {});
@@ -2063,13 +2078,22 @@ app.whenReady().then(() => {
       };
     }
     return overview;
+  };
+
+  ipcMain.handle('meta-set-elo', async (_event, eloTier) => {
+    return applyMetaFilter({ eloTier });
   });
 
-  ipcMain.handle('meta-refresh-all', async (_event, { eloTier } = {}) => {
+  ipcMain.handle('meta-set-filter', async (_event, payload) => {
+    return applyMetaFilter(payload || {});
+  });
+
+  ipcMain.handle('meta-refresh-all', async (_event, { eloTier, region } = {}) => {
     try {
       const status = await connector.syncAllLolalyticsBuilds({
         forceRefresh: true,
         eloTier: eloTier || getSelectedLolalyticsElo(),
+        region: region || getSelectedLolalyticsRegion(),
         onProgress: broadcastLolalyticsSyncProgress
       });
       return { ok: true, status };
@@ -2098,11 +2122,13 @@ app.whenReady().then(() => {
 
   const runScheduledStatsSync = (reason = 'periodic-12h') => {
     const elo = getSelectedLolalyticsElo();
-    const due = reason === 'startup' || connector.lolalytics.isEloSyncDue(elo, AUTO_SYNC_INTERVAL_MS);
+    const reg = getSelectedLolalyticsRegion();
+    const due = reason === 'startup' || connector.lolalytics.isFilterSyncDue(elo, reg, AUTO_SYNC_INTERVAL_MS);
     if (!due) return;
     connector.syncAllLolalyticsBuilds({
       forceRefresh: true,
       eloTier: elo,
+      region: reg,
       onProgress: broadcastLolalyticsSyncProgress
     }).catch(() => {});
     if (reason !== 'startup') {

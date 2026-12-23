@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('poromac', {
   getMetaOverview: (payload) => ipcRenderer.invoke('meta-get-overview', payload || {}),
   getMetaChampion: (payload) => ipcRenderer.invoke('meta-get-champion', payload),
   setMetaElo: (eloTier) => ipcRenderer.invoke('meta-set-elo', eloTier),
+  setMetaFilter: (payload) => ipcRenderer.invoke('meta-set-filter', payload || {}),
   refreshMetaAll: (payload) => ipcRenderer.invoke('meta-refresh-all', payload || {}),
   onLolalyticsSyncProgress: (callback) => {
     ipcRenderer.on('lolalytics-sync-progress', (_event, data) => callback(data));
