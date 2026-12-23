@@ -259,7 +259,7 @@ function renderChampionList() {
   const list = getFilteredChampions();
   if (countEl) countEl.textContent = `${list.length} Champions`;
 
-  container.innerHTML = list
+  const html = list
     .map((c) => {
       const active = state.selectedChampName && c.name.toLowerCase() === state.selectedChampName.toLowerCase();
       const laneLabel = LANE_LABELS[String(c.lane || '').toLowerCase()] || '—';
@@ -283,6 +283,12 @@ function renderChampionList() {
       `;
     })
     .join('');
+
+  if (container._lastHtml === html) return;
+  const prevScroll = container.scrollTop;
+  container._lastHtml = html;
+  container.innerHTML = html;
+  container.scrollTop = prevScroll;
 
   container.querySelectorAll('.meta-champ-row').forEach((btn) => {
     btn.addEventListener('click', () => {

@@ -17,6 +17,8 @@ let metaWindow = null;
 let itemWrWindow = null;
 let secondScreenWindow = null;
 let secondScreenDisplayId = null;
+let secondScreenFloatingApplied = null;
+let lastOverlayInGameMode = null;
 let hasAutoOpenedSecondScreen = false;
 let summonerPadWindow = null;
 let hasAutoOpenedSummonerPad = false;
@@ -271,11 +273,10 @@ function isSecondScreenOnSecondaryDisplay() {
   return disp.id !== primary.id;
 }
 
-function hasFocusedOwnWindowOnSecondDisplay() {
+function hasVisibleOwnWindowOnSecondDisplay() {
   if (secondScreenDisplayId === null) return false;
   for (const win of [profileWindow, metaWindow, itemWrWindow]) {
     if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) continue;
-    if (!win.isFocused()) continue;
     try {
       if (screen.getDisplayMatching(win.getBounds()).id === secondScreenDisplayId) {
         return true;
@@ -285,9 +286,21 @@ function hasFocusedOwnWindowOnSecondDisplay() {
   return false;
 }
 
-function assertSecondScreenOnTop({ reassertShow = false } = {}) {
+function wireSiblingWindowEvents(win) {
+  if (!win || win.isDestroyed()) return;
+  const sync = () => assertSecondScreenOnTop({ force: false });
+  win.on('show', sync);
+  win.on('hide', sync);
+  win.on('minimize', sync);
+  win.on('restore', sync);
+  win.on('moved', sync);
+}
+
+function assertSecondScreenOnTop({ force = false } = {}) {
   if (!secondScreenWindow || secondScreenWindow.isDestroyed() || secondScreenWindow.isMinimized()) return;
-  const shouldFloat = isSecondScreenOnSecondaryDisplay() && !hasFocusedOwnWindowOnSecondDisplay();
+  const shouldFloat = isSecondScreenOnSecondaryDisplay() && !hasVisibleOwnWindowOnSecondDisplay();
+  if (!force && secondScreenFloatingApplied === shouldFloat) return;
+  secondScreenFloatingApplied = shouldFloat;
   if (shouldFloat) {
     if (process.platform === 'darwin') {
       secondScreenWindow.setVisibleOnAllWorkspaces(true, {
@@ -295,10 +308,7 @@ function assertSecondScreenOnTop({ reassertShow = false } = {}) {
         skipTransformProcessType: true
       });
     }
-    secondScreenWindow.setAlwaysOnTop(true, 'screen-saver', 0);
-    if (reassertShow) {
-      secondScreenWindow.showInactive();
-    }
+    secondScreenWindow.setAlwaysOnTop(true, 'floating');
   } else {
     if (process.platform === 'darwin') {
       secondScreenWindow.setVisibleOnAllWorkspaces(false);
@@ -323,7 +333,7 @@ function createSecondScreenWindow(targetDisplay = null) {
       secondScreenWindow.show();
       secondScreenWindow.focus();
     }
-    assertSecondScreenOnTop({ reassertShow: true });
+    assertSecondScreenOnTop({ force: true });
     updateTrayMenu();
     return secondScreenWindow;
   }
@@ -364,7 +374,7 @@ function createSecondScreenWindow(targetDisplay = null) {
     if (accountStore) {
       secondScreenWindow.webContents.send('settings-updated', accountStore.getSettings());
     }
-    assertSecondScreenOnTop({ reassertShow: false });
+    assertSecondScreenOnTop({ force: false });
   });
 
   secondScreenWindow.on('focus', () => {
@@ -378,20 +388,21 @@ function createSecondScreenWindow(targetDisplay = null) {
     }
   });
 
-  secondScreenWindow.on('moved', () => assertSecondScreenOnTop({ reassertShow: false }));
-  secondScreenWindow.on('show', () => assertSecondScreenOnTop({ reassertShow: false }));
-  secondScreenWindow.on('restore', () => assertSecondScreenOnTop({ reassertShow: false }));
+  secondScreenWindow.on('moved', () => assertSecondScreenOnTop({ force: false }));
+  secondScreenWindow.on('show', () => assertSecondScreenOnTop({ force: false }));
+  secondScreenWindow.on('restore', () => assertSecondScreenOnTop({ force: false }));
 
   secondScreenWindow.on('closed', () => {
     secondScreenWindow = null;
     secondScreenDisplayId = null;
+    secondScreenFloatingApplied = null;
     updateTrayMenu();
   });
 
   if (isSecondary) {
     secondScreenWindow.maximize();
   }
-  assertSecondScreenOnTop({ reassertShow: false });
+  assertSecondScreenOnTop({ force: true });
   updateTrayMenu();
   return secondScreenWindow;
 }
@@ -419,7 +430,7 @@ function moveSecondScreenToNextDisplay() {
     if (next.id !== screen.getPrimaryDisplay().id) {
       secondScreenWindow.maximize();
     }
-    assertSecondScreenOnTop({ reassertShow: true });
+    assertSecondScreenOnTop({ force: true });
   }
 }
 
@@ -1034,22 +1045,28 @@ function moveOverlayToDisplay(index) {
   currentDisplayIndex = ((index % displays.length) + displays.length) % displays.length;
   const { x, y, width, height } = displays[currentDisplayIndex].bounds;
   overlayWindow.setBounds({ x, y, width, height });
-  overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+  overlayWindow.setAlwaysOnTop(true, isCurrentlyInGame ? 'screen-saver' : 'floating', 1);
   overlayWindow.moveTop();
 }
 
-function assertOverlayOnTop() {
+function assertOverlayOnTop({ initialShow = false } = {}) {
   if (!overlayWindow || overlayWindow.isDestroyed()) return;
-  if (process.platform === 'darwin') {
-    overlayWindow.setVisibleOnAllWorkspaces(true, {
-      visibleOnFullScreen: true,
-      skipTransformProcessType: true
-    });
+  const level = isCurrentlyInGame ? 'screen-saver' : 'floating';
+  if (initialShow || isCurrentlyInGame || lastOverlayInGameMode !== isCurrentlyInGame) {
+    if (process.platform === 'darwin') {
+      overlayWindow.setVisibleOnAllWorkspaces(true, {
+        visibleOnFullScreen: true,
+        skipTransformProcessType: true
+      });
+    }
+    overlayWindow.setAlwaysOnTop(true, level, 1);
+    lastOverlayInGameMode = isCurrentlyInGame;
   }
-  overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
-  overlayWindow.showInactive();
-  assertSummonerPadOnTop();
-  overlayWindow.moveTop();
+  if (initialShow || isCurrentlyInGame) {
+    overlayWindow.showInactive();
+    assertSummonerPadOnTop();
+    overlayWindow.moveTop();
+  }
 }
 
 function syncOverlayInGameVisibility() {
@@ -1061,7 +1078,9 @@ function syncOverlayInGameVisibility() {
   if (isCurrentlyInGame && !forceShowTopbarInGame) {
     if (overlayWindow.isVisible()) overlayWindow.hide();
   } else if (!overlayWindow.isVisible()) {
-    assertOverlayOnTop();
+    assertOverlayOnTop({ initialShow: true });
+  } else if (lastOverlayInGameMode !== isCurrentlyInGame) {
+    assertOverlayOnTop({ initialShow: false });
   }
 }
 
@@ -1108,7 +1127,7 @@ function createOverlayWindow() {
   });
 
   // Show sleek Top Bar at top of Monitor 1 outside of matches (auto-hides in Borderless In-Game)
-  assertOverlayOnTop();
+  assertOverlayOnTop({ initialShow: true });
   // CRITICAL: Start in click-through mode so the rest of the screen is NEVER blocked!
   // forward: true still sends mousemove events to the renderer so hovering topbar buttons works!
   overlayWindow.setIgnoreMouseEvents(true, { forward: true });
@@ -1152,11 +1171,10 @@ function openProfileWindow() {
   });
 
   profileWindow.loadFile(path.join(__dirname, 'renderer', 'profile.html'));
-  profileWindow.on('focus', () => assertSecondScreenOnTop({ reassertShow: false }));
-  profileWindow.on('blur', () => assertSecondScreenOnTop({ reassertShow: false }));
+  wireSiblingWindowEvents(profileWindow);
   profileWindow.on('closed', () => {
     profileWindow = null;
-    assertSecondScreenOnTop({ reassertShow: false });
+    assertSecondScreenOnTop({ force: false });
   });
 }
 
@@ -1220,11 +1238,10 @@ function openMetaWindow(initialChampion = null, initialView = 'meta') {
       }
     });
   }
-  metaWindow.on('focus', () => assertSecondScreenOnTop({ reassertShow: false }));
-  metaWindow.on('blur', () => assertSecondScreenOnTop({ reassertShow: false }));
+  wireSiblingWindowEvents(metaWindow);
   metaWindow.on('closed', () => {
     metaWindow = null;
-    assertSecondScreenOnTop({ reassertShow: false });
+    assertSecondScreenOnTop({ force: false });
   });
 }
 
@@ -1282,14 +1299,13 @@ function openItemWrWindow(payload = {}) {
       itemWrWindow.webContents.send('wr-popup-sync', payload || {});
     }
   });
-  itemWrWindow.on('focus', () => assertSecondScreenOnTop({ reassertShow: false }));
-  itemWrWindow.on('blur', () => assertSecondScreenOnTop({ reassertShow: false }));
+  wireSiblingWindowEvents(itemWrWindow);
   itemWrWindow.on('closed', () => {
     itemWrWindow = null;
     if (metaWindow && !metaWindow.isDestroyed()) {
       metaWindow.webContents.send('wr-popup-closed');
     }
-    assertSecondScreenOnTop({ reassertShow: false });
+    assertSecondScreenOnTop({ force: false });
   });
 }
 
@@ -1299,14 +1315,8 @@ function toggleOverlayVisibility() {
     overlayWindow.hide();
     isVisible = false;
   } else {
-    overlayWindow.showInactive();
-    overlayWindow.setVisibleOnAllWorkspaces(true, {
-      visibleOnFullScreen: true,
-      skipTransformProcessType: true
-    });
-    overlayWindow.setAlwaysOnTop(true, 'screen-saver', 1);
-    overlayWindow.moveTop();
     isVisible = true;
+    assertOverlayOnTop({ initialShow: true });
   }
   updateTrayMenu();
 }
@@ -1333,16 +1343,14 @@ async function pollLeagueState() {
   if (!hasAnyActiveWindow) return;
   pollTick++;
 
-  // Periodically re-assert Always-On-Top level so switching into LoL never hides active overlays
-  if (pollTick % 2 === 1) {
-    if (isVisible && (!isCurrentlyInGame || forceShowTopbarInGame) && overlayWindow && !overlayWindow.isDestroyed()) {
+  // Periodically re-assert Always-On-Top level ONLY while actively in-game
+  // so normal desktop windows and native <select> dropdowns never flicker or close.
+  if (isCurrentlyInGame && pollTick % 2 === 1) {
+    if (isVisible && forceShowTopbarInGame && overlayWindow && !overlayWindow.isDestroyed()) {
       assertOverlayOnTop();
     }
     if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
       assertSummonerPadOnTop();
-    }
-    if (secondScreenWindow && !secondScreenWindow.isDestroyed() && !secondScreenWindow.isMinimized()) {
-      assertSecondScreenOnTop({ reassertShow: true });
     }
   }
 
@@ -1654,9 +1662,9 @@ app.whenReady().then(() => {
   applyLaunchAtLogin(accountStore.getSettings());
   registerConfiguredHotkeys();
 
-  screen.on('display-added', () => assertSecondScreenOnTop({ reassertShow: false }));
-  screen.on('display-removed', () => assertSecondScreenOnTop({ reassertShow: false }));
-  screen.on('display-metrics-changed', () => assertSecondScreenOnTop({ reassertShow: false }));
+  screen.on('display-added', () => assertSecondScreenOnTop({ force: false }));
+  screen.on('display-removed', () => assertSecondScreenOnTop({ force: false }));
+  screen.on('display-metrics-changed', () => assertSecondScreenOnTop({ force: false }));
 
   // IPC handlers from Renderer UI
   ipcMain.on('open-post-game', (_event, open) => {

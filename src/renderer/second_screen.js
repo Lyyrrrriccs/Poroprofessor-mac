@@ -30,6 +30,14 @@ let aiRequestInFlight = false;
 let jglSpotted = null; // { side: 'TOP'|'MID'|'BOT', expiresAt: number }
 const seenSpikeKeys = new Map(); // key -> timestamp ms when first detected
 
+function setHtmlIfChanged(el, html) {
+  if (!el) return false;
+  if (el._lastHtml === html) return false;
+  el._lastHtml = html;
+  el.innerHTML = html;
+  return true;
+}
+
 function fmtMMSS(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
   const m = Math.floor(s / 60);
@@ -99,9 +107,10 @@ function renderWardBanner(alert) {
   const spotsEl = document.getElementById('ssWbSpots');
   if (spotsEl) {
     const showSpots = alert.phase === 'BASE_NOW' || alert.phase === 'WARD_NOW' || alert.phase === 'PREPARE_SOON';
-    spotsEl.innerHTML = showSpots
+    const html = showSpots
       ? (alert.wardSpots || []).map((s) => `<span class="ss-wb-spot-chip">★ ${s}</span>`).join('')
       : '';
+    setHtmlIfChanged(spotsEl, html);
   }
   document.getElementById('ssWbTimerLabel').textContent =
     alert.status === 'ALIVE' ? 'STATUS' : alert.phase === 'BASE_NOW' ? 'RECALL • SPAWN IN' : 'SPAWN IN';
@@ -132,7 +141,7 @@ function renderActiveTimersStrip() {
     return;
   }
   strip.classList.remove('hidden');
-  strip.innerHTML = active
+  const html = active
     .map((t) => {
       const rem = Math.max(0, Math.ceil((t.expiresAt - now) / 1000));
       const rLbl = ROLE_LABELS[String(t.role || 'NONE').toUpperCase()] || '';
@@ -145,6 +154,7 @@ function renderActiveTimersStrip() {
       </div>`;
     })
     .join('');
+  setHtmlIfChanged(strip, html);
 }
 
 function renderEnemyCards(state) {
@@ -154,11 +164,11 @@ function renderEnemyCards(state) {
   const now = Date.now();
 
   if (enemies.length === 0) {
-    wrap.innerHTML = '<div style="color:#94a3b8;font-size:13px;padding:12px;">Waiting for player data from Live API...</div>';
+    setHtmlIfChanged(wrap, '<div style="color:#94a3b8;font-size:13px;padding:12px;">Waiting for player data from Live API...</div>');
     return;
   }
 
-  wrap.innerHTML = enemies
+  const html = enemies
     .map((p) => {
       const roleKey = String(p.position || 'NONE').toUpperCase();
       const roleLbl = ROLE_LABELS[roleKey] || '—';
@@ -206,19 +216,21 @@ function renderEnemyCards(state) {
     })
     .join('');
 
-  wrap.querySelectorAll('.ss-spell-tile').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      window.poromac.toggleSpellTimer({
-        key: btn.dataset.key,
-        championName: btn.dataset.champ,
-        role: btn.dataset.role,
-        spellName: btn.dataset.spell,
-        icon: btn.dataset.icon,
-        durationSec: Number(btn.dataset.cd) || 300,
-        source: 'manual'
+  if (setHtmlIfChanged(wrap, html)) {
+    wrap.querySelectorAll('.ss-spell-tile').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.poromac.toggleSpellTimer({
+          key: btn.dataset.key,
+          championName: btn.dataset.champ,
+          role: btn.dataset.role,
+          spellName: btn.dataset.spell,
+          icon: btn.dataset.icon,
+          durationSec: Number(btn.dataset.cd) || 300,
+          source: 'manual'
+        });
       });
     });
-  });
+  }
 }
 
 function renderObjectiveCard(cardId, timerId, obj) {
@@ -241,21 +253,7 @@ function renderObjectiveCard(cardId, timerId, obj) {
 
 function updateBuffTimersUi() {
   const now = Date.now();
-  document.querySelectorAll('.ss-jgl-spot-btn[data-spot]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const side = btn.dataset.spot;
-    if (!side) return;
-    jglSpotted = { side, expiresAt: Date.now() + 28000 };
-    if (latestState) renderJungleGankBox(latestState, 0);
-  });
-});
-
-document.getElementById('ssJglSpotClear')?.addEventListener('click', () => {
-  jglSpotted = null;
-  if (latestState) renderJungleGankBox(latestState, 0);
-});
-
-document.querySelectorAll('.ss-buff-btn').forEach((btn) => {
+  document.querySelectorAll('.ss-buff-btn').forEach((btn) => {
     const camp = btn.dataset.camp;
     const el = document.getElementById(`ssCamp_${camp}`);
     const exp = buffTimers[camp];
@@ -470,7 +468,7 @@ function renderWavePanel(state) {
       `<span class="ss-ret-badge hg" title="Saves ~${w.homeguardSavedSec}s walk time with permanent Season 2026 Homeguard">${w.homeguardLabel} (-${w.homeguardSavedSec}s)</span>`,
       w.hasTeleport ? '<span class="ss-ret-badge tp">🌀 TP</span>' : ''
     ].filter(Boolean).join(' ');
-    retEl.innerHTML = `<span>🏃 Return: <strong>${w.totalReturnSec}s</strong> (10s Base + ${w.walkBackSec}s walk • ${w.moveSpeed} MS)</span>${badges ? `<span>${badges}</span>` : ''}`;
+    setHtmlIfChanged(retEl, `<span>🏃 Return: <strong>${w.totalReturnSec}s</strong> (10s Base + ${w.walkBackSec}s walk • ${w.moveSpeed} MS)</span>${badges ? `<span>${badges}</span>` : ''}`);
   }
   document.getElementById('ssWaveNextLane').textContent = fmtMMSS(w.nextLaneInSec);
   document.getElementById('ssWaveProgressFill').style.width = `${w.nextLaneProgressPct}%`;
@@ -479,7 +477,7 @@ function renderWavePanel(state) {
 
   const stripEl = document.getElementById('ssWaveStrip');
   if (stripEl) {
-    stripEl.innerHTML = w.upcomingWaves
+    const stripHtml = w.upcomingWaves
       .map((item) => {
         const stLabel = item.state === 'in-lane' ? 'LANE' : item.state === 'walking' ? 'walking' : fmtMMSS(item.arriveSec);
         return `<div class="ss-wave-pill ${item.isCannon ? 'cannon' : ''} ${item.state}">
@@ -489,6 +487,7 @@ function renderWavePanel(state) {
         </div>`;
       })
       .join('');
+    setHtmlIfChanged(stripEl, stripHtml);
   }
 
   renderRoamBar(state, w);
@@ -601,9 +600,9 @@ function renderMacroCoachPanel(state, elapsedSec = 0) {
     const now = Date.now();
     const alerts = Array.isArray(spikes.alerts) ? spikes.alerts : [];
     if (alerts.length === 0) {
-      spikesBox.innerHTML = '<div class="ss-spike-empty">No critical enemy spikes (Lv.6 / Core Items / Zhonya\'s / Anti-Heal) detected.</div>';
+      setHtmlIfChanged(spikesBox, '<div class="ss-spike-empty">No critical enemy spikes (Lv.6 / Core Items / Zhonya\'s / Anti-Heal) detected.</div>');
     } else {
-      spikesBox.innerHTML = alerts
+      const spikesHtml = alerts
         .map((a) => {
           const key = a.key || a.label;
           if (key && !seenSpikeKeys.has(key)) {
@@ -616,6 +615,7 @@ function renderMacroCoachPanel(state, elapsedSec = 0) {
           return `<span class="ss-spike-chip ${sev}${isFresh ? ' fresh' : ''}">${freshTag}${escapeHtmlText(a.label)}</span>`;
         })
         .join('');
+      setHtmlIfChanged(spikesBox, spikesHtml);
     }
   }
 }
@@ -835,12 +835,13 @@ function renderBuildAdvisor(build) {
 
   const alertsRow = document.getElementById('ssThreatAlertsRow');
   if (alertsRow) {
-    alertsRow.innerHTML = (threat.alerts || [])
+    const alertsHtml = (threat.alerts || [])
       .map(
         (a) =>
           `<span class="ss-threat-badge ${escapeHtmlText(a.type || 'warning')}" title="${escapeHtmlText(a.detail || '')}">⚠️ ${escapeHtmlText(a.label)}</span>`
       )
       .join('');
+    setHtmlIfChanged(alertsRow, alertsHtml);
   }
 
   // 2. Owned Inventory (6 Slots + Trinket)
@@ -867,7 +868,7 @@ function renderBuildAdvisor(build) {
     } else {
       slots.push('<div class="ss-owned-slot trinket" title="No Trinket"></div>');
     }
-    ownedContainer.innerHTML = slots.join('');
+    setHtmlIfChanged(ownedContainer, slots.join(''));
   }
 
   // 3. Recall / Buy Window Banner
@@ -899,7 +900,7 @@ function renderBuildAdvisor(build) {
   // 4. Recommended Next Items
   const nextContainer = document.getElementById('ssNextItemsContainer');
   if (nextContainer) {
-    nextContainer.innerHTML = (build.nextItems || [])
+    const nextHtml = (build.nextItems || [])
       .map((item, idx) => {
         let goldBadgeHtml = '';
         if (item.canAffordFull) {
@@ -929,6 +930,7 @@ function renderBuildAdvisor(build) {
         `;
       })
       .join('');
+    setHtmlIfChanged(nextContainer, nextHtml);
   }
 }
 
@@ -1072,7 +1074,7 @@ function renderDraftAdvisor(data) {
     for (const warn of draft.teamWarnings || []) {
       pills.push(`<span class="ss-draft-pill warn">${escapeHtmlText(warn)}</span>`);
     }
-    metaEl.innerHTML = pills.join('');
+    setHtmlIfChanged(metaEl, pills.join(''));
   }
 
   const cSub = document.getElementById('ssDraftCounterSub');
@@ -1081,9 +1083,9 @@ function renderDraftAdvisor(data) {
   if (sSub) sSub.textContent = draft.modeSynergy === 'blind' ? 'Flexible team picks' : `with ${draft.allyChamps.length} ally pick(s)`;
 
   const cList = document.getElementById('ssDraftCountersList');
-  if (cList) cList.innerHTML = (draft.topCounters || []).map((it, i) => renderDraftCard(it, i)).join('');
+  if (cList) setHtmlIfChanged(cList, (draft.topCounters || []).map((it, i) => renderDraftCard(it, i)).join(''));
   const sList = document.getElementById('ssDraftSynergiesList');
-  if (sList) sList.innerHTML = (draft.topSynergies || []).map((it, i) => renderDraftCard(it, i)).join('');
+  if (sList) setHtmlIfChanged(sList, (draft.topSynergies || []).map((it, i) => renderDraftCard(it, i)).join(''));
 }
 
 function updateAutoAiButtonUi() {
@@ -1172,7 +1174,7 @@ function renderChampSelect(state) {
       for (const note of state.counterAdvice?.teamCompNotes || []) {
         tags.push(`<span class="ss-crb-tag tip">💡 ${escapeHtmlText(note)}</span>`);
       }
-      document.getElementById('ssCrbTags').innerHTML = tags.join('');
+      setHtmlIfChanged(document.getElementById('ssCrbTags'), tags.join(''));
     } else {
       runeBar.classList.add('hidden');
     }
@@ -1181,7 +1183,7 @@ function renderChampSelect(state) {
   // Full Porofessor-style Team Scouting Cards
   const allyEl = document.getElementById('ssCsAllyList');
   if (allyEl) {
-    allyEl.innerHTML = (state.myTeam || [])
+    const allyHtml = (state.myTeam || [])
       .map((p) => {
         const wr = Number(p.winrate ?? 50);
         const wrClass = wr >= 55 ? 'high' : wr <= 47 ? 'low' : '';
@@ -1214,14 +1216,16 @@ function renderChampSelect(state) {
         </div>`;
       })
       .join('');
+    setHtmlIfChanged(allyEl, allyHtml);
   }
 
   const enemyEl = document.getElementById('ssCsEnemyList');
   if (enemyEl) {
     const names = state.enemyTeamChamps || [];
-    enemyEl.innerHTML = names.length
+    const enemyHtml = names.length
       ? names.map((n) => `<div class="ss-cs-row"><div class="ss-cs-name">⚔️ ${escapeHtmlText(n)}</div></div>`).join('')
       : '<div style="color:#94a3b8;font-size:13px;">Waiting for enemy picks...</div>';
+    setHtmlIfChanged(enemyEl, enemyHtml);
   }
 
   const bansEl = document.getElementById('ssCsBansRow');
