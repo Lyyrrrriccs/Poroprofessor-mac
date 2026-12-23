@@ -1561,6 +1561,12 @@ test('lolalytics_client: Elo tier URLs and isolated per-Elo disk caching', async
     const c2 = new lolalyticsClient.LolalyticsClient({ storageDir: dir });
     assert.equal(c2.getCachedBuild('Wukong', '', 'emerald_plus').winrate, 52.7);
     assert.equal(c2.getCachedBuild('Wukong', '', 'silver').winrate, 51.0);
+
+    // Regression: AccountStore persists lolalyticsElo via saveSettings (no updateSettings method)
+    const s1 = new AccountStore(dir);
+    s1.saveSettings({ lolalyticsElo: 'silver' });
+    const s2 = new AccountStore(dir);
+    assert.equal(s2.getSettings().lolalyticsElo, 'silver');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

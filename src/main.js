@@ -7,6 +7,7 @@ const { LcuConnector } = require('./lcu_connector');
 const { AccountStore } = require('./account_store');
 const { AiCoach } = require('./ai_coach');
 const { ChatPingWatcher } = require('./chat_ping_watcher');
+const { normalizeEloTier } = require('./lolalytics_client');
 const stackTracker = require('./stack_tracker');
 const analyticsEngine = require('./analytics_engine');
 
@@ -2039,17 +2040,25 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('meta-set-elo', async (_event, eloTier) => {
-    const saved = accountStore.updateSettings({ lolalyticsElo: String(eloTier || 'emerald_plus') });
-    const selectedElo = saved?.lolalyticsElo || 'emerald_plus';
+    const normalizedElo = normalizeEloTier(eloTier);
+    const saved = accountStore.saveSettings({ lolalyticsElo: normalizedElo });
+    const selectedElo = normalizeEloTier(saved?.lolalyticsElo || normalizedElo);
     const overview = await connector.getLolalyticsOverviewData(selectedElo);
-    if (overview.cachedForEloCount < Math.max(10, overview.champions.length - 15)) {
-      connector.syncAllLolalyticsBuilds({
-        eloTier: overview.eloTier,
-        forceRefresh: false,
-        onProgress: broadcastLolalyticsSyncProgress
-      }).catch(() => {});
-    }
-    return overview;
+    const syncPayload = {
+      ...overview.syncStatus,
+      running: true,
+      eloTier: selectedElo
+    };
+    broadcastLolalyticsSyncProgress(syncPayload);
+    connector.syncAllLolalyticsBuilds({
+      eloTier: selectedElo,
+      forceRefresh: true,
+      onProgress: broadcastLolalyticsSyncProgress
+    }).catch(() => {});
+    return {
+      ...overview,
+      syncStatus: syncPayload
+    };
   });
 
   ipcMain.handle('meta-refresh-all', async (_event, { eloTier } = {}) => {
