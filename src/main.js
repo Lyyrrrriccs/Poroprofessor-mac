@@ -255,6 +255,58 @@ function getPreferredSecondDisplay() {
   return displays.find((d) => d.id !== primary.id) || primary;
 }
 
+function isSecondScreenOnSecondaryDisplay() {
+  if (!secondScreenWindow || secondScreenWindow.isDestroyed()) return false;
+  const displays = screen.getAllDisplays();
+  if (displays.length < 2) return false;
+  const primary = screen.getPrimaryDisplay();
+  let disp = null;
+  try {
+    disp = screen.getDisplayMatching(secondScreenWindow.getBounds());
+  } catch (_e) {
+    disp = displays.find((d) => d.id === secondScreenDisplayId) || null;
+  }
+  if (!disp) return false;
+  secondScreenDisplayId = disp.id;
+  return disp.id !== primary.id;
+}
+
+function hasFocusedOwnWindowOnSecondDisplay() {
+  if (secondScreenDisplayId === null) return false;
+  for (const win of [profileWindow, metaWindow, itemWrWindow]) {
+    if (!win || win.isDestroyed() || !win.isVisible() || win.isMinimized()) continue;
+    if (!win.isFocused()) continue;
+    try {
+      if (screen.getDisplayMatching(win.getBounds()).id === secondScreenDisplayId) {
+        return true;
+      }
+    } catch (_e) {}
+  }
+  return false;
+}
+
+function assertSecondScreenOnTop({ reassertShow = false } = {}) {
+  if (!secondScreenWindow || secondScreenWindow.isDestroyed() || secondScreenWindow.isMinimized()) return;
+  const shouldFloat = isSecondScreenOnSecondaryDisplay() && !hasFocusedOwnWindowOnSecondDisplay();
+  if (shouldFloat) {
+    if (process.platform === 'darwin') {
+      secondScreenWindow.setVisibleOnAllWorkspaces(true, {
+        visibleOnFullScreen: true,
+        skipTransformProcessType: true
+      });
+    }
+    secondScreenWindow.setAlwaysOnTop(true, 'screen-saver', 0);
+    if (reassertShow) {
+      secondScreenWindow.showInactive();
+    }
+  } else {
+    if (process.platform === 'darwin') {
+      secondScreenWindow.setVisibleOnAllWorkspaces(false);
+    }
+    secondScreenWindow.setAlwaysOnTop(false);
+  }
+}
+
 function createSecondScreenWindow(targetDisplay = null) {
   if (secondScreenWindow && !secondScreenWindow.isDestroyed()) {
     if (targetDisplay) {
@@ -265,13 +317,19 @@ function createSecondScreenWindow(targetDisplay = null) {
     if (secondScreenWindow.isMinimized()) {
       secondScreenWindow.restore();
     }
-    secondScreenWindow.show();
-    secondScreenWindow.focus();
+    if (isCurrentlyInGame) {
+      secondScreenWindow.showInactive();
+    } else {
+      secondScreenWindow.show();
+      secondScreenWindow.focus();
+    }
+    assertSecondScreenOnTop({ reassertShow: true });
     updateTrayMenu();
     return secondScreenWindow;
   }
 
   const disp = targetDisplay || getPreferredSecondDisplay();
+  const isSecondary = disp.id !== screen.getPrimaryDisplay().id;
   secondScreenDisplayId = disp.id;
   const wa = disp.workArea;
   const winWidth = Math.min(wa.width, Math.max(1080, wa.width));
@@ -287,6 +345,8 @@ function createSecondScreenWindow(targetDisplay = null) {
     backgroundColor: '#070b14',
     title: 'PoroMac — Second Screen Live Companion',
     autoHideMenuBar: true,
+    alwaysOnTop: isSecondary,
+    fullscreenable: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -304,6 +364,7 @@ function createSecondScreenWindow(targetDisplay = null) {
     if (accountStore) {
       secondScreenWindow.webContents.send('settings-updated', accountStore.getSettings());
     }
+    assertSecondScreenOnTop({ reassertShow: false });
   });
 
   secondScreenWindow.on('focus', () => {
@@ -317,15 +378,20 @@ function createSecondScreenWindow(targetDisplay = null) {
     }
   });
 
+  secondScreenWindow.on('moved', () => assertSecondScreenOnTop({ reassertShow: false }));
+  secondScreenWindow.on('show', () => assertSecondScreenOnTop({ reassertShow: false }));
+  secondScreenWindow.on('restore', () => assertSecondScreenOnTop({ reassertShow: false }));
+
   secondScreenWindow.on('closed', () => {
     secondScreenWindow = null;
     secondScreenDisplayId = null;
     updateTrayMenu();
   });
 
-  if (disp.id !== screen.getPrimaryDisplay().id) {
+  if (isSecondary) {
     secondScreenWindow.maximize();
   }
+  assertSecondScreenOnTop({ reassertShow: false });
   updateTrayMenu();
   return secondScreenWindow;
 }
@@ -350,7 +416,10 @@ function moveSecondScreenToNextDisplay() {
     const wa = next.workArea;
     secondScreenWindow.unmaximize();
     secondScreenWindow.setBounds({ x: wa.x, y: wa.y, width: wa.width, height: wa.height });
-    secondScreenWindow.maximize();
+    if (next.id !== screen.getPrimaryDisplay().id) {
+      secondScreenWindow.maximize();
+    }
+    assertSecondScreenOnTop({ reassertShow: true });
   }
 }
 
@@ -1060,9 +1129,14 @@ function openProfileWindow() {
   }
 
   const iconPath = path.join(getAssetsDir(), 'icon.png');
+  const pwa = screen.getPrimaryDisplay()?.workArea || { x: 0, y: 0, width: 1440, height: 900 };
+  const pwWidth = Math.min(1180, pwa.width);
+  const pwHeight = Math.min(780, pwa.height);
   profileWindow = new BrowserWindow({
-    width: 1180,
-    height: 780,
+    x: Math.round(pwa.x + (pwa.width - pwWidth) / 2),
+    y: Math.round(pwa.y + (pwa.height - pwHeight) / 2),
+    width: pwWidth,
+    height: pwHeight,
     minWidth: 920,
     minHeight: 640,
     title: 'PoroMac — Accounts, Stats & Match History',
@@ -1078,8 +1152,11 @@ function openProfileWindow() {
   });
 
   profileWindow.loadFile(path.join(__dirname, 'renderer', 'profile.html'));
+  profileWindow.on('focus', () => assertSecondScreenOnTop({ reassertShow: false }));
+  profileWindow.on('blur', () => assertSecondScreenOnTop({ reassertShow: false }));
   profileWindow.on('closed', () => {
     profileWindow = null;
+    assertSecondScreenOnTop({ reassertShow: false });
   });
 }
 
@@ -1112,9 +1189,14 @@ function openMetaWindow(initialChampion = null, initialView = 'meta') {
   }
 
   const iconPath = path.join(getAssetsDir(), 'icon.png');
+  const mwa = screen.getPrimaryDisplay()?.workArea || { x: 0, y: 0, width: 1440, height: 900 };
+  const mwWidth = Math.min(1320, mwa.width);
+  const mwHeight = Math.min(860, mwa.height);
   metaWindow = new BrowserWindow({
-    width: 1320,
-    height: 860,
+    x: Math.round(mwa.x + (mwa.width - mwWidth) / 2),
+    y: Math.round(mwa.y + (mwa.height - mwHeight) / 2),
+    width: mwWidth,
+    height: mwHeight,
     minWidth: 980,
     minHeight: 640,
     title: 'PoroMac — Champion & Item Winrates (Lolalytics)',
@@ -1138,8 +1220,11 @@ function openMetaWindow(initialChampion = null, initialView = 'meta') {
       }
     });
   }
+  metaWindow.on('focus', () => assertSecondScreenOnTop({ reassertShow: false }));
+  metaWindow.on('blur', () => assertSecondScreenOnTop({ reassertShow: false }));
   metaWindow.on('closed', () => {
     metaWindow = null;
+    assertSecondScreenOnTop({ reassertShow: false });
   });
 }
 
@@ -1197,11 +1282,14 @@ function openItemWrWindow(payload = {}) {
       itemWrWindow.webContents.send('wr-popup-sync', payload || {});
     }
   });
+  itemWrWindow.on('focus', () => assertSecondScreenOnTop({ reassertShow: false }));
+  itemWrWindow.on('blur', () => assertSecondScreenOnTop({ reassertShow: false }));
   itemWrWindow.on('closed', () => {
     itemWrWindow = null;
     if (metaWindow && !metaWindow.isDestroyed()) {
       metaWindow.webContents.send('wr-popup-closed');
     }
+    assertSecondScreenOnTop({ reassertShow: false });
   });
 }
 
@@ -1252,6 +1340,9 @@ async function pollLeagueState() {
     }
     if (summonerPadWindow && !summonerPadWindow.isDestroyed()) {
       assertSummonerPadOnTop();
+    }
+    if (secondScreenWindow && !secondScreenWindow.isDestroyed() && !secondScreenWindow.isMinimized()) {
+      assertSecondScreenOnTop({ reassertShow: true });
     }
   }
 
@@ -1562,6 +1653,10 @@ app.whenReady().then(() => {
   createSecondScreenWindow();
   applyLaunchAtLogin(accountStore.getSettings());
   registerConfiguredHotkeys();
+
+  screen.on('display-added', () => assertSecondScreenOnTop({ reassertShow: false }));
+  screen.on('display-removed', () => assertSecondScreenOnTop({ reassertShow: false }));
+  screen.on('display-metrics-changed', () => assertSecondScreenOnTop({ reassertShow: false }));
 
   // IPC handlers from Renderer UI
   ipcMain.on('open-post-game', (_event, open) => {
