@@ -587,8 +587,8 @@ class BuildAdvisor {
       }
     }
 
-    const totalDmgWeight = Math.max(1, adCount + apCount);
-    const adPercent = Math.round((adCount / totalDmgWeight) * 100);
+    const rawDmgWeight = adCount + apCount;
+    const adPercent = rawDmgWeight > 0 ? Math.round((adCount / rawDmgWeight) * 100) : 50;
     const apPercent = 100 - adPercent;
 
     const alerts = [];
@@ -703,6 +703,14 @@ class BuildAdvisor {
     const antiHealIds = [3916, 3165, 3123, 6609, 3033, 3076, 3075];
     const hasAntiHeal = nonTrinketOwned.some((i) => antiHealIds.includes(i.id));
 
+    // Count completed legendary core items (excluding boots and support quest items)
+    const completedCoreCount = nonTrinketOwned.filter((item) => {
+      if (item.id === 1001 || tier2BootsIds.includes(item.id) || (item.id >= 3850 && item.id <= 3877)) return false;
+      const m = this.getItemMeta(item.id);
+      return m.type === 'legendary' || (m.cost || 0) >= 2200;
+    }).length;
+    const hasEnemies = Array.isArray(enemyTeam) && enemyTeam.length > 0;
+
     // Build candidate recommendations list with priority & situational reasons
     const candidates = [];
 
@@ -711,96 +719,110 @@ class BuildAdvisor {
       let bootId = template.boots;
       let bootReason = 'Standard-Powerspike für Mobilität & Tempo';
 
-      if (threatAnalysis.ccCount >= 3 || threatAnalysis.apPercent >= 65) {
-        if (archetype === 'BRUISER' || archetype === 'TANK' || archetype === 'SUPPORT_TANK') {
-          bootId = 3111; // Mercs
-          bootReason = `30% Zähigkeit & MR gegen ${threatAnalysis.apPercent}% AP / viel CC`;
-        }
-      } else if (threatAnalysis.adPercent >= 70) {
-        if (archetype === 'BRUISER' || archetype === 'TANK' || archetype === 'SUPPORT_TANK') {
-          bootId = 3047; // Steelcaps
-          bootReason = `Blockt 10% Auto-Attack Schaden gegen ${threatAnalysis.adPercent}% AD-Team`;
+      if (hasEnemies) {
+        if (threatAnalysis.ccCount >= 3 || threatAnalysis.apPercent >= 65) {
+          if (archetype === 'BRUISER' || archetype === 'TANK' || archetype === 'SUPPORT_TANK') {
+            bootId = 3111; // Mercs
+            bootReason = `30% Zähigkeit & MR gegen ${threatAnalysis.apPercent}% AP / viel CC`;
+          }
+        } else if (threatAnalysis.adPercent >= 70) {
+          if (archetype === 'BRUISER' || archetype === 'TANK' || archetype === 'SUPPORT_TANK') {
+            bootId = 3047; // Steelcaps
+            bootReason = `Blockt 10% Auto-Attack Schaden gegen ${threatAnalysis.adPercent}% AD-Team`;
+          }
         }
       }
 
       candidates.push({
         id: bootId,
-        priority: nonTrinketOwned.length >= 2 ? 95 : 82,
+        priority: 94,
         category: 'SCHUHE',
         reason: bootReason
       });
     }
 
     // 2. Situational Counter Items based on Enemy Threats & Enemy Items
-    const hasAdBurstThreat =
-      (threatAnalysis.fedThreat && threatAnalysis.fedThreat.dmg === 'AD' && threatAnalysis.fedThreat.kills >= 3) ||
-      threatAnalysis.burstThreats.some((b) => b.dmg === 'AD') ||
-      threatAnalysis.adPercent >= 65;
+    // Scale priority by completedCoreCount so late defensive items never displace 1st/2nd Core Spikes.
+    if (hasEnemies) {
+      const sitPrio =
+        completedCoreCount === 0
+          ? { antiAd: 76, antiAp: 75, antiTank: 74, antiHeal: 78 }
+          : completedCoreCount === 1
+            ? { antiAd: 88, antiAp: 87, antiTank: 86, antiHeal: 89 }
+            : { antiAd: 94, antiAp: 93, antiTank: 92, antiHeal: 93 };
 
-    const hasApBurstThreat =
-      (threatAnalysis.fedThreat && threatAnalysis.fedThreat.dmg === 'AP' && threatAnalysis.fedThreat.kills >= 3) ||
-      threatAnalysis.burstThreats.some((b) => b.dmg === 'AP') ||
-      threatAnalysis.apPercent >= 60;
+      const hasAdBurstThreat =
+        (threatAnalysis.fedThreat && threatAnalysis.fedThreat.dmg === 'AD' && threatAnalysis.fedThreat.kills >= 3) ||
+        threatAnalysis.burstThreats.some((b) => b.dmg === 'AD') ||
+        threatAnalysis.adPercent >= 65;
 
-    if (hasAdBurstThreat && template.situational.anti_ad_burst) {
-      const sit = template.situational.anti_ad_burst;
-      const adNames = threatAnalysis.burstThreats
-        .filter((b) => b.dmg === 'AD')
-        .map((b) => b.championName)
-        .join(' & ');
-      candidates.push({
-        id: sit.id,
-        priority: 92,
-        category: 'DEFENSIV VS AD',
-        reason: adNames ? `Kontert ${adNames} Burst (${sit.reason})` : sit.reason
-      });
-    }
+      const hasApBurstThreat =
+        (threatAnalysis.fedThreat && threatAnalysis.fedThreat.dmg === 'AP' && threatAnalysis.fedThreat.kills >= 3) ||
+        threatAnalysis.burstThreats.some((b) => b.dmg === 'AP') ||
+        threatAnalysis.apPercent >= 60;
 
-    if (hasApBurstThreat && template.situational.anti_ap_burst) {
-      const sit = template.situational.anti_ap_burst;
-      candidates.push({
-        id: sit.id,
-        priority: 90,
-        category: 'DEFENSIV VS AP',
-        reason: sit.reason
-      });
-    }
+      if (hasAdBurstThreat && template.situational.anti_ad_burst) {
+        const sit = template.situational.anti_ad_burst;
+        const adNames = threatAnalysis.burstThreats
+          .filter((b) => b.dmg === 'AD')
+          .map((b) => b.championName)
+          .join(' & ');
+        candidates.push({
+          id: sit.id,
+          priority: sitPrio.antiAd,
+          category: 'DEFENSIV VS AD',
+          reason: adNames ? `Kontert ${adNames} Burst (${sit.reason})` : sit.reason
+        });
+      }
 
-    if (threatAnalysis.healerCount >= 1 && !hasAntiHeal && template.situational.anti_heal) {
-      const sit = template.situational.anti_heal;
-      const healers = threatAnalysis.healingChamps.slice(0, 2).join(', ');
-      const compId =
-        archetype === 'MAGE' ? 3916 : archetype === 'TANK' || archetype === 'SUPPORT_TANK' ? 3076 : 3123;
-      candidates.push({
-        id: sit.id,
-        priority: 88,
-        category: 'ANTI-HEAL KONTER',
-        reason: `Reduziert Heilung von ${healers || 'Gegnern'} um 40%`,
-        fastComponentId: compId
-      });
-    }
+      if (hasApBurstThreat && template.situational.anti_ap_burst) {
+        const sit = template.situational.anti_ap_burst;
+        candidates.push({
+          id: sit.id,
+          priority: sitPrio.antiAp,
+          category: 'DEFENSIV VS AP',
+          reason: sit.reason
+        });
+      }
 
-    if (
-      (threatAnalysis.tankCount >= 2 ||
-        (archetype === 'MAGE' && threatAnalysis.enemyStackingMr >= 2) ||
-        (archetype !== 'MAGE' && threatAnalysis.enemyStackingArmor >= 2)) &&
-      template.situational.anti_tank
-    ) {
-      const sit = template.situational.anti_tank;
-      candidates.push({
-        id: sit.id,
-        priority: 89,
-        category: 'ANTI-TANK PEN',
-        reason: sit.reason
-      });
+      if (threatAnalysis.healerCount >= 1 && !hasAntiHeal && template.situational.anti_heal) {
+        const sit = template.situational.anti_heal;
+        const healers = threatAnalysis.healingChamps.slice(0, 2).join(', ');
+        const compId =
+          archetype === 'MAGE' ? 3916 : archetype === 'TANK' || archetype === 'SUPPORT_TANK' ? 3076 : 3123;
+        candidates.push({
+          id: sit.id,
+          priority: sitPrio.antiHeal,
+          category: 'ANTI-HEAL KONTER',
+          reason: `Reduziert Heilung von ${healers || 'Gegnern'} um 40%`,
+          fastComponentId: compId
+        });
+      }
+
+      if (
+        (threatAnalysis.tankCount >= 2 ||
+          (archetype === 'MAGE' && threatAnalysis.enemyStackingMr >= 2) ||
+          (archetype !== 'MAGE' && threatAnalysis.enemyStackingArmor >= 2)) &&
+        template.situational.anti_tank
+      ) {
+        const sit = template.situational.anti_tank;
+        candidates.push({
+          id: sit.id,
+          priority: sitPrio.antiTank,
+          category: 'ANTI-TANK PEN',
+          reason: sit.reason
+        });
+      }
     }
 
     // 3. Fill remaining slots from Champion Core Progression
     template.core.forEach((coreId, idx) => {
+      const priority = idx === 0 ? 100 : idx === 1 ? 91 : 84 - (idx - 2) * 6;
+      const category = idx === 0 ? '1. CORE SPIKE' : idx === 1 ? '2. CORE SPIKE' : 'CORE BUILD';
       candidates.push({
         id: coreId,
-        priority: 85 - idx * 6,
-        category: idx === 0 ? '1. CORE SPIKE' : 'CORE BUILD',
+        priority,
+        category,
         reason:
           idx === 0
             ? `Wichtigster 1-Item Powerspike für ${championName}`

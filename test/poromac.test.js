@@ -1127,31 +1127,66 @@ test('lolalytics_client & build_advisor: Qwik SSR parsing, slug/lane mapping, li
   assert.equal(wukongLocalIds.includes(3118), false);
   assert.equal(wukongLocalIds.includes(4645), false);
 
-  // 6. Wukong with Lolalytics externalBuild uses Plated Steelcaps / Trinity Force / Black Cleaver
+  // 6. Wukong with Lolalytics externalBuild recommends exact core order [Trinity Force, Plated Steelcaps, Black Cleaver]
+  const emptyThreats = ba.analyzeEnemyThreats([]);
+  assert.equal(emptyThreats.adPercent, 50);
+  assert.equal(emptyThreats.apPercent, 50);
+
+  const wukongExt = {
+    source: 'lolalytics',
+    patch: '16.24',
+    lane: 'jungle',
+    tier: 'A-',
+    winrate: 52.7,
+    games: 136300,
+    bootsId: 3047,
+    coreIds: [3078, 3071, 6333, 3026, 3156]
+  };
   const wukongLola = ba.generateRecommendations({
     championName: 'Wukong',
     position: 'NONE',
     currentGold: 3300,
     ownedItems: [],
     enemyTeam: [],
-    externalBuild: {
-      source: 'lolalytics',
-      patch: '16.24',
-      lane: 'jungle',
-      tier: 'S',
-      winrate: 52.7,
-      games: 136300,
-      bootsId: 3047,
-      coreIds: [3078, 3071, 6333, 3026, 3156]
-    }
+    externalBuild: wukongExt
   });
   assert.equal(wukongLola.buildSource.name, 'Lolalytics');
   assert.equal(wukongLola.archetype, 'BRUISER');
-  const wukongLolaIds = wukongLola.nextItems.map((i) => i.id);
-  assert.ok(wukongLolaIds.includes(3047) || wukongLolaIds.includes(3078) || wukongLolaIds.includes(3071));
-  assert.equal(wukongLolaIds.includes(3020), false);
-  assert.equal(wukongLolaIds.includes(3118), false);
-  assert.equal(wukongLolaIds.includes(4645), false);
+  assert.deepEqual(wukongLola.nextItems.map((i) => i.id), [3078, 3047, 3071]);
+
+  const mixedEnemies = [
+    { championName: 'Darius', kills: 0, deaths: 0, assists: 0 },
+    { championName: 'Viego', kills: 0, deaths: 0, assists: 0 },
+    { championName: 'Ahri', kills: 0, deaths: 0, assists: 0 },
+    { championName: 'Jinx', kills: 0, deaths: 0, assists: 0 },
+    { championName: 'Lux', kills: 0, deaths: 0, assists: 0 }
+  ];
+  const wukongMixed = ba.generateRecommendations({
+    championName: 'Wukong',
+    position: 'JUNGLE',
+    currentGold: 3300,
+    ownedItems: [],
+    enemyTeam: mixedEnemies,
+    externalBuild: wukongExt
+  });
+  assert.deepEqual(wukongMixed.nextItems.map((i) => i.id), [3078, 3047, 3071]);
+
+  const adHeavyEnemies = [
+    { championName: 'Darius', kills: 4, deaths: 0, assists: 1 },
+    { championName: 'Zed', kills: 5, deaths: 1, assists: 0 },
+    { championName: 'Jinx', kills: 3, deaths: 1, assists: 2 },
+    { championName: 'Yasuo', kills: 2, deaths: 2, assists: 1 },
+    { championName: 'Nautilus', kills: 0, deaths: 2, assists: 5 }
+  ];
+  const wukongLate = ba.generateRecommendations({
+    championName: 'Wukong',
+    position: 'JUNGLE',
+    currentGold: 3300,
+    ownedItems: [{ itemID: 3078 }, { itemID: 3047 }, { itemID: 3071 }],
+    enemyTeam: adHeavyEnemies,
+    externalBuild: wukongExt
+  });
+  assert.equal(wukongLate.nextItems[0].id, 6333);
 
   // 7. Unknown champion with empty position & AD melee liveStats infers BRUISER (not MAGE)
   assert.equal(
