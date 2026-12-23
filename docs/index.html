@@ -4,15 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PoroMac — Dein High-Elo Co-Pilot für League of Legends (macOS &amp; Windows)</title>
-  <meta name="description" content="PoroMac ist ein schlankes, 100 % Riot-konformes League of Legends Dashboard &amp; Overlay für macOS &amp; Windows — mit 2.-Bildschirm Companion, Live-Macro-Coach, Season-2026-Wave-Timer, TAB-Klick Summoner-Tracking, Ward-Analyse und optionalem AI-Coach." />
+  <meta name="description" content="PoroMac ist ein schlankes, 100 % Riot-konformes League of Legends Dashboard &amp; Overlay für macOS &amp; Windows — mit 2.-Bildschirm Live Companion, Lolalytics Item-WR &amp; Counter Explorer (13 Elos × 14 Server), Drag-&amp;-Drop Item- &amp; Runen-Editoren, Live Macro Coach, Leashless Jungle Gank-Timer, TAB-Klick Summoner-Tracking, Ward-Analyse und AI-Coach." />
   <link rel="icon" type="image/png" href="assets/icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Background Ambience -->
-  <div class="bg-orb orb-1" aria-hidden="true"></div>
-  <div class="bg-orb orb-2" aria-hidden="true"></div>
-
   <!-- Sticky Navbar -->
   <header class="navbar">
     <div class="container nav-inner">
@@ -23,10 +19,11 @@
       </a>
       <nav class="nav-links" aria-label="Hauptnavigation">
         <a href="#showcase">Showcase</a>
-        <a href="#features">Features</a>
+        <a href="#meta-editors">Meta &amp; Editoren</a>
+        <a href="#features">Alle Features</a>
         <a href="#macro">Macro Coach</a>
         <a href="#sicherheit">Sicherheit</a>
-        <a href="#installation">Installation</a>
+        <a href="#installation">Download</a>
       </nav>
       <div class="nav-ctas">
         <a class="btn btn-ghost" href="https://github.com/Lyyrrrriccs/Poroprofessor-mac" target="_blank" rel="noopener">GitHub</a>
@@ -44,6 +41,7 @@
           <span class="pill">macOS (Apple Silicon &amp; Intel)</span>
           <span class="pill">Windows</span>
           <span class="pill pill-green">100 % Riot-konform</span>
+          <span class="pill pill-oled">OLED Pitch-Black</span>
           <span class="pill">Open Source</span>
         </div>
 
@@ -54,8 +52,9 @@
 
         <p class="hero-sub">
           Optimiert für den <strong>2. Bildschirm</strong> — ohne Bloat, ohne Overwolf und ohne Memory-Reading.
-          Von Champ-Select-Scouting &amp; 1-Klick-Runen über Live-Macro-Coach, Season-2026-Wave-Timer und
-          TAB-Klick Summoner-Tracking bis zur interaktiven Ward-Placement-Analyse.
+          Von <strong>Lolalytics Item-WR &amp; Counter Explorer</strong> (13 Elos × 14 Server) und <strong>Drag-&amp;-Drop Item- &amp; Runen-Editoren</strong>
+          über <strong>Auto-AI Champ-Select Coaching</strong>, Live-Macro-Coach, Leashless Jungle Gank-Timer &amp; Wave-Timer
+          bis zu TAB-Klick Summoner-Tracking, Ward-Analyse und Multi-Account-Archiv.
         </p>
 
         <div class="hero-actions">
@@ -71,10 +70,10 @@
         </div>
 
         <div class="hero-stats">
+          <div class="hstat"><strong>170+</strong><span>Champs lokal gecacht (12h Sync)</span></div>
+          <div class="hstat"><strong>13 × 14</strong><span>Elo- &amp; Server-Filter</span></div>
           <div class="hstat"><strong>100 %</strong><span>Lokal &amp; Riot-konform</span></div>
-          <div class="hstat"><strong>0</strong><span>In-Game Injections</span></div>
-          <div class="hstat"><strong>24/7</strong><span>OLED Pixel-Shift Schutz</span></div>
-          <div class="hstat"><strong>13/13</strong><span>Tests grün</span></div>
+          <div class="hstat"><strong>21/21</strong><span>Unit-Tests grün</span></div>
         </div>
 
         <div class="hero-frame reveal">
@@ -93,7 +92,7 @@
     </section>
 
     <!-- Interactive Screenshot Showcase -->
-    <section id="showcase" class="section">
+    <section id="showcase" class="section section-alt">
       <div class="container">
         <div class="section-head reveal">
           <span class="section-tag">LIVE-EINBLICKE</span>
@@ -124,10 +123,117 @@
             <ul id="showcaseBullets" class="sc-bullets">
               <li>Objective Ward-Base Notifier mit Gold-/Control-Ward-Check &amp; 3 Top-Spots</li>
               <li>Season-2026-Wave-Timer inkl. Homeguard-Rückweg &amp; Roam-Fenster</li>
-              <li>Live Macro Coach (Contest vs. Trade, Plates, Soul-Point, Spikes)</li>
+              <li>Live Macro Coach (Contest vs. Trade, Plates, Soul-Point, Spikes) + Leashless Jungle Gank-Timer</li>
               <li>5 riesige Gegner Summoner Spell Cards mit TAB-Klick Sync &amp; Auto-Copy</li>
             </ul>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Meta Explorer, Counters & Editors -->
+    <section id="meta-editors" class="section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-tag section-tag-gold">META EXPLORER, COUNTERS &amp; EDITOREN</span>
+          <h2>Lolalytics-Daten, Matchups &amp; eigene Builds direkt in PoroMac</h2>
+          <p>Dauerhaft lokal gecachte Meta-Statistiken für alle Champions — blitzschnell durchsuchbar und direkt in den League Client exportierbar.</p>
+        </div>
+
+        <div class="meta-grid">
+          <article class="meta-card accent-gold reveal">
+            <div class="meta-head">
+              <div class="meta-ico">📊</div>
+              <div>
+                <span class="meta-tag">LOLALYTICS ITEM-WR EXPLORER</span>
+                <h3>Champion &amp; Item-WR Übersicht</h3>
+              </div>
+            </div>
+            <p class="meta-desc">
+              Separates Meta-Fenster im Lolalytics-Stil mit vollständigen Winrate-, Pickrate- und Kaufzeit-Daten für alle 170+ Champions — komplett lokal gecacht.
+            </p>
+            <div class="meta-tags">
+              <span class="mtag mtag-gold">13 Elo-Filter</span>
+              <span class="mtag mtag-cyan">14 Server-Filter</span>
+              <span class="mtag mtag-green">12h &amp; Neustart Auto-Sync</span>
+            </div>
+            <ul class="feat-list">
+              <li><strong>Pro-Slot Item-Stats:</strong> Boots, Start-Items &amp; Slot 1–5 mit WR%, Pickrate, Games &amp; Ø Kaufzeit — inkl. <em>Most Common</em> vs. <em>Highest WR Core</em>.</li>
+              <li><strong>Elo- &amp; Server-Filter:</strong> 13 Elo-Stufen (<code>All</code>, <code>Iron</code>–<code>Master+</code>, <code>Emerald+</code>, <code>Diamond+</code>) × 14 Regionen (<code>All</code>, <code>EUW</code>, <code>EUNE</code>, <code>NA</code>, <code>KR</code>, <code>BR</code>, <code>LAN</code>, <code>LAS</code>, <code>OCE</code>, <code>JP</code>, <code>TR</code>, <code>RU</code>, <code>VN</code>, <code>TW</code>) mit Auto-Reload.</li>
+              <li><strong>Offline-Cache &amp; Smart-Sync:</strong> Persistenter Disk-Cache mit automatischem Sync beim Neustart, alle 12 Stunden und nach Wake-from-Sleep — inkl. Cache-Alter-Anzeige.</li>
+              <li><strong>Schadensprofil &amp; Lane-Raten:</strong> Kompakte Übersicht mit 1-Klick-Runen-Import direkt in den League Client.</li>
+            </ul>
+          </article>
+
+          <article class="meta-card accent-cyan reveal">
+            <div class="meta-head">
+              <div class="meta-ico">⚔️</div>
+              <div>
+                <span class="meta-tag">MATCHUP INTELLIGENCE</span>
+                <h3>Counters &amp; Matchups Explorer</h3>
+              </div>
+            </div>
+            <p class="meta-desc">
+              Erkenne sofort starke und schwache Matchups auf jeder einzelnen Lane — inklusive echtem Counter-Delta statt nur roher Winrates.
+            </p>
+            <div class="meta-tags">
+              <span class="mtag mtag-cyan">Weak / Strong / Common</span>
+              <span class="mtag">Counter-Delta (d2)</span>
+              <span class="mtag">1-Klick Jump</span>
+            </div>
+            <ul class="feat-list">
+              <li><strong>Per-Lane Auswertung:</strong> Zeigt <em>Weak Against</em>, <em>Strong Against</em> und <em>Most Common</em> Gegner mit WR%, Delta <code>d2</code>, Pickrate &amp; Games.</li>
+              <li><strong>Flexible Ansicht:</strong> Gegner-Lane-Tabs, Echtzeit-Suche, adaptiver Min-Games-Filter sowie Umschalter zwischen <em>Split-</em> und <em>Common</em>-Ansicht.</li>
+              <li><strong>Direkt-Navigation:</strong> Ein Klick auf einen Matchup-Champion springt direkt zu dessen Item-WR-, Counter- und Runen-Übersicht.</li>
+            </ul>
+          </article>
+
+          <article class="meta-card accent-gold reveal">
+            <div class="meta-head">
+              <div class="meta-ico">🛠️</div>
+              <div>
+                <span class="meta-tag">3-SPALTEN BUILD STUDIO</span>
+                <h3>Item-Editor, Drag &amp; Drop &amp; WR-Fenster</h3>
+              </div>
+            </div>
+            <p class="meta-desc">
+              Erstelle eigene Item-Sets mit Live-Champion-Winrates, ziehe Items einfach per Drag &amp; Drop in Blöcke und exportiere sie mit einem Klick in deinen Client.
+            </p>
+            <div class="meta-tags">
+              <span class="mtag mtag-gold">Drag &amp; Drop</span>
+              <span class="mtag mtag-green">LCU Item-Set Export</span>
+              <span class="mtag mtag-cyan">WR-Begleitfenster</span>
+            </div>
+            <ul class="feat-list">
+              <li><strong>3-Spalten-Workflow:</strong> Shop-Browser (Suche, Kategorien, Live-Champ-WR-Sortierung), Custom Block-Builder (<code>Fill from Lolalytics</code>) &amp; Item-Inspektor mit Data-Dragon-Beschreibung und klickbarem Rezept-/Upgrade-Baum.</li>
+              <li><strong>Volles Drag &amp; Drop:</strong> Items per Maus vom Shop in Blöcke ziehen, innerhalb eines Blocks umsortieren oder zwischen Blöcken verschieben.</li>
+              <li><strong>Separates WR-Fenster:</strong> Begleitendes <code>Item-WR Popup</code> öffnet sich automatisch neben dem Editor — inkl. 1-Klick <code>+</code> Übernahme.</li>
+              <li><strong>Export &amp; Live-Override:</strong> 1-Klick Export in den League Client (<code>/lol-item-sets</code>) sowie optionaler Override für den <em>In-Game Build Advisor</em>.</li>
+            </ul>
+          </article>
+
+          <article class="meta-card accent-cyan reveal">
+            <div class="meta-head">
+              <div class="meta-ico">⚡</div>
+              <div>
+                <span class="meta-tag">PER-RUNE STATISTICS</span>
+                <h3>Interaktiver Runen-Editor</h3>
+              </div>
+            </div>
+            <p class="meta-desc">
+              Alle 5 Runenbäume mit offiziellen Data-Dragon-Icons, Tooltips und echten Lolalytics-Winrates für jede einzelne Rune — direkt speicherbar und importierbar.
+            </p>
+            <div class="meta-tags">
+              <span class="mtag mtag-cyan">5 Runenbäume</span>
+              <span class="mtag mtag-gold">Live WR/PR pro Rune</span>
+              <span class="mtag mtag-green">1-Klick LCU Import</span>
+            </div>
+            <ul class="feat-list">
+              <li><strong>Primary &amp; Secondary WR/PR:</strong> Live-Statistiken für jede einzelne Rune direkt im Baum — keine Blindpicks mehr bei Matchup-Anpassungen.</li>
+              <li><strong>Automatische Regelprüfung:</strong> Erzwingt automatisch die korrekte 2-aus-2-Reihen-Regel im Secondary-Tree inkl. interaktiver 3×3 Stat-Shard-Matrix.</li>
+              <li><strong>Eigene Runenseiten:</strong> Speichere beliebig viele Custom-Pages lokal pro Champion und importiere sie mit 1 Klick in den League Client.</li>
+            </ul>
+          </article>
         </div>
       </div>
     </section>
@@ -136,73 +242,120 @@
     <section id="features" class="section section-alt">
       <div class="container">
         <div class="section-head reveal">
-          <span class="section-tag">ALLE FEATURES</span>
-          <h2>Von der Champ Select bis zur Post-Game-Analyse</h2>
-          <p>Jede Spielphase schaltet automatisch um — Lobby-Infos verschwinden beim Spielstart sofort.</p>
+          <span class="section-tag">ALLE FEATURES IM ÜBERBLICK</span>
+          <h2>Jede Spielphase, jedes Tool — komplett in einer App</h2>
+          <p>Von der Champ Select über Live In-Game &amp; Jungle-Tracking bis zu Ward-Analyse und Multi-Account-Archiv — alles schaltet automatisch um.</p>
         </div>
 
         <div class="phase-grid">
-          <!-- Phase 1: Lobby & Champ Select -->
+          <!-- 01 -->
           <article class="phase-card reveal">
             <div class="phase-head">
               <span class="phase-num">01</span>
               <div>
                 <span class="phase-label">LOBBY &amp; CHAMP SELECT</span>
-                <h3>Scouting, Draft &amp; Runen</h3>
+                <h3>Scouting &amp; Auto-AI Coach</h3>
               </div>
             </div>
             <ul class="feat-list">
-              <li><strong>Team Scouting:</strong> Ranks, LP, Winrates, KDA der letzten Spiele sowie Tags wie <em>OTP</em>, <em>Hot Streak</em>, <em>Cold Streak</em> oder <em>Vision King</em>.</li>
-              <li><strong>Draft Advisor:</strong> Top 3 Counter- und Top 3 Synergy-Picks mit Fit-Score, Schadensprofil, Team-Warnungen &amp; Rollen-Umschalter.</li>
-              <li><strong>1-Klick Runen &amp; Spells:</strong> Passende Runenseite, Summoner Spells, Skill-Order &amp; Ban-Empfehlungen direkt in den League Client importieren.</li>
-              <li><strong>On-Demand AI Coach:</strong> Auf Klick <em>AI Picks &amp; Synergy</em> oder <em>Counter-Runen</em> (Google Gemini, OpenAI oder 100 % lokales Ollama) — inkl. direktem Runen-Import.</li>
+              <li><strong>Team Scouting (2. Bildschirm):</strong> Ranks, LP, Winrate-Balken, KDA sowie Tags wie <em>OTP</em>, <em>Hot Streak</em>, <em>Cold Streak</em> oder <em>Vision King</em>.</li>
+              <li><strong>Auto AI Draft Coach:</strong> Startet in der Lobby vollautomatisch ohne Klick — liefert Counter-/Synergy-Picks &amp; Anti-Counter-Runen (Gemini, OpenAI oder lokales Ollama).</li>
+              <li><strong>Draft Advisor &amp; Rollen-Switch:</strong> Top 3 Counter- &amp; Synergy-Picks mit Fit-Score, Schadensprofil, Team-Warnungen &amp; Ban-Empfehlungen.</li>
+              <li><strong>1-Klick Import:</strong> Passende Runenseite &amp; Summoner Spells direkt in den League Client schreiben — Lobby-Infos verschwinden bei Spielstart automatisch.</li>
             </ul>
           </article>
 
-          <!-- Phase 2: In-Game -->
+          <!-- 02 -->
           <article class="phase-card featured reveal">
             <div class="phase-head">
               <span class="phase-num">02</span>
               <div>
-                <span class="phase-label">LIVE IN-GAME (PORT 2999)</span>
-                <h3>2. Bildschirm &amp; Clickpad</h3>
+                <span class="phase-label">LIVE BUILD INTELLIGENCE</span>
+                <h3>Smart In-Game Build Advisor</h3>
               </div>
             </div>
             <ul class="feat-list">
-              <li><strong>Summoner Spell Tracking:</strong> Ingame <code>TAB</code> + Klick auf gegnerischen Spell (Apple Vision OCR) oder Klick im separaten, frei skalierbaren <strong>In-Game Clickpad</strong> — mit nativem Swift-Refocus ohne Raustabben.</li>
-              <li><strong>Riot-sicheres Auto-Copy:</strong> Kopiert aktive Cooldowns mit In-Game-Timestamp automatisch in die Zwischenablage (im Chat einfach <code>Enter → ⌘V → Enter</code>).</li>
-              <li><strong>Smart Build Advisor:</strong> Direkt unter den Summoner-Timern — Gegner AD/AP-Split, Threat-Alerts, 6+1 Inventar, Recall-Gold-Check &amp; nächste Items/Komponenten.</li>
-              <li><strong>Objective Ward-Base Notifier:</strong> Warnt 90s vor Dragon, Voidgrubs, Herald &amp; Baron mit Gold-/Control-Ward-Check, 3 Ward-Spots &amp; optionalem Signalton.</li>
-              <li><strong>OLED Burn-in Schutz:</strong> Sanftes automatisches Pixel-Shift auf 2. Bildschirm &amp; Clickpad.</li>
+              <li><strong>Lolalytics Core-First Builds:</strong> Priorisiert automatisch echte Core-Items (inkl. Offline-Cache) und unterstützt deine eigenen <em>Item-Editor</em>-Overrides.</li>
+              <li><strong>Gegner AD/AP-Split &amp; Threats:</strong> Live-Schadensverteilung mit Fed-Threat-Warnungen — Situational-Items werden erst sinnvoll nach deinen Core-Spikes empfohlen.</li>
+              <li><strong>6+1 Inventar &amp; Recall-Check:</strong> Zeigt dein aktuelles Inventar inkl. Trinket-Slot und meldet sofort kaufbare Voll-Items oder nächste Teil-Komponenten.</li>
+              <li><strong>Build-Source-Badge:</strong> Immer transparent sichtbar, ob der Build aus Lolalytics Live, dem lokalen Cache oder deinem Custom-Set stammt.</li>
             </ul>
           </article>
 
-          <!-- Phase 3: Post-Game & Accounts Hub -->
+          <!-- 03 -->
           <article class="phase-card reveal">
             <div class="phase-head">
               <span class="phase-num">03</span>
               <div>
-                <span class="phase-label">POST-GAME &amp; ACCOUNTS HUB</span>
-                <h3>Ward-Analyse &amp; Archiv</h3>
+                <span class="phase-label">SUMMONER TRACKING &amp; UI</span>
+                <h3>Clickpad, OCR &amp; Topbar</h3>
               </div>
             </div>
             <ul class="feat-list">
-              <li><strong>Interaktive Ward-Analyse:</strong> Jeder einzelne Ward auf der Summoner's-Rift-Minimap mit Score, Feedback &amp; gestricheltem Pfeil zum <em>★ Besseren Spot</em> (optionales Match-V5-Timeline-Upgrade).</li>
-              <li><strong>Multi-Account-Archiv:</strong> Mehrere Accounts dauerhaft lokal speichern — Solo/Duo &amp; Flex getrennt, Filter nach Season, Jahr, Monat, Rolle &amp; Champion.</li>
-              <li><strong>Langzeit-Analytics:</strong> Rollenverteilung (%), LP-Verlauf, Stack-Pace-Benchmarks (z. B. Senna/Smolder/Nasus), Duo-Synergie sowie CSV- &amp; JSON-Backup.</li>
-              <li><strong>Native Replays &amp; Ranked AI:</strong> Lädt echte Riot <code>.rofl</code> Replays (kein Recording). AI-Analysen sind strikt auf <em>Ranked Solo/Duo &amp; Flex</em> begrenzt.</li>
+              <li><strong>TAB-Klick + In-Game Clickpad:</strong> Gegner-Spells per <code>TAB</code> + Klick (Apple Vision OCR) oder im separaten, frei skalierbaren <strong>Clickpad</strong> tracken — erscheint automatisch beim Spielstart.</li>
+              <li><strong>Anti-Tab-Out unter macOS:</strong> Nativer Swift-Refocus-Helper (<code>poromac-focus-lol</code>) verhindert versehentliches Raustabben im Borderless-Modus.</li>
+              <li><strong>Riot-sicheres Auto-Copy:</strong> Kopiert aktive Cooldowns mit In-Game-Timestamp in die Zwischenablage (<code>Enter → ⌘V → Enter</code>).</li>
+              <li><strong>Klassische Monitor-1-Topbar:</strong> Schnellzugriff auf alle Fenster — blendet sich im Borderless-Match automatisch sauber aus.</li>
+            </ul>
+          </article>
+
+          <!-- 04 -->
+          <article class="phase-card reveal">
+            <div class="phase-head">
+              <span class="phase-num">04</span>
+              <div>
+                <span class="phase-label">JUNGLE &amp; OBJECTIVES</span>
+                <h3>Gank-Timer &amp; Ward-Notifier</h3>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li><strong>Leashless Jungle Gank-Timer:</strong> Berechnet Season-2026 3-Camp- &amp; Full-Clear-Gankfenster ohne Leash — inkl. gegnerischem Spot-Tracking.</li>
+              <li><strong>Epic Objective &amp; Buff-Timer:</strong> Live-Respawns für Dragon, Voidgrubs, Herald &amp; Baron sowie Blue-/Red-Buffs und Jungle-Camps.</li>
+              <li><strong>90s Objective Ward-Base Notifier:</strong> Warnt rechtzeitig vor jedem Objective mit Gold-/Control-Ward-Check, 3 Top-Ward-Spots &amp; optionalem Signalton.</li>
+            </ul>
+          </article>
+
+          <!-- 05 -->
+          <article class="phase-card reveal">
+            <div class="phase-head">
+              <span class="phase-num">05</span>
+              <div>
+                <span class="phase-label">POST-GAME &amp; COACHING</span>
+                <h3>Ward-Analyse, AI &amp; Replays</h3>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li><strong>Interaktive Ward-Analyse:</strong> Jeder Ward auf der Summoner’s-Rift-Minimap mit Score, Feedback &amp; gestricheltem Pfeil zum <em>★ Besseren Spot</em> (optionales Match-V5-Timeline-Upgrade).</li>
+              <li><strong>Einzelspiel- &amp; Karriere-AI:</strong> Stärken, Fehler &amp; konkreter Climb-Plan — strikt begrenzt auf <em>Ranked Solo/Duo &amp; Flex</em> mit präziser Support-vs.-ADC-Erkennung.</li>
+              <li><strong>Native <code>.rofl</code> Replays:</strong> Lädt echte Riot-Replays direkt über LCU ohne externes Recording — inklusive Key-Moment-Sprüngen.</li>
+            </ul>
+          </article>
+
+          <!-- 06 -->
+          <article class="phase-card reveal">
+            <div class="phase-head">
+              <span class="phase-num">06</span>
+              <div>
+                <span class="phase-label">ACCOUNTS, ANALYTICS &amp; OLED</span>
+                <h3>Archiv, English UI &amp; Releases</h3>
+              </div>
+            </div>
+            <ul class="feat-list">
+              <li><strong>Multi-Account-Archiv:</strong> Automatischer Sync beim App-Start, Solo/Duo &amp; Flex getrennt sowie dauerhafte lokale Historie mit Filter nach Season, Jahr, Monat, Rolle &amp; Champion.</li>
+              <li><strong>Langzeit-Analytics:</strong> Rollenverteilung (%), LP-Verlauf, Stack-Pace-Benchmarks (z. B. Senna, Smolder, Nasus, Veigar), Duo-Synergie sowie CSV- &amp; JSON-Backup.</li>
+              <li><strong>OLED-Schutz &amp; Sprache:</strong> Sanftes automatisches Pixel-Shift auf 2. Bildschirm &amp; Clickpad, komplett englische App-Oberfläche sowie automatische GitHub-Releases für macOS &amp; Windows.</li>
             </ul>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Highlight: Live Macro Coach & Wave Timer -->
+    <!-- Highlight: Live Macro Coach & Timers -->
     <section id="macro" class="section">
       <div class="container">
         <div class="section-head reveal">
           <span class="section-tag">HIGH-ELO MAKRO-HILFEN</span>
-          <h2>Die 4 größten LP-Hebel — automatisch live berechnet</h2>
+          <h2>Die 6 größten LP-Hebel — automatisch live berechnet</h2>
           <p>Alle Berechnungen laufen lokal und in Echtzeit aus Riots offizieller Live Client Data API (Port 2999).</p>
         </div>
 
@@ -220,12 +373,22 @@
           <div class="macro-card reveal">
             <div class="macro-ico">⚠️</div>
             <h3>Gegner Power-Spike-Notifier</h3>
-            <p>Erkennt <strong>Lv.-6-Spikes</strong> (inkl. globaler/starker Ults wie Nocturne, Shen, Karthus, Nautilus), fertige <strong>Core-Items</strong> mit Item-Differenz (<code>+1 Item</code>) sowie <strong>Zhonya's, GA, QSS, Banshee's &amp; Anti-Heal</strong>.</p>
+            <p>Erkennt <strong>Lv.-6-Spikes</strong> (inkl. globaler/starker Ults wie Nocturne, Shen, Karthus, Nautilus), fertige <strong>Core-Items</strong> mit Item-Differenz (<code>+1 Item</code>) sowie <strong>Zhonya’s, GA, QSS, Banshee’s &amp; Anti-Heal</strong>.</p>
           </div>
           <div class="macro-card reveal">
             <div class="macro-ico">🌊</div>
-            <h3>Season-2026-Wave &amp; Roam-Fenster</h3>
+            <h3>Season-2026 Wave &amp; Roam-Fenster</h3>
             <p>Kalibriert über <code>MinionsSpawning</code> (0:30), Mid (24s) vs. Side (32s), Live-<code>moveSpeed</code> &amp; permanenten <strong>Homeguard / Homeguard+</strong> ab 14:00. Zeigt exakte <strong>Recall- &amp; Roam-/Deep-Ward-Fenster</strong> für Support &amp; Mid.</p>
+          </div>
+          <div class="macro-card reveal">
+            <div class="macro-ico">🌲</div>
+            <h3>Leashless Jungle Gank-Timer</h3>
+            <p>Berechnet realistische <strong>3-Camp- &amp; Full-Clear-Gankfenster</strong> ohne Leash für das Season-2026-Tempo — kombiniert mit Live-Spot-Tracking sowie Blue-/Red-Buff- &amp; Camp-Respawns.</p>
+          </div>
+          <div class="macro-card reveal">
+            <div class="macro-ico">👁️</div>
+            <h3>90s Objective Ward-Base Notifier</h3>
+            <p>Gibt <strong>90 Sekunden</strong> vor Dragon, Voidgrubs, Herald &amp; Baron den rechtzeitigen Recall-Call aus — inkl. Gold-/Control-Ward-Check, 3 optimalen Ward-Spots und optionalem Signalton.</p>
           </div>
         </div>
       </div>
@@ -251,7 +414,7 @@
           <div class="comp-right">
             <div class="comp-note">
               <strong>Was ist mit dem optionalen Riot API Key?</strong>
-              <p>Für das Live-Dashboard, Scouting &amp; Macro-Coach brauchst du <strong>keinen</strong> Key. Nur für die nachträgliche <em>Match-V5 Ward-Position-Timeline</em> (weil der lokale Client einzelne <code>WARD_PLACED</code>-Events kürzt) kannst du optional deinen eigenen Key im Hub speichern.</p>
+              <p>Für das Live-Dashboard, Scouting, Meta Explorer &amp; Macro-Coach brauchst du <strong>keinen</strong> Key. Nur für die nachträgliche <em>Match-V5 Ward-Position-Timeline</em> (weil der lokale Client einzelne <code>WARD_PLACED</code>-Events kürzt) kannst du optional deinen eigenen Key im Hub speichern.</p>
             </div>
             <div class="comp-note">
               <strong>Wie funktioniert das macOS Anti-Tab-Out?</strong>
@@ -297,7 +460,7 @@ npm test
 npm run build:mac</code></pre>
               <button type="button" class="copy-btn" data-copy="buildCode" title="Befehle kopieren">Kopieren</button>
             </div>
-            <small class="hint">Erzeugt <code>dist/PoroMac.app</code> und führt alle 13 Unit-Tests aus.</small>
+            <small class="hint">Erzeugt <code>dist/PoroMac.app</code> und führt alle 21 Unit-Tests aus.</small>
           </div>
         </div>
 

@@ -8,7 +8,7 @@ const SHOTS = [
     bullets: [
       'Objective Ward-Base Notifier mit Gold-/Control-Ward-Check & 3 Top-Spots',
       'Season-2026-Wave-Timer inkl. Homeguard-Rückweg & Roam-Fenster',
-      'Live Macro Coach (Contest vs. Trade, Plates, Soul-Point, Spikes)',
+      'Live Macro Coach (Contest vs. Trade, Plates, Soul-Point, Spikes) + Leashless Jungle Gank-Timer',
       '5 riesige Gegner Summoner Spell Cards mit TAB-Klick Sync & Auto-Copy'
     ]
   },
@@ -17,12 +17,12 @@ const SHOTS = [
     alt: 'PoroMac Smart In-Game Build Advisor & Epic Objectives',
     badge: 'BUILD & OBJECTIVES',
     title: 'Smart Build Advisor & Live Objectives',
-    desc: 'Direkt unter den gegnerischen Summoner Spells zeigt der Build Advisor live den gegnerischen Schadenssplit, Bedrohungen, dein Inventar und die besten nächsten Käufe.',
+    desc: 'Direkt unter den gegnerischen Summoner Spells zeigt der Lolalytics Core-First Build Advisor live den gegnerischen Schadenssplit, Bedrohungen, dein Inventar und die besten nächsten Käufe.',
     bullets: [
-      'Live AD/AP-Schadensverteilung inkl. Fed-Threat- & Armor/MR-Warnungen',
-      '6+1 Inventar-Anzeige inklusive Trinket-Slot',
-      'Sofortiger Kauf-Check: komplettes Item oder nächstes Teil-Item',
-      'Epic Objectives (Dragon / Voidgrubs / Herald / Baron) + Buff-Timer'
+      'Lolalytics Core-First Builds (Offline-Cache für 170+ Champs) + optionaler Item-Editor-Override',
+      'Live AD/AP-Schadensverteilung inkl. Fed-Threat- & erst nach Core-Spikes priorisierten Situational-Items',
+      '6+1 Inventar-Anzeige inklusive Trinket-Slot & sofortiger Kauf-Check für Voll-Items/Komponenten',
+      'Epic Objectives (Dragon / Voidgrubs / Herald / Baron) + Leashless Jungle Gank- & Buff-Timer'
     ]
   },
   {
@@ -35,7 +35,7 @@ const SHOTS = [
       'Team-Scouting mit Rank, LP, Winrate-Balken, KDA & Porofessor-Tags',
       'Draft Advisor: Top 3 Counter- & Top 3 Synergy-Picks mit Rollen-Switch',
       '1-Klick Import für Runenseite, Summoner Spells & Ban-Empfehlungen',
-      'On-Demand AI Picks & Anti-Counter-Runen (Gemini / OpenAI / Ollama)'
+      'Automatischer AI Draft Coach — startet in der Lobby ohne Klick (Gemini / OpenAI / Ollama)'
     ]
   },
   {
@@ -71,10 +71,10 @@ const SHOTS = [
     title: 'Accounts Hub & Langzeit-Archiv',
     desc: 'Verwalte beliebig viele Accounts dauerhaft lokal — getrennt nach Ranked Solo/Duo & Flex mit Rollenverteilung, LP-Kurve und Stack-Benchmarks.',
     bullets: [
-      'Automatische Synchronisation & dauerhaftes Offline-Match-Archiv',
+      'Automatischer Sync beim App-Start & dauerhaftes Offline-Match-Archiv',
       'Rollenverteilung (%) & Filter nach Season, Jahr, Monat und Champion',
       'LP-Verlauf, Session-Delta, Stack-Pace-Benchmarks & Duo-Synergie',
-      'CSV- & JSON-Backup sowie On-Demand Ranked AI-Profil-Analyse'
+      'CSV- & JSON-Backup sowie Ranked-only Einzelspiel- & Karriere-AI-Analyse'
     ]
   }
 ];
