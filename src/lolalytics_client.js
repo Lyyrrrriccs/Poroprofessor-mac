@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const AUTO_SYNC_INTERVAL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const FAILURE_RETRY_MS = 60 * 1000; // 1 minute backoff after fetch error
 const FETCH_TIMEOUT_MS = 6500;
 const DEFAULT_ELO_TIER = 'emerald_plus';
@@ -506,6 +507,7 @@ class LolalyticsClient {
     this._saveTimer = null;
     this._dirty = false;
     this.lastFullSyncAt = 0;
+    this.lastSyncByElo = {};
     this._syncToken = 0;
     this.syncState = {
       running: false,
@@ -537,6 +539,14 @@ class LolalyticsClient {
       if (!json || typeof json !== 'object') return 0;
       if (Number.isFinite(Number(json.lastFullSyncAt)) && Number(json.lastFullSyncAt) > this.lastFullSyncAt) {
         this.lastFullSyncAt = Number(json.lastFullSyncAt);
+      }
+      if (json.lastSyncByElo && typeof json.lastSyncByElo === 'object') {
+        for (const [eloKey, ts] of Object.entries(json.lastSyncByElo)) {
+          const numTs = Number(ts);
+          if (Number.isFinite(numTs) && numTs > (Number(this.lastSyncByElo[eloKey]) || 0)) {
+            this.lastSyncByElo[eloKey] = numTs;
+          }
+        }
       }
       const builds = json.builds && typeof json.builds === 'object' ? json.builds : {};
       let count = 0;
@@ -582,6 +592,7 @@ class LolalyticsClient {
         version: 1,
         updatedAt: Date.now(),
         lastFullSyncAt: this.lastFullSyncAt,
+        lastSyncByElo: this.lastSyncByElo,
         builds: Object.fromEntries(this.cache.entries())
       };
       const tmpPath = `${this.storagePath}.tmp`;
@@ -698,11 +709,29 @@ class LolalyticsClient {
     return p;
   }
 
+  getLastSyncForElo(eloTier = DEFAULT_ELO_TIER) {
+    const elo = normalizeEloTier(eloTier);
+    const ts = Number(this.lastSyncByElo[elo]) || 0;
+    if (ts > 0) return ts;
+    return elo === DEFAULT_ELO_TIER ? this.lastFullSyncAt : 0;
+  }
+
+  isEloSyncDue(eloTier = DEFAULT_ELO_TIER, intervalMs = AUTO_SYNC_INTERVAL_MS) {
+    return Date.now() - this.getLastSyncForElo(eloTier) >= intervalMs;
+  }
+
+  getCachedEloTiers() {
+    const tiers = Object.keys(this.lastSyncByElo).filter((k) => Number(this.lastSyncByElo[k]) > 0);
+    return tiers.length > 0 ? tiers : [DEFAULT_ELO_TIER];
+  }
+
   getSyncStatus() {
     return {
       ...this.syncState,
       cachedCount: this.cache.size,
       lastFullSyncAt: this.lastFullSyncAt,
+      lastSyncByElo: { ...this.lastSyncByElo },
+      autoSyncIntervalMs: AUTO_SYNC_INTERVAL_MS,
       storagePath: this.storagePath
     };
   }
@@ -792,7 +821,10 @@ class LolalyticsClient {
       if (myToken === this._syncToken) {
         this.syncState.running = false;
         this.syncState.finishedAt = Date.now();
-        this.lastFullSyncAt = this.syncState.finishedAt;
+        if (this.syncState.updated > 0) {
+          this.lastSyncByElo[elo] = this.syncState.finishedAt;
+          this.lastFullSyncAt = this.syncState.finishedAt;
+        }
         this.saveNow();
         if (typeof onProgress === 'function') {
           try {
@@ -815,5 +847,6 @@ module.exports = {
   normalizeEloTier,
   DEFAULT_ELO_TIER,
   VALID_ELO_TIERS,
-  CACHE_TTL_MS
+  CACHE_TTL_MS,
+  AUTO_SYNC_INTERVAL_MS
 };

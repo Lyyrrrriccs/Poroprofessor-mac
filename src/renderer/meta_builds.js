@@ -146,6 +146,16 @@ function fmtPct(v, digits = 1) {
   return `${Number(v).toFixed(digits)}%`;
 }
 
+function fmtAge(ts) {
+  const t = Number(ts) || 0;
+  if (!t) return '';
+  const diffMin = Math.max(0, Math.floor((Date.now() - t) / 60000));
+  if (diffMin < 1) return 'gerade eben';
+  if (diffMin < 60) return `vor ${diffMin}m`;
+  const diffH = Math.floor(diffMin / 60);
+  return `vor ${diffH}h`;
+}
+
 function updateSyncBadge(status) {
   if (!status) return;
   state.syncStatus = status;
@@ -157,11 +167,16 @@ function updateSyncBadge(status) {
   if (status.running) {
     pill.textContent = `🔄 Sync ${eloLbl} ${status.completed}/${status.total}`;
     pill.className = 'meta-pill sync running';
+    pill.title = 'Synchronisiere Stats von Lolalytics...';
     if (btn) btn.disabled = true;
   } else {
     const count = state.champions.filter((c) => c.winrate !== null).length || status.cachedCount || 0;
-    pill.textContent = `💾 ${count} Champs (${ELO_LABELS[state.eloTier] || 'Emerald+'})`;
+    const lastTs = Number(status.lastSyncByElo?.[state.eloTier]) || Number(status.lastFullSyncAt) || 0;
+    const ageTxt = fmtAge(lastTs);
+    pill.textContent = `💾 ${count} Champs (${ELO_LABELS[state.eloTier] || 'Emerald+'})${ageTxt ? ` • ${ageTxt}` : ''}`;
     pill.className = 'meta-pill sync ok';
+    const timeStr = lastTs ? new Date(lastTs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '—';
+    pill.title = `Lokal gespeichert • Auto-Sync bei Neustart & alle 12h (Letzter Sync: ${timeStr})`;
     if (btn) btn.disabled = false;
   }
 }
@@ -788,7 +803,7 @@ function wireEvents() {
     }
 
     const detailPromise = state.selectedChampName
-      ? selectChampion(state.selectedChampName, state.selectedLanePos || '', { forceRefresh: true })
+      ? selectChampion(state.selectedChampName, state.selectedLanePos || '', { forceRefresh: false })
       : Promise.resolve();
 
     const overviewPromise = (async () => {

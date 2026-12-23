@@ -11,7 +11,7 @@ const wardAnalyzer = require('./ward_analyzer');
 const objectiveNotifier = require('./objective_notifier');
 const waveTimer = require('./wave_timer');
 const macroCoach = require('./macro_coach');
-const { LolalyticsClient, toChampionSlug, DEFAULT_ELO_TIER, normalizeEloTier } = require('./lolalytics_client');
+const { LolalyticsClient, toChampionSlug, DEFAULT_ELO_TIER, normalizeEloTier, AUTO_SYNC_INTERVAL_MS } = require('./lolalytics_client');
 
 const httpsAgent = new https.Agent({
   rejectUnauthorized: false
@@ -137,6 +137,8 @@ class LcuConnector {
     return {
       eloTier: elo,
       cachedForEloCount,
+      lastSyncAt: this.lolalytics.getLastSyncForElo(elo),
+      syncDue: this.lolalytics.isEloSyncDue(elo, AUTO_SYNC_INTERVAL_MS),
       ddragonVersion: this.latestDDragonVersion,
       syncStatus: this.lolalytics.getSyncStatus(),
       champions,
@@ -161,7 +163,8 @@ class LcuConnector {
     const exact = key ? this.lolalytics.cache.get(key) : null;
     let build = null;
 
-    if (forceRefresh || !exact || !exact.itemStats || !exact.matchupStats) {
+    const isStale12h = exact ? (Date.now() - (Number(exact.fetchedAt) || 0) >= AUTO_SYNC_INTERVAL_MS) : true;
+    if (forceRefresh || !exact || !exact.itemStats || !exact.matchupStats || isStale12h) {
       build = await this.lolalytics.fetchBuild(name, position, { forceRefresh: true, eloTier: elo });
     } else {
       build = exact;

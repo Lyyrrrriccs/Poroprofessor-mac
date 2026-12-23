@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell, clipboard, desktopCapturer } = require('electron');
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, dialog, shell, clipboard, desktopCapturer, powerMonitor } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -7,7 +7,7 @@ const { LcuConnector } = require('./lcu_connector');
 const { AccountStore } = require('./account_store');
 const { AiCoach } = require('./ai_coach');
 const { ChatPingWatcher } = require('./chat_ping_watcher');
-const { normalizeEloTier } = require('./lolalytics_client');
+const { normalizeEloTier, AUTO_SYNC_INTERVAL_MS } = require('./lolalytics_client');
 const stackTracker = require('./stack_tracker');
 const analyticsEngine = require('./analytics_engine');
 
@@ -2044,21 +2044,25 @@ app.whenReady().then(() => {
     const saved = accountStore.saveSettings({ lolalyticsElo: normalizedElo });
     const selectedElo = normalizeEloTier(saved?.lolalyticsElo || normalizedElo);
     const overview = await connector.getLolalyticsOverviewData(selectedElo);
-    const syncPayload = {
-      ...overview.syncStatus,
-      running: true,
-      eloTier: selectedElo
-    };
-    broadcastLolalyticsSyncProgress(syncPayload);
-    connector.syncAllLolalyticsBuilds({
-      eloTier: selectedElo,
-      forceRefresh: true,
-      onProgress: broadcastLolalyticsSyncProgress
-    }).catch(() => {});
-    return {
-      ...overview,
-      syncStatus: syncPayload
-    };
+    const needsSync = overview.syncDue || overview.cachedForEloCount < Math.max(10, overview.champions.length - 10);
+    if (needsSync) {
+      const syncPayload = {
+        ...overview.syncStatus,
+        running: true,
+        eloTier: selectedElo
+      };
+      broadcastLolalyticsSyncProgress(syncPayload);
+      connector.syncAllLolalyticsBuilds({
+        eloTier: selectedElo,
+        forceRefresh: overview.syncDue,
+        onProgress: broadcastLolalyticsSyncProgress
+      }).catch(() => {});
+      return {
+        ...overview,
+        syncStatus: syncPayload
+      };
+    }
+    return overview;
   });
 
   ipcMain.handle('meta-refresh-all', async (_event, { eloTier } = {}) => {
@@ -2092,14 +2096,36 @@ app.whenReady().then(() => {
     syncAllAccountsInBackground('startup').catch(() => {});
   }, 2000);
 
-  // Automatically refresh ALL champion builds from Lolalytics on every app restart!
-  setTimeout(() => {
+  const runScheduledStatsSync = (reason = 'periodic-12h') => {
+    const elo = getSelectedLolalyticsElo();
+    const due = reason === 'startup' || connector.lolalytics.isEloSyncDue(elo, AUTO_SYNC_INTERVAL_MS);
+    if (!due) return;
     connector.syncAllLolalyticsBuilds({
       forceRefresh: true,
-      eloTier: getSelectedLolalyticsElo(),
+      eloTier: elo,
       onProgress: broadcastLolalyticsSyncProgress
     }).catch(() => {});
+    if (reason !== 'startup') {
+      syncAllAccountsInBackground(reason).catch(() => {});
+    }
+  };
+
+  // Automatically refresh ALL champion builds from Lolalytics on every app restart!
+  setTimeout(() => {
+    runScheduledStatsSync('startup');
   }, 3000);
+
+  // Check every 30 minutes whether the 12h auto-sync window has elapsed
+  setInterval(() => {
+    runScheduledStatsSync('periodic-12h');
+  }, 30 * 60 * 1000);
+
+  // Also check after macOS/Windows wakes from sleep
+  try {
+    powerMonitor.on('resume', () => {
+      setTimeout(() => runScheduledStatsSync('wake-12h'), 5000);
+    });
+  } catch (_e) {}
 });
 
 app.on('will-quit', () => {

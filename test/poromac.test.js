@@ -1567,6 +1567,16 @@ test('lolalytics_client: Elo tier URLs and isolated per-Elo disk caching', async
     s1.saveSettings({ lolalyticsElo: 'silver' });
     const s2 = new AccountStore(dir);
     assert.equal(s2.getSettings().lolalyticsElo, 'silver');
+
+    // 12h auto-sync schedule & persisted per-Elo lastSyncByElo tracking
+    assert.equal(lolalyticsClient.AUTO_SYNC_INTERVAL_MS, 12 * 60 * 60 * 1000);
+    await c1.syncAllChampions(['Wukong'], { forceRefresh: true, eloTier: 'silver', concurrency: 1, delayMs: 0 });
+    assert.equal(c1.isEloSyncDue('silver'), false);
+    const c3 = new lolalyticsClient.LolalyticsClient({ storageDir: dir });
+    assert.equal(c3.isEloSyncDue('silver'), false);
+    assert.ok(c3.getLastSyncForElo('silver') > 0);
+    c3.lastSyncByElo.silver = Date.now() - lolalyticsClient.AUTO_SYNC_INTERVAL_MS - 1000;
+    assert.equal(c3.isEloSyncDue('silver'), true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
