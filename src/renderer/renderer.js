@@ -210,8 +210,15 @@ function applySettingsToOverlay(settings) {
   if (hkO) hkO.textContent = `${formatAccelShort(hudSettings.hotkeys.toggleOverlay)} On/Off`;
   const hkL = document.getElementById('lockPill');
   if (hkL) {
-    const curTxt = lockStatus?.textContent || 'OFF';
-    hkL.innerHTML = `${formatAccelShort(hudSettings.hotkeys.toggleClickThrough)} Click-Through: <strong id="lockStatus">${curTxt}</strong>`;
+    const existingStatus = document.getElementById('lockStatus');
+    const curTxt = existingStatus?.textContent || 'OFF';
+    const strong = existingStatus || document.createElement('strong');
+    strong.id = 'lockStatus';
+    strong.textContent = curTxt;
+    hkL.replaceChildren(
+      document.createTextNode(`${formatAccelShort(hudSettings.hotkeys.toggleClickThrough)} Click-Through: `),
+      strong
+    );
   }
 }
 

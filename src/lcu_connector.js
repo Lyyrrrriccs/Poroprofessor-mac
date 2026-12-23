@@ -13,9 +13,20 @@ const waveTimer = require('./wave_timer');
 const macroCoach = require('./macro_coach');
 const { LolalyticsClient, toChampionSlug, DEFAULT_ELO_TIER, normalizeEloTier, DEFAULT_REGION, normalizeRegion, AUTO_SYNC_INTERVAL_MS } = require('./lolalytics_client');
 
-const httpsAgent = new https.Agent({
-  rejectUnauthorized: false
+const RIOT_CA_PATH = path.join(__dirname, '..', 'assets', 'riotgames.pem');
+const riotCaCert = fs.existsSync(RIOT_CA_PATH) ? fs.readFileSync(RIOT_CA_PATH) : undefined;
+const riotLocalAgent = new https.Agent({
+  ca: riotCaCert
 });
+
+function isLocalRiotUrl(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost');
+  } catch (_e) {
+    return false;
+  }
+}
 
 class LcuConnector {
   constructor() {
@@ -364,7 +375,10 @@ class LcuConnector {
         headers['Content-Length'] = Buffer.byteLength(payload);
       }
 
-      const reqOptions = { ...options, headers, agent: httpsAgent, timeout: options.timeout || 10000 };
+      const reqOptions = { ...options, headers, timeout: options.timeout || 10000 };
+      if (isLocalRiotUrl(url)) {
+        reqOptions.agent = riotLocalAgent;
+      }
       const req = https.request(
         url,
         reqOptions,
@@ -3365,5 +3379,8 @@ class LcuConnector {
   }
 
 }
+
+LcuConnector.isLocalRiotUrl = isLocalRiotUrl;
+LcuConnector.riotLocalAgent = riotLocalAgent;
 
 module.exports = { LcuConnector };

@@ -1777,3 +1777,26 @@ test('Rune Editor: Lolalytics runeStats parsing (primary & secondary) and Accoun
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Security: Riot root CA pinned only for local URLs and no DOM-XSS innerHTML in lockPill', () => {
+  const { LcuConnector } = require('../src/lcu_connector');
+  const pemPath = path.join(__dirname, '..', 'assets', 'riotgames.pem');
+  assert.ok(fs.existsSync(pemPath), 'assets/riotgames.pem must exist');
+  const pem = fs.readFileSync(pemPath, 'utf8');
+  assert.ok(pem.includes('-----BEGIN CERTIFICATE-----'));
+  assert.ok(pem.includes('-----END CERTIFICATE-----'));
+
+  assert.equal(LcuConnector.isLocalRiotUrl('https://127.0.0.1:2999/liveclientdata/allgamedata'), true);
+  assert.equal(LcuConnector.isLocalRiotUrl('https://127.0.0.1:51234/lol-summoner/v1/current-summoner'), true);
+  assert.equal(LcuConnector.isLocalRiotUrl('https://ddragon.leagueoflegends.com/api/versions.json'), false);
+  assert.equal(LcuConnector.isLocalRiotUrl('https://europe.api.riotgames.com/lol/match/v5/matches/1'), false);
+
+  assert.notEqual(LcuConnector.riotLocalAgent.options.rejectUnauthorized, false);
+  assert.ok(LcuConnector.riotLocalAgent.options.ca, 'riotLocalAgent must pin Riot root CA');
+
+  const lcuSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'lcu_connector.js'), 'utf8');
+  assert.ok(!/rejectUnauthorized\s*:\s*false/.test(lcuSrc), 'src/lcu_connector.js must not disable TLS validation');
+
+  const rendererSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'renderer.js'), 'utf8');
+  assert.ok(!rendererSrc.includes('hkL.innerHTML'), 'src/renderer/renderer.js must not assign hkL.innerHTML');
+});
