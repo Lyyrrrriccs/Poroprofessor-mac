@@ -12,6 +12,16 @@ const path = require('path');
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const FAILURE_RETRY_MS = 60 * 1000; // 1 minute backoff after fetch error
 const FETCH_TIMEOUT_MS = 6500;
+const DEFAULT_ELO_TIER = 'emerald_plus';
+const VALID_ELO_TIERS = new Set([
+  'all', 'iron', 'bronze', 'silver', 'gold', 'platinum', 'emerald', 'diamond',
+  'gold_plus', 'platinum_plus', 'emerald_plus', 'diamond_plus', 'master_plus'
+]);
+
+function normalizeEloTier(eloTier) {
+  const k = String(eloTier || '').trim().toLowerCase();
+  return VALID_ELO_TIERS.has(k) ? k : DEFAULT_ELO_TIER;
+}
 
 const SPECIAL_CHAMP_SLUGS = {
   monkeyking: 'wukong',
@@ -139,11 +149,15 @@ function toLolalyticsLane(position) {
   return LANE_MAP[key] || '';
 }
 
-function buildLolalyticsUrl(championName, position) {
+function buildLolalyticsUrl(championName, position, eloTier = DEFAULT_ELO_TIER) {
   const slug = toChampionSlug(championName);
   if (!slug) return '';
   const lane = toLolalyticsLane(position);
-  return `https://lolalytics.com/lol/${slug}/build/${lane ? `?lane=${lane}` : ''}`;
+  const elo = normalizeEloTier(eloTier);
+  const params = [];
+  if (lane) params.push(`lane=${lane}`);
+  if (elo !== DEFAULT_ELO_TIER) params.push(`tier=${elo}`);
+  return `https://lolalytics.com/lol/${slug}/build/${params.length ? `?${params.join('&')}` : ''}`;
 }
 
 function inferStyleFromPerks(perks = []) {
@@ -175,7 +189,7 @@ function resolveStyleId(lolalyticsPageIndex, perks) {
 /**
  * Safely parses Lolalytics SSR HTML (<script type="qwik/json">) into structured build & rune data.
  */
-function parseLolalyticsHtml(html, { championName = '', position = '' } = {}) {
+function parseLolalyticsHtml(html, { championName = '', position = '', eloTier = DEFAULT_ELO_TIER } = {}) {
   if (typeof html !== 'string' || !html) return null;
   const match = html.match(/<script type="qwik\/json">([\s\S]*?)<\/script>/);
   if (!match) return null;
@@ -399,6 +413,7 @@ function parseLolalyticsHtml(html, { championName = '', position = '' } = {}) {
   return {
     source: 'lolalytics',
     cid,
+    eloTier: normalizeEloTier(eloTier),
     championName,
     patch,
     lane,
@@ -491,8 +506,10 @@ class LolalyticsClient {
     this._saveTimer = null;
     this._dirty = false;
     this.lastFullSyncAt = 0;
+    this._syncToken = 0;
     this.syncState = {
       running: false,
+      eloTier: DEFAULT_ELO_TIER,
       total: 0,
       completed: 0,
       updated: 0,
@@ -581,42 +598,47 @@ class LolalyticsClient {
     return Boolean(entry && Date.now() - (Number(entry.fetchedAt) || 0) <= CACHE_TTL_MS);
   }
 
-  _cacheKey(championName, position) {
+  _cacheKey(championName, position, eloTier = DEFAULT_ELO_TIER) {
     const slug = toChampionSlug(championName);
+    if (!slug) return '';
     const lane = toLolalyticsLane(position) || 'auto';
-    return slug ? `${slug}_${lane}` : '';
+    const elo = normalizeEloTier(eloTier);
+    return elo === DEFAULT_ELO_TIER ? `${slug}_${lane}` : `${slug}_${lane}_${elo}`;
   }
 
-  getCachedBuild(championName, position) {
+  getCachedBuild(championName, position, eloTier = DEFAULT_ELO_TIER) {
     const slug = toChampionSlug(championName);
     if (!slug) return null;
     const lane = toLolalyticsLane(position) || 'auto';
-    const exactKey = `${slug}_${lane}`;
+    const exactKey = this._cacheKey(championName, position, eloTier);
     const exact = this.cache.get(exactKey);
     if (exact) return exact;
     if (lane !== 'auto') {
-      const auto = this.cache.get(`${slug}_auto`);
+      const autoKey = this._cacheKey(championName, '', eloTier);
+      const auto = this.cache.get(autoKey);
       if (auto) return auto;
     }
     return null;
   }
 
-  ensureBuild(championName, position) {
-    const key = this._cacheKey(championName, position);
+  ensureBuild(championName, position, eloTier = DEFAULT_ELO_TIER) {
+    const key = this._cacheKey(championName, position, eloTier);
     if (!key) return;
     const exact = this.cache.get(key);
     if (exact && this.isFresh(exact)) return;
     if (this.inFlight.has(key)) return;
     const lastFail = this.failedAt.get(key) || 0;
     if (lastFail && Date.now() - lastFail < FAILURE_RETRY_MS) return;
-    this.fetchBuild(championName, position, { forceRefresh: Boolean(exact) }).catch(() => {});
+    this.fetchBuild(championName, position, { forceRefresh: Boolean(exact), eloTier }).catch(() => {});
   }
 
-  async fetchBuild(championName, position, { forceRefresh = false } = {}) {
+  async fetchBuild(championName, position, { forceRefresh = false, eloTier = DEFAULT_ELO_TIER } = {}) {
     const slug = toChampionSlug(championName);
     const lane = toLolalyticsLane(position);
-    const key = this._cacheKey(championName, position);
-    const url = buildLolalyticsUrl(championName, position);
+    const elo = normalizeEloTier(eloTier);
+    const key = this._cacheKey(championName, position, elo);
+    const autoKey = this._cacheKey(championName, '', elo);
+    const url = buildLolalyticsUrl(championName, position, elo);
     if (!key || !url) return null;
 
     const exact = this.cache.get(key);
@@ -634,17 +656,17 @@ class LolalyticsClient {
         let usedDefaultUrl = !lane;
         try {
           const html = await this._fetchHtml(url);
-          parsed = parseLolalyticsHtml(html, { championName, position });
+          parsed = parseLolalyticsHtml(html, { championName, position, eloTier: elo });
         } catch (_laneErr) {
           parsed = null;
         }
 
         if ((!parsed || !Array.isArray(parsed.coreIds) || parsed.coreIds.length === 0) && lane) {
-          const defaultUrl = buildLolalyticsUrl(championName, '');
+          const defaultUrl = buildLolalyticsUrl(championName, '', elo);
           if (defaultUrl && defaultUrl !== url) {
             try {
               const fallbackHtml = await this._fetchHtml(defaultUrl);
-              parsed = parseLolalyticsHtml(fallbackHtml, { championName, position: '' });
+              parsed = parseLolalyticsHtml(fallbackHtml, { championName, position: '', eloTier: elo });
               usedDefaultUrl = true;
             } catch (_fallbackErr) {
               parsed = null;
@@ -655,8 +677,8 @@ class LolalyticsClient {
         if (parsed && Array.isArray(parsed.coreIds) && parsed.coreIds.length > 0) {
           this.failedAt.delete(key);
           this.cache.set(key, parsed);
-          if (usedDefaultUrl && slug) {
-            this.cache.set(`${slug}_auto`, parsed);
+          if (usedDefaultUrl && slug && autoKey) {
+            this.cache.set(autoKey, parsed);
           }
           this.scheduleSave();
           return parsed;
@@ -687,12 +709,9 @@ class LolalyticsClient {
 
   async syncAllChampions(
     championNames = [],
-    { forceRefresh = true, concurrency = 4, delayMs = 120, onProgress = null } = {}
+    { forceRefresh = true, eloTier = DEFAULT_ELO_TIER, concurrency = 4, delayMs = 120, onProgress = null } = {}
   ) {
-    if (this.syncState.running) {
-      return this.getSyncStatus();
-    }
-
+    const elo = normalizeEloTier(eloTier);
     const seenSlugs = new Set();
     const queue = [];
     for (const raw of Array.isArray(championNames) ? championNames : []) {
@@ -707,9 +726,12 @@ class LolalyticsClient {
       return this.getSyncStatus();
     }
 
+    // Supersede any earlier sync (e.g. user switched Elo filter mid-sync)
+    const myToken = ++this._syncToken;
     const syncStart = Date.now();
     this.syncState = {
       running: true,
+      eloTier: elo,
       total: queue.length,
       completed: 0,
       updated: 0,
@@ -722,15 +744,31 @@ class LolalyticsClient {
     let cursor = 0;
 
     const runWorker = async () => {
-      while (cursor < queue.length) {
+      while (cursor < queue.length && myToken === this._syncToken) {
         const idx = cursor++;
         const champName = queue[idx];
+        const key = this._cacheKey(champName, '', elo);
+        const existing = key ? this.cache.get(key) : null;
+
+        if (!forceRefresh && existing && this.isFresh(existing) && existing.itemStats && existing.matchupStats) {
+          if (myToken !== this._syncToken) return;
+          this.syncState.completed++;
+          this.syncState.updated++;
+          if (typeof onProgress === 'function') {
+            try {
+              onProgress(this.getSyncStatus());
+            } catch (_e) {}
+          }
+          continue;
+        }
+
         let res = null;
         try {
-          res = await this.fetchBuild(champName, '', { forceRefresh });
+          res = await this.fetchBuild(champName, '', { forceRefresh, eloTier: elo });
         } catch (_err) {
           res = null;
         }
+        if (myToken !== this._syncToken) return;
         this.syncState.completed++;
         if (res && Number(res.fetchedAt) >= syncStart) {
           this.syncState.updated++;
@@ -740,11 +778,9 @@ class LolalyticsClient {
         if (typeof onProgress === 'function') {
           try {
             onProgress(this.getSyncStatus());
-          } catch (_e) {
-            // ignore progress callback errors
-          }
+          } catch (_e) {}
         }
-        if (delayMs > 0 && cursor < queue.length) {
+        if (delayMs > 0 && cursor < queue.length && myToken === this._syncToken) {
           await new Promise((r) => setTimeout(r, delayMs));
         }
       }
@@ -753,10 +789,17 @@ class LolalyticsClient {
     try {
       await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
     } finally {
-      this.syncState.running = false;
-      this.syncState.finishedAt = Date.now();
-      this.lastFullSyncAt = this.syncState.finishedAt;
-      this.saveNow();
+      if (myToken === this._syncToken) {
+        this.syncState.running = false;
+        this.syncState.finishedAt = Date.now();
+        this.lastFullSyncAt = this.syncState.finishedAt;
+        this.saveNow();
+        if (typeof onProgress === 'function') {
+          try {
+            onProgress(this.getSyncStatus());
+          } catch (_e) {}
+        }
+      }
     }
 
     return this.getSyncStatus();
@@ -769,5 +812,8 @@ module.exports = {
   toLolalyticsLane,
   buildLolalyticsUrl,
   parseLolalyticsHtml,
+  normalizeEloTier,
+  DEFAULT_ELO_TIER,
+  VALID_ELO_TIERS,
   CACHE_TTL_MS
 };

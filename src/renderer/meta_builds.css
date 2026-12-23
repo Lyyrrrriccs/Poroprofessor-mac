@@ -134,6 +134,29 @@ html, body {
   -webkit-app-region: no-drag;
 }
 
+.meta-elo-select {
+  appearance: auto;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  outline: none;
+}
+
+.meta-elo-select:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.72);
+}
+
+.meta-elo-select option {
+  background: #0d1424;
+  color: #f8fafc;
+}
+
 .meta-btn {
   appearance: none;
   border: 1px solid var(--border-strong);

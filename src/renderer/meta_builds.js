@@ -16,6 +16,22 @@ const LANE_LABELS = {
   support: 'Support'
 };
 
+const ELO_LABELS = {
+  all: 'Alle Ränge',
+  iron: 'Eisen',
+  bronze: 'Bronze',
+  silver: 'Silber',
+  gold: 'Gold',
+  gold_plus: 'Gold+',
+  platinum: 'Platin',
+  platinum_plus: 'Platin+',
+  emerald: 'Emerald',
+  emerald_plus: 'Emerald+',
+  diamond: 'Diamant',
+  diamond_plus: 'Diamant+',
+  master_plus: 'Master+'
+};
+
 const LANE_TO_POS = {
   '': '',
   top: 'TOP',
@@ -44,6 +60,7 @@ let state = {
   championById: {},
   itemCatalog: {},
   syncStatus: null,
+  eloTier: 'emerald_plus',
   search: '',
   laneFilter: 'all',
   sortBy: 'wr',
@@ -55,7 +72,8 @@ let state = {
   counterLane: '',
   counterMode: 'split',
   counterSearch: '',
-  detailReqId: 0
+  detailReqId: 0,
+  lastSidebarStreamRefreshAt: 0
 };
 
 function escapeHtml(str) {
@@ -133,13 +151,14 @@ function updateSyncBadge(status) {
   const btn = document.getElementById('btnMetaRefreshAll');
   if (!pill) return;
 
+  const eloLbl = ELO_LABELS[status.eloTier || state.eloTier] || 'Emerald+';
   if (status.running) {
-    pill.textContent = `🔄 Sync ${status.completed}/${status.total}`;
+    pill.textContent = `🔄 Sync ${eloLbl} ${status.completed}/${status.total}`;
     pill.className = 'meta-pill sync running';
     if (btn) btn.disabled = true;
   } else {
-    const count = status.cachedCount || state.champions.filter((c) => c.winrate !== null).length;
-    pill.textContent = `💾 ${count} Champs gespeichert`;
+    const count = state.champions.filter((c) => c.winrate !== null).length || status.cachedCount || 0;
+    pill.textContent = `💾 ${count} Champs (${ELO_LABELS[state.eloTier] || 'Emerald+'})`;
     pill.className = 'meta-pill sync ok';
     if (btn) btn.disabled = false;
   }
@@ -516,9 +535,10 @@ function renderDetail() {
 
   const rankEl = document.getElementById('heroRankPill');
   const laneTxt = LANE_LABELS[String(b.lane || '').toLowerCase()] || 'All';
+  const eloTxt = ELO_LABELS[b.eloTier || state.eloTier] || 'Emerald+';
   rankEl.textContent = b.rank && b.rankTotal
-    ? `#${b.rank} / ${b.rankTotal} ${laneTxt}`
-    : `${laneTxt} • Patch ${b.patch || '—'}`;
+    ? `#${b.rank} / ${b.rankTotal} ${laneTxt} • ${eloTxt}`
+    : `${laneTxt} • ${eloTxt} • Patch ${b.patch || '—'}`;
 
   document.getElementById('heroSkillOrder').textContent = `Skill: ${b.skillOrder || '—'}`;
   const spellsEl = document.getElementById('heroSpells');
@@ -620,7 +640,12 @@ async function selectChampion(championName, position = '', { forceRefresh = fals
   loader?.classList.remove('hidden');
 
   try {
-    const res = await window.poromac.getMetaChampion({ championName, position, forceRefresh });
+    const res = await window.poromac.getMetaChampion({
+      championName,
+      position,
+      forceRefresh,
+      eloTier: state.eloTier
+    });
     if (reqId !== state.detailReqId) return;
     if (res?.ddragonVersion) state.ddragonVersion = res.ddragonVersion;
     if (res?.ok && res.build) {
@@ -655,9 +680,32 @@ async function selectChampion(championName, position = '', { forceRefresh = fals
   }
 }
 
-async function loadOverview(initialChamp = null) {
-  const data = await window.poromac.getMetaOverview();
+async function loadOverview(initialChamp = null, { reloadDetail = true, eloTier = undefined } = {}) {
+  const data = await window.poromac.getMetaOverview(eloTier ? { eloTier } : {});
   if (!data) return;
+  applyOverviewPayload(data);
+
+  if (reloadDetail) {
+    const target =
+      initialChamp ||
+      state.selectedChampName ||
+      state.champions.find((c) => c.name.toLowerCase() === 'wukong')?.name ||
+      getFilteredChampions()[0]?.name ||
+      null;
+
+    if (target) {
+      await selectChampion(target, state.selectedLanePos || '');
+    }
+  }
+}
+
+function applyOverviewPayload(data) {
+  if (!data) return;
+  if (data.eloTier) state.eloTier = data.eloTier;
+  const eloSelect = document.getElementById('metaEloSelect');
+  if (eloSelect && eloSelect.value !== state.eloTier) {
+    eloSelect.value = state.eloTier;
+  }
   state.ddragonVersion = data.ddragonVersion || state.ddragonVersion;
   state.champions = Array.isArray(data.champions) ? data.champions : [];
   state.championById = data.championById || {};
@@ -665,17 +713,6 @@ async function loadOverview(initialChamp = null) {
   updateSyncBadge(data.syncStatus);
   updatePatchBadge();
   renderChampionList();
-
-  const target =
-    initialChamp ||
-    state.selectedChampName ||
-    state.champions.find((c) => c.name.toLowerCase() === 'wukong')?.name ||
-    getFilteredChampions()[0]?.name ||
-    null;
-
-  if (target) {
-    await selectChampion(target, state.selectedLanePos || '');
-  }
 }
 
 function wireEvents() {
@@ -725,11 +762,21 @@ function wireEvents() {
     renderCountersSection();
   });
 
+  document.getElementById('metaEloSelect')?.addEventListener('change', async (e) => {
+    const newElo = e.target.value || 'emerald_plus';
+    state.eloTier = newElo;
+    const overview = await window.poromac.setMetaElo(newElo);
+    if (overview) applyOverviewPayload(overview);
+    if (state.selectedChampName) {
+      await selectChampion(state.selectedChampName, state.selectedLanePos || '');
+    }
+  });
+
   document.getElementById('btnMetaRefreshAll')?.addEventListener('click', async () => {
     const btn = document.getElementById('btnMetaRefreshAll');
     if (btn) btn.disabled = true;
-    await window.poromac.refreshMetaAll();
-    await loadOverview(state.selectedChampName);
+    await window.poromac.refreshMetaAll({ eloTier: state.eloTier });
+    await loadOverview(state.selectedChampName, { eloTier: state.eloTier });
   });
 
   document.getElementById('btnHeroRefreshChamp')?.addEventListener('click', () => {
@@ -741,7 +788,10 @@ function wireEvents() {
     if (!state.currentChampMeta?.name) return;
     const slug = getChampionSlugLocal(state.currentChampMeta.name);
     const lane = String(state.currentBuild?.lane || '').toLowerCase();
-    const url = `https://lolalytics.com/lol/${slug}/build/${lane ? `?lane=${lane}` : ''}`;
+    const params = [];
+    if (lane) params.push(`lane=${lane}`);
+    if (state.eloTier && state.eloTier !== 'emerald_plus') params.push(`tier=${state.eloTier}`);
+    const url = `https://lolalytics.com/lol/${slug}/build/${params.length ? `?${params.join('&')}` : ''}`;
     window.poromac.openExternal?.(url);
   });
 
@@ -768,8 +818,14 @@ function wireEvents() {
   window.poromac.onLolalyticsSyncProgress?.((status) => {
     const wasRunning = Boolean(state.syncStatus?.running);
     updateSyncBadge(status);
-    if (wasRunning && !status.running) {
-      loadOverview(state.selectedChampName);
+    if (status?.eloTier === state.eloTier) {
+      if (status.running && status.completed > 0 && (status.completed % 25 === 0) && Date.now() - state.lastSidebarStreamRefreshAt > 1500) {
+        state.lastSidebarStreamRefreshAt = Date.now();
+        loadOverview(state.selectedChampName, { reloadDetail: false, eloTier: state.eloTier });
+      }
+      if (wasRunning && !status.running) {
+        loadOverview(state.selectedChampName, { reloadDetail: false, eloTier: state.eloTier });
+      }
     }
   });
 

@@ -1514,3 +1514,54 @@ test('lolalytics_client: parseLolalyticsHtml extracts per-item WR stats, cores, 
   assert.equal(p.matchupStats.byLane.jungle.strong[0].id, 11);
   assert.equal(p.matchupStats.byLane.jungle.common[0].id, 64);
 });
+
+test('lolalytics_client: Elo tier URLs and isolated per-Elo disk caching', async () => {
+  assert.equal(
+    lolalyticsClient.buildLolalyticsUrl('Wukong', 'JUNGLE', 'silver'),
+    'https://lolalytics.com/lol/wukong/build/?lane=jungle&tier=silver'
+  );
+  assert.equal(
+    lolalyticsClient.buildLolalyticsUrl('Wukong', '', 'emerald_plus'),
+    'https://lolalytics.com/lol/wukong/build/'
+  );
+
+  const makeEloHtml = (wr) => {
+    const fixture = {
+      objs: [
+        { summary: '1', header: '2', runes: '3', spells: '3' },
+        { pick: '4' },
+        { patch: '5', lane: '6', tier: '7', wr, n: 50000 },
+        {},
+        { items: '8', runes: '3', sums: '3', skillpriority: '9' },
+        '16.24',
+        'jungle',
+        'A',
+        { core: 'a' },
+        { id: 'QEW' },
+        { set: [3078, 3047, 3071] }
+      ]
+    };
+    return `<html><body><script type="qwik/json">${JSON.stringify(fixture)}</script></body></html>`;
+  };
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-lola-elo-'));
+  try {
+    const c1 = new lolalyticsClient.LolalyticsClient({
+      storageDir: dir,
+      fetchHtmlFn: async (url) => (url.includes('tier=silver') ? makeEloHtml(51.0) : makeEloHtml(52.7))
+    });
+    const em = await c1.fetchBuild('Wukong', '', { eloTier: 'emerald_plus' });
+    const si = await c1.fetchBuild('Wukong', '', { eloTier: 'silver' });
+    assert.equal(em.winrate, 52.7);
+    assert.equal(em.eloTier, 'emerald_plus');
+    assert.equal(si.winrate, 51.0);
+    assert.equal(si.eloTier, 'silver');
+    c1.saveNow();
+
+    const c2 = new lolalyticsClient.LolalyticsClient({ storageDir: dir });
+    assert.equal(c2.getCachedBuild('Wukong', '', 'emerald_plus').winrate, 52.7);
+    assert.equal(c2.getCachedBuild('Wukong', '', 'silver').winrate, 51.0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

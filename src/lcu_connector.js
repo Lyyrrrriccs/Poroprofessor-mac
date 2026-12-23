@@ -11,7 +11,7 @@ const wardAnalyzer = require('./ward_analyzer');
 const objectiveNotifier = require('./objective_notifier');
 const waveTimer = require('./wave_timer');
 const macroCoach = require('./macro_coach');
-const { LolalyticsClient, toChampionSlug } = require('./lolalytics_client');
+const { LolalyticsClient, toChampionSlug, DEFAULT_ELO_TIER, normalizeEloTier } = require('./lolalytics_client');
 
 const httpsAgent = new https.Agent({
   rejectUnauthorized: false
@@ -52,12 +52,14 @@ class LcuConnector {
     });
   }
 
-  async getLolalyticsOverviewData() {
+  async getLolalyticsOverviewData(eloTier = DEFAULT_ELO_TIER) {
     await Promise.race([
       Promise.resolve(this._ddragonReady).catch(() => {}),
       new Promise((r) => setTimeout(r, 3000))
     ]);
 
+    const elo = normalizeEloTier(eloTier);
+    const autoSuffix = elo === DEFAULT_ELO_TIER ? '_auto' : `_auto_${elo}`;
     const championById = {};
     const seenSlugs = new Set();
     const champions = [];
@@ -68,7 +70,7 @@ class LcuConnector {
       championById[cid] = { id: champ.id, name: champ.name, icon: champ.icon };
       const slug = toChampionSlug(champ.name);
       if (slug) seenSlugs.add(slug);
-      const b = this.lolalytics.getCachedBuild(champ.name, '');
+      const b = this.lolalytics.getCachedBuild(champ.name, '', elo);
       champions.push({
         cid: Number.isFinite(cid) && cid > 0 ? cid : (b?.cid || null),
         id: champ.id,
@@ -85,13 +87,14 @@ class LcuConnector {
         bootsId: b?.bootsId || null,
         coreIds: Array.isArray(b?.coreIds) ? b.coreIds : [],
         laneRates: b?.laneRates || null,
-        hasItemStats: Boolean(b?.itemStats)
+        hasItemStats: Boolean(b?.itemStats),
+        hasMatchupStats: Boolean(b?.matchupStats)
       });
     }
 
-    // Fallback when offline before Data Dragon loaded: expose persisted cache entries
+    // Fallback when offline before Data Dragon loaded: expose persisted cache entries for this Elo
     for (const [key, b] of this.lolalytics.cache.entries()) {
-      if (!key.endsWith('_auto') || !b || !b.championName) continue;
+      if (!key.endsWith(autoSuffix) || !b || !b.championName) continue;
       const slug = toChampionSlug(b.championName);
       if (!slug || seenSlugs.has(slug)) continue;
       seenSlugs.add(slug);
@@ -112,7 +115,8 @@ class LcuConnector {
         bootsId: b.bootsId || null,
         coreIds: Array.isArray(b.coreIds) ? b.coreIds : [],
         laneRates: b.laneRates || null,
-        hasItemStats: Boolean(b.itemStats)
+        hasItemStats: Boolean(b.itemStats),
+        hasMatchupStats: Boolean(b.matchupStats)
       });
     }
 
@@ -128,7 +132,11 @@ class LcuConnector {
       }
     }
 
+    const cachedForEloCount = champions.filter((c) => c.winrate !== null && c.hasItemStats && c.hasMatchupStats).length;
+
     return {
+      eloTier: elo,
+      cachedForEloCount,
       ddragonVersion: this.latestDDragonVersion,
       syncStatus: this.lolalytics.getSyncStatus(),
       champions,
@@ -137,29 +145,30 @@ class LcuConnector {
     };
   }
 
-  async getLolalyticsChampionDetail(championName, position = '', { forceRefresh = false } = {}) {
+  async getLolalyticsChampionDetail(championName, position = '', { forceRefresh = false, eloTier = DEFAULT_ELO_TIER } = {}) {
     await Promise.race([
       Promise.resolve(this._ddragonReady).catch(() => {}),
       new Promise((r) => setTimeout(r, 2000))
     ]);
 
     const name = String(championName || '').trim();
+    const elo = normalizeEloTier(eloTier);
     if (!name) {
-      return { ok: false, error: 'Kein Champion angegeben', ddragonVersion: this.latestDDragonVersion };
+      return { ok: false, eloTier: elo, error: 'Kein Champion angegeben', ddragonVersion: this.latestDDragonVersion };
     }
 
-    const key = this.lolalytics._cacheKey(name, position);
+    const key = this.lolalytics._cacheKey(name, position, elo);
     const exact = key ? this.lolalytics.cache.get(key) : null;
     let build = null;
 
     if (forceRefresh || !exact || !exact.itemStats || !exact.matchupStats) {
-      build = await this.lolalytics.fetchBuild(name, position, { forceRefresh: true });
+      build = await this.lolalytics.fetchBuild(name, position, { forceRefresh: true, eloTier: elo });
     } else {
       build = exact;
     }
 
     if (!build) {
-      build = this.lolalytics.getCachedBuild(name, position);
+      build = this.lolalytics.getCachedBuild(name, position, elo);
     }
 
     const targetSlug = toChampionSlug(name);
@@ -182,6 +191,7 @@ class LcuConnector {
 
     return {
       ok: Boolean(build),
+      eloTier: elo,
       champion: champMeta,
       build: build || null,
       ddragonVersion: this.latestDDragonVersion

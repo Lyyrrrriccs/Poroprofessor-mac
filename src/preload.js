@@ -19,9 +19,10 @@ contextBridge.exposeInMainWorld('poromac', {
   openMetaWindow: (championName) => {
     ipcRenderer.send('open-meta-window', championName || null);
   },
-  getMetaOverview: () => ipcRenderer.invoke('meta-get-overview'),
+  getMetaOverview: (payload) => ipcRenderer.invoke('meta-get-overview', payload || {}),
   getMetaChampion: (payload) => ipcRenderer.invoke('meta-get-champion', payload),
-  refreshMetaAll: () => ipcRenderer.invoke('meta-refresh-all'),
+  setMetaElo: (eloTier) => ipcRenderer.invoke('meta-set-elo', eloTier),
+  refreshMetaAll: (payload) => ipcRenderer.invoke('meta-refresh-all', payload || {}),
   onLolalyticsSyncProgress: (callback) => {
     ipcRenderer.on('lolalytics-sync-progress', (_event, data) => callback(data));
   },

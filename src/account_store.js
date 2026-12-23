@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   autoCopySpellCallout: true,
   wardBaseSound: true,
   launchAtLogin: false,
+  lolalyticsElo: 'emerald_plus',
   language: 'de',
   hud: {
     opacity: 0.92,

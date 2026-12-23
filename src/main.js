@@ -685,6 +685,7 @@ function updateTrayMenu() {
       click: () => {
         connector.syncAllLolalyticsBuilds({
           forceRefresh: true,
+          eloTier: getSelectedLolalyticsElo(),
           onProgress: broadcastLolalyticsSyncProgress
         }).catch(() => {});
       }
@@ -1077,6 +1078,10 @@ function openProfileWindow() {
   profileWindow.on('closed', () => {
     profileWindow = null;
   });
+}
+
+function getSelectedLolalyticsElo() {
+  return accountStore?.getSettings()?.lolalyticsElo || 'emerald_plus';
 }
 
 function broadcastLolalyticsSyncProgress(status) {
@@ -2005,10 +2010,11 @@ app.whenReady().then(() => {
     return { ok: true, status: connector.lolalytics.getSyncStatus() };
   });
 
-  ipcMain.handle('lolalytics-refresh-all', async () => {
+  ipcMain.handle('lolalytics-refresh-all', async (_event, { eloTier } = {}) => {
     try {
       const status = await connector.syncAllLolalyticsBuilds({
         forceRefresh: true,
+        eloTier: eloTier || getSelectedLolalyticsElo(),
         onProgress: broadcastLolalyticsSyncProgress
       });
       return { ok: true, status };
@@ -2021,18 +2027,36 @@ app.whenReady().then(() => {
     openMetaWindow(champName || null);
   });
 
-  ipcMain.handle('meta-get-overview', () => {
-    return connector.getLolalyticsOverviewData();
+  ipcMain.handle('meta-get-overview', (_event, { eloTier } = {}) => {
+    return connector.getLolalyticsOverviewData(eloTier || getSelectedLolalyticsElo());
   });
 
-  ipcMain.handle('meta-get-champion', (_event, { championName, position = '', forceRefresh = false } = {}) => {
-    return connector.getLolalyticsChampionDetail(championName, position, { forceRefresh });
+  ipcMain.handle('meta-get-champion', (_event, { championName, position = '', forceRefresh = false, eloTier } = {}) => {
+    return connector.getLolalyticsChampionDetail(championName, position, {
+      forceRefresh,
+      eloTier: eloTier || getSelectedLolalyticsElo()
+    });
   });
 
-  ipcMain.handle('meta-refresh-all', async () => {
+  ipcMain.handle('meta-set-elo', async (_event, eloTier) => {
+    const saved = accountStore.updateSettings({ lolalyticsElo: String(eloTier || 'emerald_plus') });
+    const selectedElo = saved?.lolalyticsElo || 'emerald_plus';
+    const overview = await connector.getLolalyticsOverviewData(selectedElo);
+    if (overview.cachedForEloCount < Math.max(10, overview.champions.length - 15)) {
+      connector.syncAllLolalyticsBuilds({
+        eloTier: overview.eloTier,
+        forceRefresh: false,
+        onProgress: broadcastLolalyticsSyncProgress
+      }).catch(() => {});
+    }
+    return overview;
+  });
+
+  ipcMain.handle('meta-refresh-all', async (_event, { eloTier } = {}) => {
     try {
       const status = await connector.syncAllLolalyticsBuilds({
         forceRefresh: true,
+        eloTier: eloTier || getSelectedLolalyticsElo(),
         onProgress: broadcastLolalyticsSyncProgress
       });
       return { ok: true, status };
@@ -2063,6 +2087,7 @@ app.whenReady().then(() => {
   setTimeout(() => {
     connector.syncAllLolalyticsBuilds({
       forceRefresh: true,
+      eloTier: getSelectedLolalyticsElo(),
       onProgress: broadcastLolalyticsSyncProgress
     }).catch(() => {});
   }, 3000);
