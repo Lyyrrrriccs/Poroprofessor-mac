@@ -25,7 +25,31 @@ class LcuConnector {
     this.buildAdvisor = new BuildAdvisor(this.latestDDragonVersion);
     this.lolalytics = new LolalyticsClient();
     this._liveScoutingCache = null; // { key, ts, byName: { [normName]: { rank, winrate, tags } }, running }
-    this.initDDragon();
+    this._ddragonReady = this.initDDragon();
+  }
+
+  attachLolalyticsStorage(userDataDir) {
+    return this.lolalytics.attachStorage(userDataDir);
+  }
+
+  async syncAllLolalyticsBuilds(opts = {}) {
+    try {
+      await this._ddragonReady;
+    } catch (_err) {
+      // Offline at boot; keep persisted cache untouched
+    }
+    const champNames = Object.values(this.championMap)
+      .map((c) => c && c.name)
+      .filter(Boolean);
+    if (champNames.length === 0) {
+      return this.lolalytics.getSyncStatus();
+    }
+    return this.lolalytics.syncAllChampions(champNames, {
+      forceRefresh: true,
+      concurrency: 4,
+      delayMs: 120,
+      ...opts
+    });
   }
 
   async initDDragon() {

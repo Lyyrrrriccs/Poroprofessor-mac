@@ -6,6 +6,8 @@
 
 const https = require('https');
 const zlib = require('zlib');
+const fs = require('fs');
+const path = require('path');
 
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const FAILURE_RETRY_MS = 60 * 1000; // 1 minute backoff after fetch error
@@ -341,10 +343,103 @@ function fetchHtml(url, redirectsLeft = 2) {
 }
 
 class LolalyticsClient {
-  constructor() {
+  constructor({ storageDir = null, fetchHtmlFn = null } = {}) {
     this.cache = new Map();
     this.inFlight = new Map();
     this.failedAt = new Map();
+    this._fetchHtml = typeof fetchHtmlFn === 'function' ? fetchHtmlFn : fetchHtml;
+    this.storagePath = null;
+    this._saveTimer = null;
+    this._dirty = false;
+    this.lastFullSyncAt = 0;
+    this.syncState = {
+      running: false,
+      total: 0,
+      completed: 0,
+      updated: 0,
+      failed: 0,
+      startedAt: 0,
+      finishedAt: 0
+    };
+    if (storageDir) {
+      this.attachStorage(storageDir);
+    }
+  }
+
+  attachStorage(dirPath) {
+    if (!dirPath) return 0;
+    this.storagePath = path.join(dirPath, 'lolalytics_builds.json');
+    return this.loadFromDisk();
+  }
+
+  loadFromDisk() {
+    if (!this.storagePath) return 0;
+    try {
+      if (!fs.existsSync(this.storagePath)) return 0;
+      const raw = fs.readFileSync(this.storagePath, 'utf8');
+      const json = JSON.parse(raw);
+      if (!json || typeof json !== 'object') return 0;
+      if (Number.isFinite(Number(json.lastFullSyncAt)) && Number(json.lastFullSyncAt) > this.lastFullSyncAt) {
+        this.lastFullSyncAt = Number(json.lastFullSyncAt);
+      }
+      const builds = json.builds && typeof json.builds === 'object' ? json.builds : {};
+      let count = 0;
+      for (const [k, entry] of Object.entries(builds)) {
+        if (!entry || typeof entry !== 'object' || !Array.isArray(entry.coreIds) || entry.coreIds.length === 0) {
+          continue;
+        }
+        const existing = this.cache.get(k);
+        if (!existing || (Number(entry.fetchedAt) || 0) > (Number(existing.fetchedAt) || 0)) {
+          this.cache.set(k, entry);
+          count++;
+        }
+      }
+      return count;
+    } catch (_err) {
+      return 0;
+    }
+  }
+
+  scheduleSave(delayMs = 2000) {
+    if (!this.storagePath) return;
+    this._dirty = true;
+    if (this._saveTimer) return;
+    this._saveTimer = setTimeout(() => {
+      this._saveTimer = null;
+      this.saveNow();
+    }, delayMs);
+    if (typeof this._saveTimer.unref === 'function') {
+      this._saveTimer.unref();
+    }
+  }
+
+  saveNow() {
+    if (this._saveTimer) {
+      clearTimeout(this._saveTimer);
+      this._saveTimer = null;
+    }
+    if (!this.storagePath) return false;
+    try {
+      const dir = path.dirname(this.storagePath);
+      fs.mkdirSync(dir, { recursive: true });
+      const payload = {
+        version: 1,
+        updatedAt: Date.now(),
+        lastFullSyncAt: this.lastFullSyncAt,
+        builds: Object.fromEntries(this.cache.entries())
+      };
+      const tmpPath = `${this.storagePath}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(payload), 'utf8');
+      fs.renameSync(tmpPath, this.storagePath);
+      this._dirty = false;
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  isFresh(entry) {
+    return Boolean(entry && Date.now() - (Number(entry.fetchedAt) || 0) <= CACHE_TTL_MS);
   }
 
   _cacheKey(championName, position) {
@@ -354,36 +449,41 @@ class LolalyticsClient {
   }
 
   getCachedBuild(championName, position) {
-    const key = this._cacheKey(championName, position);
-    if (!key) return null;
-    const entry = this.cache.get(key);
-    if (!entry) return null;
-    if (Date.now() - entry.fetchedAt > CACHE_TTL_MS) {
-      this.cache.delete(key);
-      return null;
+    const slug = toChampionSlug(championName);
+    if (!slug) return null;
+    const lane = toLolalyticsLane(position) || 'auto';
+    const exactKey = `${slug}_${lane}`;
+    const exact = this.cache.get(exactKey);
+    if (exact) return exact;
+    if (lane !== 'auto') {
+      const auto = this.cache.get(`${slug}_auto`);
+      if (auto) return auto;
     }
-    return entry;
+    return null;
   }
 
   ensureBuild(championName, position) {
     const key = this._cacheKey(championName, position);
     if (!key) return;
-    if (this.getCachedBuild(championName, position)) return;
+    const exact = this.cache.get(key);
+    if (exact && this.isFresh(exact)) return;
     if (this.inFlight.has(key)) return;
     const lastFail = this.failedAt.get(key) || 0;
     if (lastFail && Date.now() - lastFail < FAILURE_RETRY_MS) return;
-    this.fetchBuild(championName, position).catch(() => {});
+    this.fetchBuild(championName, position, { forceRefresh: Boolean(exact) }).catch(() => {});
   }
 
-  async fetchBuild(championName, position) {
+  async fetchBuild(championName, position, { forceRefresh = false } = {}) {
     const slug = toChampionSlug(championName);
     const lane = toLolalyticsLane(position);
     const key = this._cacheKey(championName, position);
     const url = buildLolalyticsUrl(championName, position);
     if (!key || !url) return null;
 
-    const cached = this.getCachedBuild(championName, position);
-    if (cached) return cached;
+    const exact = this.cache.get(key);
+    if (!forceRefresh && exact && this.isFresh(exact)) {
+      return exact;
+    }
 
     if (this.inFlight.has(key)) {
       return this.inFlight.get(key);
@@ -394,7 +494,7 @@ class LolalyticsClient {
         let parsed = null;
         let usedDefaultUrl = !lane;
         try {
-          const html = await fetchHtml(url);
+          const html = await this._fetchHtml(url);
           parsed = parseLolalyticsHtml(html, { championName, position });
         } catch (_laneErr) {
           parsed = null;
@@ -404,7 +504,7 @@ class LolalyticsClient {
           const defaultUrl = buildLolalyticsUrl(championName, '');
           if (defaultUrl && defaultUrl !== url) {
             try {
-              const fallbackHtml = await fetchHtml(defaultUrl);
+              const fallbackHtml = await this._fetchHtml(defaultUrl);
               parsed = parseLolalyticsHtml(fallbackHtml, { championName, position: '' });
               usedDefaultUrl = true;
             } catch (_fallbackErr) {
@@ -419,14 +519,15 @@ class LolalyticsClient {
           if (usedDefaultUrl && slug) {
             this.cache.set(`${slug}_auto`, parsed);
           }
+          this.scheduleSave();
           return parsed;
         }
 
         this.failedAt.set(key, Date.now());
-        return null;
+        return this.cache.get(key) || null;
       } catch (_err) {
         this.failedAt.set(key, Date.now());
-        return null;
+        return this.cache.get(key) || null;
       } finally {
         this.inFlight.delete(key);
       }
@@ -434,6 +535,92 @@ class LolalyticsClient {
 
     this.inFlight.set(key, p);
     return p;
+  }
+
+  getSyncStatus() {
+    return {
+      ...this.syncState,
+      cachedCount: this.cache.size,
+      lastFullSyncAt: this.lastFullSyncAt,
+      storagePath: this.storagePath
+    };
+  }
+
+  async syncAllChampions(
+    championNames = [],
+    { forceRefresh = true, concurrency = 4, delayMs = 120, onProgress = null } = {}
+  ) {
+    if (this.syncState.running) {
+      return this.getSyncStatus();
+    }
+
+    const seenSlugs = new Set();
+    const queue = [];
+    for (const raw of Array.isArray(championNames) ? championNames : []) {
+      const name = String(raw || '').trim();
+      const slug = toChampionSlug(name);
+      if (!slug || seenSlugs.has(slug)) continue;
+      seenSlugs.add(slug);
+      queue.push(name);
+    }
+
+    if (queue.length === 0) {
+      return this.getSyncStatus();
+    }
+
+    const syncStart = Date.now();
+    this.syncState = {
+      running: true,
+      total: queue.length,
+      completed: 0,
+      updated: 0,
+      failed: 0,
+      startedAt: syncStart,
+      finishedAt: 0
+    };
+
+    const workerCount = Math.max(1, Math.min(Number(concurrency) || 4, queue.length));
+    let cursor = 0;
+
+    const runWorker = async () => {
+      while (cursor < queue.length) {
+        const idx = cursor++;
+        const champName = queue[idx];
+        let res = null;
+        try {
+          res = await this.fetchBuild(champName, '', { forceRefresh });
+        } catch (_err) {
+          res = null;
+        }
+        this.syncState.completed++;
+        if (res && Number(res.fetchedAt) >= syncStart) {
+          this.syncState.updated++;
+        } else {
+          this.syncState.failed++;
+        }
+        if (typeof onProgress === 'function') {
+          try {
+            onProgress(this.getSyncStatus());
+          } catch (_e) {
+            // ignore progress callback errors
+          }
+        }
+        if (delayMs > 0 && cursor < queue.length) {
+          await new Promise((r) => setTimeout(r, delayMs));
+        }
+      }
+    };
+
+    try {
+      await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+    } finally {
+      this.syncState.running = false;
+      this.syncState.finishedAt = Date.now();
+      this.lastFullSyncAt = this.syncState.finishedAt;
+      this.saveNow();
+    }
+
+    return this.getSyncStatus();
   }
 }
 

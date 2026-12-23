@@ -676,6 +676,12 @@ function updateTrayMenu() {
       click: () => syncAllAccountsInBackground('tray').catch(() => {})
     },
     {
+      label: '🔄 Lolalytics Builds aktualisieren',
+      click: () => {
+        connector.syncAllLolalyticsBuilds({ forceRefresh: true }).catch(() => {});
+      }
+    },
+    {
       label: 'Nach Updates suchen',
       click: async () => {
         const res = await checkForUpdates();
@@ -1414,6 +1420,7 @@ app.on('activate', () => {
 app.whenReady().then(() => {
   if (!gotSingleInstanceLock) return;
   accountStore = new AccountStore(app.getPath('userData'));
+  connector.attachLolalyticsStorage(app.getPath('userData'));
   createOverlayWindow();
   createTray();
   hasAutoOpenedSecondScreen = true;
@@ -1938,6 +1945,19 @@ app.whenReady().then(() => {
     }
   });
 
+  ipcMain.handle('lolalytics-sync-status', () => {
+    return { ok: true, status: connector.lolalytics.getSyncStatus() };
+  });
+
+  ipcMain.handle('lolalytics-refresh-all', async () => {
+    try {
+      const status = await connector.syncAllLolalyticsBuilds({ forceRefresh: true });
+      return { ok: true, status };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
   ipcMain.on('quit-app', () => {
     app.quit();
   });
@@ -1955,9 +1975,15 @@ app.whenReady().then(() => {
   setTimeout(() => {
     syncAllAccountsInBackground('startup').catch(() => {});
   }, 2000);
+
+  // Automatically refresh ALL champion builds from Lolalytics on every app restart!
+  setTimeout(() => {
+    connector.syncAllLolalyticsBuilds({ forceRefresh: true }).catch(() => {});
+  }, 3000);
 });
 
 app.on('will-quit', () => {
+  connector.lolalytics.saveNow();
   chatPingWatcher.stop('stopped');
   globalShortcut.unregisterAll();
 });

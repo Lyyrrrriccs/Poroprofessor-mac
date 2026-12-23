@@ -1344,3 +1344,95 @@ test('macro_coach: No-Leash Jungle Gank-Timer (clear profiles, CS camps, DEAD_SA
   });
   assert.equal(aliveLate, null);
 });
+
+test('lolalytics_client: persistent disk cache, stale-while-revalidate, lane fallback & syncAllChampions', async () => {
+  const makeFixtureHtml = (lane, bootsId, coreIds, keystoneName) => {
+    const fixture = {
+      objs: [
+        /* 0 */ { summary: '1', header: '2', runes: '3', spells: '4' },
+        /* 1 */ { pick: '5' },
+        /* 2 */ { patch: '6', lane: '7', tier: '8', wr: 52.7, n: 10000 },
+        /* 3 */ {},
+        /* 4 */ {},
+        /* 5 */ { skillpriority: '9', sums: 'a', runes: 'b', items: 'c' },
+        /* 6 */ '16.24',
+        /* 7 */ lane,
+        /* 8 */ 'A',
+        /* 9 */ { id: 'd' },
+        /* 10 (a) */ { ids: [4, 11] },
+        /* 11 (b) */ { wr: 53.0, page: 'e', set: 'f' },
+        /* 12 (c) */ { start: 'g', core: 'h', item4: 'i', item5: '3', item6: '3' },
+        /* 13 (d) */ 'QWE',
+        /* 14 (e) */ { pri: 0, sec: 4 },
+        /* 15 (f) */ { pri: [8010, 9111, 9104, 8299], sec: [8304, 8347], mod: [5005, 5008, 5011] },
+        /* 16 (g) */ { setUnique: [1101, 2003] },
+        /* 17 (h) */ { set: [bootsId, ...coreIds] },
+        /* 18 (i) */ [{ id: 3026 }],
+        /* 19 (j) */ { patch: '6', items: '3', runes: 'k' },
+        /* 20 (k) */ { '8010': keystoneName }
+      ]
+    };
+    return `<html><body><script type="qwik/json">${JSON.stringify(fixture)}</script></body></html>`;
+  };
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-lola-persist-'));
+  try {
+    const client1 = new lolalyticsClient.LolalyticsClient({
+      storageDir: dir,
+      fetchHtmlFn: async (url) => {
+        if (url.includes('/wukong/')) {
+          return makeFixtureHtml('jungle', 3047, [3078, 3071, 6333], 'Conqueror');
+        }
+        if (url.includes('/ahri/')) {
+          return makeFixtureHtml('middle', 3020, [3118, 4645, 3157], 'Electrocute');
+        }
+        throw new Error('simulated 500');
+      }
+    });
+
+    const status = await client1.syncAllChampions(['Wukong', 'Ahri', 'BrokenChamp'], {
+      forceRefresh: true,
+      concurrency: 2,
+      delayMs: 0
+    });
+    assert.equal(status.total, 3);
+    assert.equal(status.completed, 3);
+    assert.equal(status.updated, 2);
+    assert.equal(status.failed, 1);
+    assert.ok(fs.existsSync(path.join(dir, 'lolalytics_builds.json')));
+
+    // Simulate restart with a brand-new client instance (no network calls)
+    const client2 = new lolalyticsClient.LolalyticsClient({
+      storageDir: dir,
+      fetchHtmlFn: async () => {
+        throw new Error('offline');
+      }
+    });
+
+    const wkAuto = client2.getCachedBuild('Wukong', '');
+    assert.ok(wkAuto);
+    assert.equal(wkAuto.bootsId, 3047);
+    assert.equal(wkAuto.coreIds[0], 3078);
+
+    // Lane fallback: asking for TOP before fetching TOP still returns wukong_auto immediately
+    const wkTopFallback = client2.getCachedBuild('Wukong', 'TOP');
+    assert.ok(wkTopFallback);
+    assert.equal(wkTopFallback.coreIds[0], 3078);
+
+    // Stale-while-revalidate: backdate fetchedAt > CACHE_TTL_MS
+    wkAuto.fetchedAt = Date.now() - lolalyticsClient.CACHE_TTL_MS - 60_000;
+    assert.equal(client2.isFresh(wkAuto), false);
+    assert.ok(client2.getCachedBuild('Wukong', ''));
+
+    // Failing forceRefresh preserves existing persisted build
+    const failStatus = await client2.syncAllChampions(['Wukong'], {
+      forceRefresh: true,
+      concurrency: 1,
+      delayMs: 0
+    });
+    assert.equal(failStatus.failed, 1);
+    assert.equal(client2.getCachedBuild('Wukong', '').coreIds[0], 3078);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
