@@ -1603,3 +1603,120 @@ test('lolalytics_client: Elo tier URLs and isolated per-Elo disk caching', async
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Item Editor: DE/EN item descriptions, Lolalytics allItems, custom item sets persistence & BuildAdvisor override', () => {
+  // 1. BuildAdvisor.loadLiveItemData merges German descriptions, plaintext, tags, into & SR flags
+  const ba = new BuildAdvisor('16.24.1');
+  ba.loadLiveItemData(
+    {
+      data: {
+        3078: {
+          name: 'Trinity Force',
+          gold: { total: 3333, base: 183, purchasable: true },
+          from: ['3057', '3044', '3051'],
+          into: [],
+          tags: ['Damage', 'AttackSpeed', 'Health'],
+          maps: { '11': true },
+          plaintext: 'Tons of Damage',
+          description: '<mainText>EN desc</mainText>'
+        }
+      }
+    },
+    {
+      data: {
+        3078: {
+          name: 'Stärke der Dreieinigkeit',
+          plaintext: 'Tonnenweise Schaden',
+          description: '<mainText><stats><attention>36</attention> Angriffsschaden</stats></mainText>'
+        }
+      }
+    }
+  );
+  const tf = ba.liveCatalog[3078];
+  assert.equal(tf.name, 'Trinity Force');
+  assert.equal(tf.nameDe, 'Stärke der Dreieinigkeit');
+  assert.equal(tf.plaintext, 'Tonnenweise Schaden');
+  assert.ok(tf.description.includes('Angriffsschaden'));
+  assert.equal(tf.srMap, true);
+  assert.equal(tf.purchasable, true);
+  assert.deepEqual(tf.tags, ['Damage', 'AttackSpeed', 'Health']);
+
+  // 2. parseLolalyticsHtml extracts itemStats.allItems from root.item
+  const fixture = {
+    objs: [
+      { summary: '1', header: '2', runes: '3', spells: '3', item: '4' },
+      { pick: '5' },
+      { patch: '6', lane: '7', tier: '8', wr: 52.7, n: 100000 },
+      {},
+      [[3078, 53.01, 94.4, 128930, 12], [3071, 54.89, 74.47, 101613, 20]],
+      { items: '9', runes: '3', sums: '3', skillpriority: 'a' },
+      '16.24',
+      'jungle',
+      'A-',
+      { core: 'b' },
+      { id: 'QEW' },
+      { set: [3078, 3047, 3071] }
+    ]
+  };
+  const parsed = lolalyticsClient.parseLolalyticsHtml(
+    `<html><body><script type="qwik/json">${JSON.stringify(fixture)}</script></body></html>`,
+    { championName: 'Wukong' }
+  );
+  assert.equal(parsed.itemStats.allItems.length, 2);
+  assert.equal(parsed.itemStats.allItems[0].id, 3078);
+  assert.equal(parsed.itemStats.allItems[0].wr, 53.01);
+
+  // 3. AccountStore custom item sets CRUD, persistence & BuildAdvisor active override
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-itemsets-'));
+  try {
+    const store1 = new AccountStore(dir);
+    const saved1 = store1.saveCustomItemSet({
+      title: 'Mein Wukong Bruiser',
+      championName: 'Wukong',
+      championId: 62,
+      lane: 'jungle',
+      useInBuildAdvisor: true,
+      blocks: [
+        { title: 'Schuhe', items: [3111] },
+        { title: 'Core Build', items: [3078, 6610, 6333] }
+      ]
+    });
+    assert.ok(saved1.id);
+    assert.equal(store1.getCustomItemSets().length, 1);
+
+    // Reload from disk
+    const store2 = new AccountStore(dir);
+    const override = store2.getActiveAdvisorBuildForChampion('Wukong');
+    assert.ok(override);
+    assert.equal(override.source, 'custom');
+    assert.equal(override.bootsId, 3111);
+    assert.deepEqual(override.coreIds, [3078, 6610, 6333]);
+
+    // BuildAdvisor reports Custom Set as buildSource
+    const rec = ba.generateRecommendations({
+      championName: 'Wukong',
+      position: 'JUNGLE',
+      currentGold: 3400,
+      ownedItems: [],
+      enemyTeam: [],
+      externalBuild: override
+    });
+    assert.equal(rec.buildSource.name, 'Custom Set');
+    assert.equal(rec.buildSource.title, 'Mein Wukong Bruiser');
+
+    // Saving a second active set for Wukong disables the first
+    const saved2 = store2.saveCustomItemSet({
+      title: 'Wukong Lethality',
+      championName: 'Wukong',
+      championId: 62,
+      useInBuildAdvisor: true,
+      blocks: [{ title: 'Core', items: [6698, 3078] }]
+    });
+    assert.equal(store2.getActiveAdvisorBuildForChampion('Wukong').title, 'Wukong Lethality');
+    store2.deleteCustomItemSet(saved1.id);
+    store2.deleteCustomItemSet(saved2.id);
+    assert.equal(store2.getCustomItemSets().length, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

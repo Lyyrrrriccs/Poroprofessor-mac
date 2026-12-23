@@ -381,24 +381,41 @@ class BuildAdvisor {
     if (version) this.ddragonVersion = version;
   }
 
-  loadLiveItemData(itemJson) {
+  loadLiveItemData(itemJson, itemJsonDe = null) {
     const data = itemJson && itemJson.data ? itemJson.data : null;
     if (!data || typeof data !== 'object') return 0;
+    const dataDe = itemJsonDe && itemJsonDe.data ? itemJsonDe.data : {};
     let count = 0;
     const next = {};
     for (const [idStr, raw] of Object.entries(data)) {
       const id = Number(idStr);
       if (!Number.isFinite(id) || id <= 0 || !raw || typeof raw !== 'object') continue;
       const base = ITEM_CATALOG[id] || {};
+      const deRaw = dataDe[idStr] && typeof dataDe[idStr] === 'object' ? dataDe[idStr] : null;
       const fromIds = Array.isArray(raw.from)
         ? raw.from.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v > 0)
         : (base.components || []);
+      const intoIds = Array.isArray(raw.into)
+        ? raw.into.map((v) => Number(v)).filter((v) => Number.isFinite(v) && v > 0)
+        : [];
       next[id] = {
         ...base,
         id,
         name: raw.name || base.name || `Item #${id}`,
+        nameDe: deRaw?.name || raw.name || base.name || `Item #${id}`,
+        description: deRaw?.description || raw.description || '',
+        plaintext: deRaw?.plaintext || raw.plaintext || '',
+        tags: Array.isArray(raw.tags) ? raw.tags : (Array.isArray(base.tags) ? base.tags : []),
         cost: Number.isFinite(raw.gold?.total) ? raw.gold.total : (base.cost ?? 1000),
-        components: fromIds.length > 0 ? fromIds : base.components
+        baseCost: Number.isFinite(raw.gold?.base) ? raw.gold.base : 0,
+        purchasable: raw.gold?.purchasable !== false,
+        inStore: raw.inStore !== false,
+        srMap: raw.maps ? Boolean(raw.maps['11']) : true,
+        requiredChampion: raw.requiredChampion || '',
+        requiredAlly: raw.requiredAlly || '',
+        depth: Number(raw.depth) || 1,
+        components: fromIds.length > 0 ? fromIds : base.components,
+        into: intoIds
       };
       count++;
     }
@@ -950,14 +967,19 @@ class BuildAdvisor {
     }
 
     const buildSource = useExternal
-      ? {
-          name: 'Lolalytics',
-          patch: externalBuild.patch || '',
-          lane: externalBuild.lane || '',
-          tier: externalBuild.tier || '',
-          winrate: externalBuild.winrate ?? null,
-          games: externalBuild.games || 0
-        }
+      ? (externalBuild.source === 'custom'
+          ? {
+              name: 'Custom Set',
+              title: externalBuild.title || 'Eigenes Set'
+            }
+          : {
+              name: 'Lolalytics',
+              patch: externalBuild.patch || '',
+              lane: externalBuild.lane || '',
+              tier: externalBuild.tier || '',
+              winrate: externalBuild.winrate ?? null,
+              games: externalBuild.games || 0
+            })
       : { name: 'Lokal' };
 
     return {

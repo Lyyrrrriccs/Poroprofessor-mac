@@ -16,8 +16,8 @@ contextBridge.exposeInMainWorld('poromac', {
   openProfileWindow: () => {
     ipcRenderer.send('open-profile-window');
   },
-  openMetaWindow: (championName) => {
-    ipcRenderer.send('open-meta-window', championName || null);
+  openMetaWindow: (opts) => {
+    ipcRenderer.send('open-meta-window', opts || null);
   },
   getMetaOverview: (payload) => ipcRenderer.invoke('meta-get-overview', payload || {}),
   getMetaChampion: (payload) => ipcRenderer.invoke('meta-get-champion', payload),
@@ -30,6 +30,13 @@ contextBridge.exposeInMainWorld('poromac', {
   onMetaSelectChampion: (callback) => {
     ipcRenderer.on('meta-select-champion', (_event, champName) => callback(champName));
   },
+  onMetaSwitchView: (callback) => {
+    ipcRenderer.on('meta-switch-view', (_event, viewName) => callback(viewName));
+  },
+  getCustomItemSets: () => ipcRenderer.invoke('item-sets-list'),
+  saveCustomItemSet: (itemSet) => ipcRenderer.invoke('item-sets-save', itemSet),
+  deleteCustomItemSet: (setId) => ipcRenderer.invoke('item-sets-delete', setId),
+  exportItemSetToLcu: (itemSet) => ipcRenderer.invoke('item-sets-export-lcu', itemSet),
   selectPostGameMatch: (gameId) => {
     ipcRenderer.send('select-post-game-match', gameId);
   },

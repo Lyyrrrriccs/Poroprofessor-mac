@@ -18,6 +18,10 @@
         <span class="meta-pill sync" id="metaSyncPill">Lade Cache...</span>
       </div>
       <div class="meta-topbar-actions">
+        <div class="meta-view-tabs" id="metaViewTabs">
+          <button type="button" class="meta-vtab active" data-view="meta">📊 Meta &amp; WR</button>
+          <button type="button" class="meta-vtab" data-view="editor">🛠️ Item-Editor</button>
+        </div>
         <select id="metaEloSelect" class="meta-elo-select" title="Elo-Filter für Winrates, Items &amp; Counters">
           <option value="emerald_plus">Emerald+</option>
           <option value="all">Alle Ränge</option>
@@ -55,8 +59,8 @@
       </div>
     </header>
 
-    <!-- Main 2-Column Workspace -->
-    <div class="meta-layout">
+    <!-- Main 2-Column Workspace (Meta & WR) -->
+    <div class="meta-layout" id="metaExplorerView">
       <!-- Left Sidebar: Champion Tier List -->
       <aside class="meta-sidebar">
         <div class="meta-filters">
@@ -116,6 +120,9 @@
                 </div>
               </div>
               <div class="meta-hero-actions">
+                <button type="button" class="meta-btn primary small" id="btnHeroOpenEditor" title="Eigenes Item-Set für diesen Champion im Item-Editor bearbeiten">
+                  🛠️ Item-Editor
+                </button>
                 <button type="button" class="meta-btn small" id="btnHeroRefreshChamp" title="Diesen Champion frisch von Lolalytics neu laden">
                   🔄 Neu laden
                 </button>
@@ -234,6 +241,125 @@
           </section>
         </div>
       </main>
+    </div>
+
+    <!-- Item-Editor Workspace (3 Columns: Item Browser | Set Builder | Item Inspector) -->
+    <div class="ed-layout hidden" id="metaEditorView">
+      <!-- Left: Shop Item Browser -->
+      <aside class="ed-browser">
+        <div class="ed-browser-head">
+          <input type="text" id="edItemSearch" class="meta-search" placeholder="Item suchen (DE / EN / Stat)..." autocomplete="off" />
+          <div class="ed-cat-chips" id="edCatChips">
+            <button type="button" class="meta-chip active" data-cat="all">Alle</button>
+            <button type="button" class="meta-chip" data-cat="ad">AD</button>
+            <button type="button" class="meta-chip" data-cat="ap">AP</button>
+            <button type="button" class="meta-chip" data-cat="tank">Tank</button>
+            <button type="button" class="meta-chip" data-cat="crit">AS/Crit</button>
+            <button type="button" class="meta-chip" data-cat="boots">Schuhe</button>
+            <button type="button" class="meta-chip" data-cat="support">Sup</button>
+            <button type="button" class="meta-chip" data-cat="start">Start</button>
+          </div>
+          <div class="meta-sort-row">
+            <label class="ed-check-inline">
+              <input type="checkbox" id="edOnlyWithWr" />
+              <span>Nur mit Champ-WR</span>
+            </label>
+            <select id="edItemSort" class="meta-select" title="Items sortieren">
+              <option value="wr">Champ-WR ↓</option>
+              <option value="pr">Pickrate ↓</option>
+              <option value="cost">Gold ↓</option>
+              <option value="name">A–Z</option>
+            </select>
+          </div>
+          <div class="ed-browser-sub" id="edBrowserMeta">0 Items</div>
+        </div>
+        <div class="ed-item-list" id="edItemList"></div>
+      </aside>
+
+      <!-- Center: Custom Item Set Builder -->
+      <section class="ed-builder">
+        <div class="meta-card ed-toolbar-card">
+          <div class="ed-toolbar-row">
+            <select id="edSavedSetsSelect" class="meta-select ed-sets-select" title="Gespeichertes Item-Set laden">
+              <option value="">— Neues ungespeichertes Set —</option>
+            </select>
+            <button type="button" class="meta-btn small" id="btnEdNewSet">+ Neu</button>
+            <button type="button" class="meta-btn small primary" id="btnEdFillLolalytics" title="Start, Schuhe, Core &amp; Situativ aus dem aktuellen Lolalytics-Build übernehmen">
+              ⚡ Aus Lolalytics füllen
+            </button>
+          </div>
+          <div class="ed-toolbar-row fields">
+            <input type="text" id="edSetTitle" class="meta-search ed-title-input" placeholder="Name des Item-Sets (z. B. Wukong Bruiser Build)" maxlength="60" />
+            <select id="edSetChampSelect" class="meta-select ed-champ-select" title="Champion für WR-Anzeige &amp; Export"></select>
+          </div>
+          <div class="ed-toolbar-row actions">
+            <label class="ed-check-inline advisor" title="Überschreibt die Standard-Empfehlung im 2.-Bildschirm In-Game Build Advisor für diesen Champion">
+              <input type="checkbox" id="edUseInAdvisor" />
+              <span>🛡️ Im In-Game Build-Advisor nutzen</span>
+            </label>
+            <div class="ed-action-btns">
+              <button type="button" class="meta-btn small primary" id="btnEdSaveSet">💾 Speichern</button>
+              <button type="button" class="meta-btn small ghost" id="btnEdExportLcu" title="Dieses Item-Set direkt in deinen League of Legends Client exportieren">📤 In LoL Client</button>
+              <button type="button" class="meta-btn small danger" id="btnEdDeleteSet" title="Gespeichertes Item-Set löschen">🗑️</button>
+            </div>
+          </div>
+          <div class="ed-feedback hidden" id="edFeedback"></div>
+        </div>
+
+        <div class="ed-summary-bar" id="edSummaryBar"></div>
+
+        <div class="ed-blocks-scroll" id="edBlocksScroll">
+          <div class="ed-blocks-list" id="edBlocksList"></div>
+          <button type="button" class="meta-btn ed-add-block-btn" id="btnEdAddBlock">
+            + Block hinzufügen
+          </button>
+        </div>
+      </section>
+
+      <!-- Right: Item Inspector (Description, Stats, Live WR & Build Tree) -->
+      <aside class="ed-inspector" id="edInspector">
+        <div class="meta-empty ed-insp-empty" id="edInspEmpty">
+          <div class="meta-empty-icon">🔍</div>
+          <p>Wähle links oder in einem Block ein Item, um Beschreibung, Werte, Rezeptbaum und Live-Winrate zu sehen.</p>
+        </div>
+        <div class="ed-insp-body hidden" id="edInspBody">
+          <div class="ed-insp-head">
+            <img id="edInspIcon" class="ed-insp-icon" src="" alt="" />
+            <div class="ed-insp-titles">
+              <h2 id="edInspNameDe">—</h2>
+              <div id="edInspNameEn" class="ed-insp-sub">—</div>
+              <div id="edInspGold" class="ed-insp-gold">—</div>
+            </div>
+          </div>
+          <div id="edInspPlaintext" class="ed-insp-plain hidden"></div>
+          <button type="button" class="meta-btn primary ed-insp-add-btn" id="btnEdInspAdd">
+            ➕ In aktiven Block hinzufügen
+          </button>
+
+          <!-- Live Lolalytics Item WR Card -->
+          <div class="ed-insp-section" id="edInspWrCard">
+            <div class="ed-insp-sec-title" id="edInspWrTitle">📊 Live Item-WR</div>
+            <div id="edInspWrBody" class="ed-insp-wr-body"></div>
+          </div>
+
+          <!-- Formatted Data Dragon Description -->
+          <div class="ed-insp-section">
+            <div class="ed-insp-sec-title">📖 Beschreibung &amp; Werte</div>
+            <div id="edInspDesc" class="ed-insp-desc"></div>
+          </div>
+
+          <!-- Build Tree -->
+          <div class="ed-insp-section hidden" id="edInspFromSec">
+            <div class="ed-insp-sec-title">🧩 Baut aus (Rezept)</div>
+            <div id="edInspFromList" class="ed-tree-list"></div>
+          </div>
+
+          <div class="ed-insp-section hidden" id="edInspIntoSec">
+            <div class="ed-insp-sec-title">⬆️ Baut zu (Upgrades)</div>
+            <div id="edInspIntoList" class="ed-tree-list"></div>
+          </div>
+        </div>
+      </aside>
     </div>
   </div>
 

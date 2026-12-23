@@ -1096,13 +1096,16 @@ function broadcastLolalyticsSyncProgress(status) {
   }
 }
 
-function openMetaWindow(initialChampion = null) {
+function openMetaWindow(initialChampion = null, initialView = 'meta') {
   if (metaWindow && !metaWindow.isDestroyed()) {
     if (metaWindow.isMinimized()) metaWindow.restore();
     metaWindow.show();
     metaWindow.focus();
     if (initialChampion) {
       metaWindow.webContents.send('meta-select-champion', initialChampion);
+    }
+    if (initialView) {
+      metaWindow.webContents.send('meta-switch-view', initialView);
     }
     return;
   }
@@ -1126,10 +1129,11 @@ function openMetaWindow(initialChampion = null) {
   });
 
   metaWindow.loadFile(path.join(__dirname, 'renderer', 'meta_builds.html'));
-  if (initialChampion) {
+  if (initialChampion || (initialView && initialView !== 'meta')) {
     metaWindow.webContents.once('did-finish-load', () => {
       if (metaWindow && !metaWindow.isDestroyed()) {
-        metaWindow.webContents.send('meta-select-champion', initialChampion);
+        if (initialChampion) metaWindow.webContents.send('meta-select-champion', initialChampion);
+        if (initialView && initialView !== 'meta') metaWindow.webContents.send('meta-switch-view', initialView);
       }
     });
   }
@@ -1488,6 +1492,7 @@ app.whenReady().then(() => {
   if (!gotSingleInstanceLock) return;
   accountStore = new AccountStore(app.getPath('userData'));
   connector.attachLolalyticsStorage(app.getPath('userData'));
+  connector.setCustomBuildProvider((champName) => accountStore?.getActiveAdvisorBuildForChampion(champName) || null);
   createOverlayWindow();
   createTray();
   hasAutoOpenedSecondScreen = true;
@@ -2030,8 +2035,41 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.on('open-meta-window', (_event, champName) => {
-    openMetaWindow(champName || null);
+  ipcMain.on('open-meta-window', (_event, payload) => {
+    if (payload && typeof payload === 'object') {
+      openMetaWindow(payload.championName || null, payload.view || 'meta');
+    } else {
+      openMetaWindow(payload || null, 'meta');
+    }
+  });
+
+  ipcMain.handle('item-sets-list', () => {
+    return { ok: true, sets: accountStore.getCustomItemSets() };
+  });
+
+  ipcMain.handle('item-sets-save', (_event, itemSet) => {
+    try {
+      const saved = accountStore.saveCustomItemSet(itemSet || {});
+      return { ok: true, set: saved, sets: accountStore.getCustomItemSets() };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('item-sets-delete', (_event, setId) => {
+    try {
+      return { ok: true, sets: accountStore.deleteCustomItemSet(setId) };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('item-sets-export-lcu', async (_event, itemSet) => {
+    try {
+      return await connector.exportItemSetToLcu(itemSet);
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
   });
 
   ipcMain.handle('meta-get-overview', (_event, { eloTier, region } = {}) => {

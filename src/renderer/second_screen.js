@@ -827,7 +827,10 @@ function renderBuildAdvisor(build) {
   const srcPill = document.getElementById('ssBuildSourcePill');
   if (srcPill) {
     const src = build.buildSource;
-    if (src && src.name === 'Lolalytics') {
+    if (src && src.name === 'Custom Set') {
+      srcPill.textContent = `🛠️ Eigenes Set${src.title ? `: ${src.title}` : ''}`;
+      srcPill.classList.remove('fallback', 'hidden');
+    } else if (src && src.name === 'Lolalytics') {
       const parts = [`📊 Lolalytics${src.patch ? ` ${src.patch}` : ''}`];
       if (src.tier) parts.push(src.tier);
       if (src.winrate !== null && src.winrate !== undefined) parts.push(`${src.winrate}% WR`);

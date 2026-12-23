@@ -121,6 +121,7 @@ class AccountStore {
           liveTelemetryQueue: Array.isArray(parsed.liveTelemetryQueue) ? parsed.liveTelemetryQueue : [],
           uiPrefs: parsed.uiPrefs && typeof parsed.uiPrefs === 'object' ? parsed.uiPrefs : {},
           lpHistory: parsed.lpHistory && typeof parsed.lpHistory === 'object' ? parsed.lpHistory : {},
+          customItemSets: Array.isArray(parsed.customItemSets) ? parsed.customItemSets : [],
           settings: mergeSettings(DEFAULT_SETTINGS, parsed.settings || {})
         };
       }
@@ -137,6 +138,7 @@ class AccountStore {
       liveTelemetryQueue: [],
       uiPrefs: {},
       lpHistory: {},
+      customItemSets: [],
       settings: mergeSettings(DEFAULT_SETTINGS, {})
     };
   }
@@ -705,6 +707,113 @@ class AccountStore {
     this.data.aiConfig = next;
     this.save();
     return { ok: true, config: this.getPublicAiConfig() };
+  }
+
+  getCustomItemSets() {
+    const sets = Array.isArray(this.data.customItemSets) ? this.data.customItemSets : [];
+    return [...sets]
+      .map((s) => JSON.parse(JSON.stringify(s)))
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+  }
+
+  saveCustomItemSet(rawSet = {}) {
+    if (!Array.isArray(this.data.customItemSets)) {
+      this.data.customItemSets = [];
+    }
+    const id = rawSet.id ? String(rawSet.id).trim() : `set_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const title = String(rawSet.title || 'Neues Item-Set').trim().slice(0, 60) || 'Neues Item-Set';
+    const championName = String(rawSet.championName || '').trim();
+    const championId = Number(rawSet.championId) > 0 ? Number(rawSet.championId) : null;
+    const lane = String(rawSet.lane || '').trim();
+    const useInBuildAdvisor = Boolean(rawSet.useInBuildAdvisor);
+    const blocksRaw = Array.isArray(rawSet.blocks) ? rawSet.blocks : [];
+    const blocks = blocksRaw.map((b, idx) => ({
+      title: String(b?.title || `Block ${idx + 1}`).trim().slice(0, 50) || `Block ${idx + 1}`,
+      items: Array.isArray(b?.items)
+        ? b.items.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0)
+        : []
+    }));
+    const entry = {
+      id,
+      title,
+      championName,
+      championId,
+      lane,
+      useInBuildAdvisor,
+      updatedAt: Date.now(),
+      blocks: blocks.length ? blocks : [{ title: 'Core Build', items: [] }]
+    };
+
+    const champKey = championName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (useInBuildAdvisor && champKey) {
+      for (const s of this.data.customItemSets) {
+        if (!s || s.id === id) continue;
+        const otherKey = String(s.championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (otherKey === champKey && s.useInBuildAdvisor) {
+          s.useInBuildAdvisor = false;
+        }
+      }
+    }
+
+    const existingIdx = this.data.customItemSets.findIndex((s) => s && s.id === id);
+    if (existingIdx >= 0) {
+      this.data.customItemSets[existingIdx] = entry;
+    } else {
+      this.data.customItemSets.push(entry);
+    }
+    this.save();
+    return JSON.parse(JSON.stringify(entry));
+  }
+
+  deleteCustomItemSet(setId) {
+    if (!Array.isArray(this.data.customItemSets)) {
+      this.data.customItemSets = [];
+    }
+    const target = String(setId || '');
+    this.data.customItemSets = this.data.customItemSets.filter((s) => s && String(s.id) !== target);
+    this.save();
+    return this.getCustomItemSets();
+  }
+
+  getActiveAdvisorBuildForChampion(championName) {
+    const targetKey = String(championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!targetKey) return null;
+    const sets = Array.isArray(this.data.customItemSets) ? this.data.customItemSets : [];
+    const match = sets.find((s) => {
+      if (!s || !s.useInBuildAdvisor) return false;
+      const key = String(s.championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      return key === targetKey;
+    });
+    if (!match) return null;
+
+    const bootIds = new Set([3006, 3009, 3020, 3047, 3111, 3158, 3170, 3171, 3172, 3173, 3174, 3175, 3176]);
+    let bootsId = null;
+    const coreIds = [];
+    const seen = new Set();
+    for (const blk of Array.isArray(match.blocks) ? match.blocks : []) {
+      for (const rawId of Array.isArray(blk?.items) ? blk.items : []) {
+        const id = Number(rawId);
+        if (!Number.isFinite(id) || id <= 0) continue;
+        if (bootIds.has(id)) {
+          if (!bootsId) bootsId = id;
+          continue;
+        }
+        if (id >= 3850 && id <= 3877) continue;
+        if (id === 2003 || id === 2055 || id === 3340 || id === 3363 || id === 3364) continue;
+        if (!seen.has(id)) {
+          seen.add(id);
+          coreIds.push(id);
+        }
+      }
+    }
+    if (!bootsId && coreIds.length === 0) return null;
+    return {
+      source: 'custom',
+      title: match.title,
+      championName: match.championName,
+      bootsId,
+      coreIds: coreIds.slice(0, 5)
+    };
   }
 }
 

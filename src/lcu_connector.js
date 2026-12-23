@@ -24,8 +24,59 @@ class LcuConnector {
     this.latestDDragonVersion = '16.22.1';
     this.buildAdvisor = new BuildAdvisor(this.latestDDragonVersion);
     this.lolalytics = new LolalyticsClient();
+    this.customBuildProvider = null;
     this._liveScoutingCache = null; // { key, ts, byName: { [normName]: { rank, winrate, tags } }, running }
     this._ddragonReady = this.initDDragon();
+  }
+
+  setCustomBuildProvider(fn) {
+    this.customBuildProvider = typeof fn === 'function' ? fn : null;
+  }
+
+  async exportItemSetToLcu(itemSet) {
+    if (!itemSet || !Array.isArray(itemSet.blocks)) {
+      throw new Error('Ungültiges Item-Set.');
+    }
+    const me = await this.lcuRequest('/lol-summoner/v1/current-summoner');
+    const summonerId = me?.summonerId;
+    if (!summonerId) {
+      throw new Error('League Client Summoner-ID nicht verfügbar.');
+    }
+    const current = await this.lcuRequest(`/lol-item-sets/v1/item-sets/${summonerId}/sets`).catch(() => ({ itemSets: [] }));
+    const list = Array.isArray(current?.itemSets) ? [...current.itemSets] : [];
+    const uid = `poromac-${String(itemSet.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    const title = `PoroMac: ${String(itemSet.title || 'Custom Build').slice(0, 42)}`;
+    const riotSet = {
+      uid,
+      title,
+      type: 'custom',
+      map: 'any',
+      mode: 'any',
+      sortrank: 0,
+      startedFrom: 'blank',
+      associatedChampions: Number(itemSet.championId) > 0 ? [Number(itemSet.championId)] : [],
+      associatedMaps: [11, 12],
+      blocks: itemSet.blocks
+        .filter((b) => b && Array.isArray(b.items) && b.items.length > 0)
+        .map((b, idx) => ({
+          type: String(b.title || `Block ${idx + 1}`).slice(0, 45),
+          hideIfSummonerSpell: '',
+          showIfSummonerSpell: '',
+          items: b.items.map((id) => ({ id: String(Number(id)), count: 1 }))
+        }))
+    };
+    const existingIdx = list.findIndex((s) => s && s.uid === uid);
+    if (existingIdx >= 0) {
+      list[existingIdx] = riotSet;
+    } else {
+      list.push(riotSet);
+    }
+    await this.lcuRequest(`/lol-item-sets/v1/item-sets/${summonerId}/sets`, 'PUT', {
+      accountId: current?.accountId || me?.accountId || 0,
+      timestamp: Date.now(),
+      itemSets: list
+    });
+    return { ok: true, title };
   }
 
   attachLolalyticsStorage(userDataDir) {
@@ -126,12 +177,44 @@ class LcuConnector {
     const itemCatalog = {};
     for (const [idStr, meta] of Object.entries(ITEM_CATALOG || {})) {
       if (meta && meta.name) {
-        itemCatalog[idStr] = { name: meta.name, cost: meta.cost ?? 0 };
+        itemCatalog[idStr] = {
+          name: meta.name,
+          nameDe: meta.nameDe || meta.name,
+          cost: meta.cost ?? 0,
+          baseCost: meta.baseCost ?? 0,
+          description: meta.description || '',
+          plaintext: meta.plaintext || '',
+          tags: Array.isArray(meta.tags) ? meta.tags : [],
+          components: Array.isArray(meta.components) ? meta.components : [],
+          into: Array.isArray(meta.into) ? meta.into : [],
+          purchasable: meta.purchasable !== false,
+          inStore: meta.inStore !== false,
+          srMap: meta.srMap !== false,
+          requiredChampion: meta.requiredChampion || '',
+          requiredAlly: meta.requiredAlly || '',
+          depth: meta.depth || 1
+        };
       }
     }
     for (const [idStr, meta] of Object.entries(this.buildAdvisor.liveCatalog || {})) {
       if (meta && meta.name) {
-        itemCatalog[idStr] = { name: meta.name, cost: meta.cost ?? 0 };
+        itemCatalog[idStr] = {
+          name: meta.name,
+          nameDe: meta.nameDe || meta.name,
+          cost: meta.cost ?? 0,
+          baseCost: meta.baseCost ?? 0,
+          description: meta.description || '',
+          plaintext: meta.plaintext || '',
+          tags: Array.isArray(meta.tags) ? meta.tags : [],
+          components: Array.isArray(meta.components) ? meta.components : [],
+          into: Array.isArray(meta.into) ? meta.into : [],
+          purchasable: meta.purchasable !== false,
+          inStore: meta.inStore !== false,
+          srMap: meta.srMap !== false,
+          requiredChampion: meta.requiredChampion || '',
+          requiredAlly: meta.requiredAlly || '',
+          depth: meta.depth || 1
+        };
       }
     }
 
@@ -215,16 +298,19 @@ class LcuConnector {
         this.latestDDragonVersion = versions[0];
         this.buildAdvisor.setVersion(this.latestDDragonVersion);
       }
-      const [champData, itemData] = await Promise.all([
+      const [champData, itemData, itemDataDe] = await Promise.all([
         this.fetchJson(
           `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/champion.json`
         ).catch(() => null),
         this.fetchJson(
           `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/item.json`
+        ).catch(() => null),
+        this.fetchJson(
+          `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/de_DE/item.json`
         ).catch(() => null)
       ]);
       if (itemData && itemData.data) {
-        this.buildAdvisor.loadLiveItemData(itemData);
+        this.buildAdvisor.loadLiveItemData(itemData, itemDataDe);
       }
       if (champData && champData.data) {
         for (const key of Object.keys(champData.data)) {
@@ -905,13 +991,14 @@ class LcuConnector {
     const myLivePos = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(rawLivePos) ? rawLivePos : '';
     this.lolalytics.ensureBuild(myLiveChamp, myLivePos);
     const lolaLiveBuild = this.lolalytics.getCachedBuild(myLiveChamp, myLivePos);
+    const customOverride = this.customBuildProvider ? this.customBuildProvider(myLiveChamp) : null;
     const buildAnalysis = this.buildAdvisor.generateRecommendations({
       championName: myLiveChamp,
       position: myLivePos,
       currentGold,
       ownedItems,
       enemyTeam,
-      externalBuild: lolaLiveBuild,
+      externalBuild: customOverride || lolaLiveBuild,
       liveStats: champStatsClean
     });
 

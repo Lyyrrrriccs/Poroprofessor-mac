@@ -405,7 +405,8 @@ function parseLolalyticsHtml(html, { championName = '', position = '', eloTier =
     item4: parseItemStatList(root.item4 ? deref(root.item4) : null, 8),
     item5: parseItemStatList(root.item5 ? deref(root.item5) : null, 8),
     popular: parseItemStatList(root.popularItem ? deref(root.popularItem) : null, 10),
-    winning: parseItemStatList(root.winningItem ? deref(root.winningItem) : null, 8)
+    winning: parseItemStatList(root.winningItem ? deref(root.winningItem) : null, 8),
+    allItems: parseItemStatList(root.item ? deref(root.item) : null, 80)
   };
 
   const parseCoreSummary = (coreNode) => {

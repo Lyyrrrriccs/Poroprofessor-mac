@@ -660,6 +660,11 @@ function renderDetail() {
   renderRunes(b.runes);
   state.counterLane = b.matchupStats?.defaultLane || String(b.lane || '').toLowerCase();
   renderCountersSection();
+
+  // Keep Item Editor WR badges live when Elo/Region/Champion changes
+  if (editorState.view === 'editor') {
+    renderEditorAll();
+  }
 }
 
 function applyItemTab() {
@@ -928,6 +933,756 @@ function wireEvents() {
 
   window.poromac.onMetaSelectChampion?.((champName) => {
     if (champName) selectChampion(champName, '');
+  });
+
+  window.poromac.onMetaSwitchView?.((viewName) => {
+    switchMetaView(viewName === 'editor' ? 'editor' : 'meta');
+  });
+
+  wireEditorEvents();
+}
+
+// --- Item Editor (Shop Browser, Descriptions, Live Champ Item-WR, Custom Sets & LCU Export) ---
+const editorState = {
+  view: 'meta',
+  search: '',
+  cat: 'all',
+  sortBy: 'wr',
+  onlyWithWr: false,
+  selectedItemId: null,
+  activeBlockIdx: 0,
+  savedSets: [],
+  currentSet: {
+    id: null,
+    title: 'Neues Item-Set',
+    championName: '',
+    championId: null,
+    lane: '',
+    useInBuildAdvisor: false,
+    blocks: [
+      { title: 'Start-Items', items: [] },
+      { title: 'Core Build', items: [] },
+      { title: 'Situativ', items: [] }
+    ]
+  }
+};
+
+function switchMetaView(viewName = 'meta') {
+  editorState.view = viewName === 'editor' ? 'editor' : 'meta';
+  const metaView = document.getElementById('metaExplorerView');
+  const edView = document.getElementById('metaEditorView');
+  document.querySelectorAll('#metaViewTabs .meta-vtab').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-view') === editorState.view);
+  });
+  if (editorState.view === 'editor') {
+    metaView?.classList.add('hidden');
+    edView?.classList.remove('hidden');
+    if (!editorState.currentSet.championName && state.currentChampMeta?.name) {
+      editorState.currentSet.championName = state.currentChampMeta.name;
+      editorState.currentSet.championId = state.currentChampMeta.cid || null;
+    }
+    syncEditorChampDropdown();
+    loadCustomItemSets().then(() => {
+      renderEditorAll();
+      if (!editorState.selectedItemId) {
+        const firstCore = state.currentBuild?.coreIds?.[0] || 3078;
+        if (state.itemCatalog[String(firstCore)]) {
+          selectInspectorItem(firstCore);
+        }
+      }
+    });
+  } else {
+    edView?.classList.add('hidden');
+    metaView?.classList.remove('hidden');
+  }
+}
+
+function getItemWrMapForCurrentChamp() {
+  const map = new Map();
+  const isStats = state.currentBuild?.itemStats;
+  if (!isStats) return map;
+
+  const mergeSlot = (list, slotLabel) => {
+    for (const row of Array.isArray(list) ? list : []) {
+      const id = Number(row?.id);
+      if (!id) continue;
+      const cur = map.get(id) || { id, wr: null, pr: null, n: 0, time: null, slots: [] };
+      if (slotLabel === 'ALL') {
+        cur.wr = row.wr ?? cur.wr;
+        cur.pr = row.pr ?? cur.pr;
+        cur.n = Math.max(cur.n, Number(row.n) || 0);
+        cur.time = row.time ?? cur.time;
+      } else {
+        if (cur.wr === null && row.wr !== null) cur.wr = row.wr;
+        if (cur.pr === null && row.pr !== null) cur.pr = row.pr;
+        if (!cur.n && row.n) cur.n = Number(row.n) || 0;
+        if (!cur.time && row.time) cur.time = row.time;
+        cur.slots.push({ label: slotLabel, wr: row.wr, pr: row.pr, n: row.n });
+      }
+      map.set(id, cur);
+    }
+  };
+
+  mergeSlot(isStats.allItems, 'ALL');
+  mergeSlot(isStats.popular, 'Beliebt');
+  mergeSlot(isStats.winning, 'Top-WR');
+  mergeSlot(isStats.boots, 'Schuhe');
+  mergeSlot(isStats.start, 'Start');
+  mergeSlot(isStats.item1, '1. Item');
+  mergeSlot(isStats.item2, '2. Item');
+  mergeSlot(isStats.item3, '3. Item');
+  mergeSlot(isStats.item4, '4. Item');
+  mergeSlot(isStats.item5, '5. Item');
+  return map;
+}
+
+function formatItemDescription(rawDesc) {
+  if (!rawDesc) return '<span class="meta-hint">Keine Beschreibung verfügbar (online mit Data Dragon laden).</span>';
+  // 1. Escape ALL HTML first so remote Data Dragon text can never inject scripts/markup
+  let safe = escapeHtml(String(rawDesc));
+  // 2. Restore ONLY safe, known Data Dragon formatting tags as styled spans
+  const tagMap = [
+    ['mainText', 'span', 'dd-main'],
+    ['stats', 'div', 'dd-stats'],
+    ['attention', 'span', 'dd-att'],
+    ['passive', 'span', 'dd-passive'],
+    ['active', 'span', 'dd-active'],
+    ['physicalDamage', 'span', 'dd-phys'],
+    ['magicDamage', 'span', 'dd-mag'],
+    ['trueDamage', 'span', 'dd-true'],
+    ['healing', 'span', 'dd-heal'],
+    ['shield', 'span', 'dd-heal'],
+    ['speed', 'span', 'dd-speed'],
+    ['status', 'span', 'dd-status'],
+    ['rules', 'div', 'dd-rules'],
+    ['keywordMajor', 'span', 'dd-att'],
+    ['keywordStealth', 'span', 'dd-status'],
+    ['scaleAD', 'span', 'dd-phys'],
+    ['scaleAP', 'span', 'dd-mag'],
+    ['scaleHealth', 'span', 'dd-heal'],
+    ['scaleArmor', 'span', 'dd-att'],
+    ['scaleMR', 'span', 'dd-speed'],
+    ['rarityMythic', 'span', 'dd-att'],
+    ['rarityLegendary', 'span', 'dd-passive']
+  ];
+  for (const [ddTag, htmlTag, cls] of tagMap) {
+    const openRe = new RegExp(`&lt;${ddTag}&gt;`, 'gi');
+    const closeRe = new RegExp(`&lt;\\/${ddTag}&gt;`, 'gi');
+    safe = safe.replace(openRe, `<${htmlTag} class="${cls}">`).replace(closeRe, `</${htmlTag}>`);
+  }
+  safe = safe
+    .replace(/&lt;br\s*\/?&gt;/gi, '<br>')
+    .replace(/&lt;li&gt;/gi, '<br>• ')
+    .replace(/&lt;\/li&gt;/gi, '')
+    .replace(/&lt;\/?[^&;]+&gt;/gi, '')
+    .replace(/&amp;nbsp;/gi, ' ');
+  return safe;
+}
+
+function getEditorItemDisplayName(id) {
+  const m = state.itemCatalog[String(id)];
+  return m?.nameDe || m?.name || `Item #${id}`;
+}
+
+function itemMatchesCategory(meta, cat) {
+  if (cat === 'all') return true;
+  const tags = Array.isArray(meta.tags) ? meta.tags : [];
+  if (cat === 'ad') return tags.includes('Damage') || tags.includes('ArmorPenetration') || tags.includes('LifeSteal');
+  if (cat === 'ap') return tags.includes('SpellDamage') || tags.includes('MagicPenetration');
+  if (cat === 'tank') return tags.includes('Health') || tags.includes('Armor') || tags.includes('SpellBlock') || tags.includes('HealthRegen');
+  if (cat === 'crit') return tags.includes('AttackSpeed') || tags.includes('CriticalStrike') || tags.includes('OnHit');
+  if (cat === 'boots') return tags.includes('Boots');
+  if (cat === 'support') return tags.includes('GoldPer') || tags.includes('Aura') || (Number(meta.id) >= 3850 && Number(meta.id) <= 3877) || tags.includes('Vision');
+  if (cat === 'start') return tags.includes('Lane') || tags.includes('Jungle') || tags.includes('Consumable') || (Number(meta.cost) > 0 && Number(meta.cost) <= 500);
+  return true;
+}
+
+function getFilteredShopItems() {
+  const q = editorState.search.trim().toLowerCase();
+  const cat = editorState.cat;
+  const wrMap = getItemWrMapForCurrentChamp();
+  const list = [];
+
+  for (const [idStr, meta] of Object.entries(state.itemCatalog || {})) {
+    const id = Number(idStr);
+    if (!Number.isFinite(id) || id <= 0 || !meta) continue;
+    if (meta.srMap === false || meta.purchasable === false || meta.inStore === false) continue;
+    if (meta.requiredChampion || meta.requiredAlly) continue;
+    if (id >= 7000 && id < 7100) continue; // Hide Ornn masterwork duplicates
+
+    const entry = { ...meta, id, wrInfo: wrMap.get(id) || null };
+    if (editorState.onlyWithWr && !entry.wrInfo) continue;
+    if (!itemMatchesCategory(entry, cat)) continue;
+
+    if (q) {
+      const hay = `${entry.nameDe || ''} ${entry.name || ''} ${entry.plaintext || ''} ${(entry.tags || []).join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    list.push(entry);
+  }
+
+  const sortBy = editorState.sortBy;
+  list.sort((a, b) => {
+    if (sortBy === 'name') return getEditorItemDisplayName(a.id).localeCompare(getEditorItemDisplayName(b.id));
+    if (sortBy === 'cost') return (b.cost || 0) - (a.cost || 0);
+    if (sortBy === 'pr') {
+      const diff = (b.wrInfo?.pr ?? -1) - (a.wrInfo?.pr ?? -1);
+      if (diff !== 0) return diff;
+      return (b.cost || 0) - (a.cost || 0);
+    }
+    // Default: Champ WR desc (items with WR first)
+    const aHas = a.wrInfo && a.wrInfo.wr !== null ? 1 : 0;
+    const bHas = b.wrInfo && b.wrInfo.wr !== null ? 1 : 0;
+    if (aHas !== bHas) return bHas - aHas;
+    if (aHas && bHas && a.wrInfo.wr !== b.wrInfo.wr) return b.wrInfo.wr - a.wrInfo.wr;
+    return (b.cost || 0) - (a.cost || 0);
+  });
+
+  return list;
+}
+
+function renderEditorBrowser() {
+  const listEl = document.getElementById('edItemList');
+  const metaEl = document.getElementById('edBrowserMeta');
+  if (!listEl) return;
+
+  const items = getFilteredShopItems();
+  const champTxt = state.currentChampMeta?.name
+    ? `${state.currentChampMeta.name} (${getFilterLabel()})`
+    : 'Kein Champion gewählt';
+  if (metaEl) metaEl.textContent = `${items.length} Items • WR für ${champTxt}`;
+
+  listEl.innerHTML = items
+    .map((it) => {
+      const nameDe = getEditorItemDisplayName(it.id);
+      const sub = it.name && it.name !== nameDe ? it.name : (it.plaintext || '');
+      const active = Number(editorState.selectedItemId) === Number(it.id);
+      const wrTxt = it.wrInfo?.wr !== null && it.wrInfo?.wr !== undefined ? fmtPct(it.wrInfo.wr, 1) : '';
+      return `
+        <div class="ed-item-row${active ? ' active' : ''}" data-item-id="${it.id}" title="${escapeHtml(nameDe)} — Doppelklick fügt hinzu">
+          <img src="${escapeHtml(getItemIconUrl(it.id))}" alt="${escapeHtml(nameDe)}" loading="lazy" />
+          <div class="eir-mid">
+            <span class="eir-name">${escapeHtml(nameDe)}</span>
+            <span class="eir-sub">${escapeHtml(sub)}</span>
+          </div>
+          <div class="eir-right">
+            ${wrTxt ? `<div class="eir-wr ${wrClass(it.wrInfo.wr)}">${escapeHtml(wrTxt)}</div>` : ''}
+            <div class="eir-cost">${it.cost || 0}g</div>
+          </div>
+          <button type="button" class="eir-add-btn" data-add-id="${it.id}" title="In aktiven Block hinzufügen">+</button>
+        </div>
+      `;
+    })
+    .join('');
+
+  listEl.querySelectorAll('.ed-item-row').forEach((row) => {
+    const id = Number(row.getAttribute('data-item-id'));
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('.eir-add-btn')) return;
+      selectInspectorItem(id);
+    });
+    row.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.eir-add-btn')) return;
+      addItemToActiveBlock(id);
+    });
+  });
+
+  listEl.querySelectorAll('.eir-add-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = Number(btn.getAttribute('data-add-id'));
+      addItemToActiveBlock(id);
+      selectInspectorItem(id);
+    });
+  });
+}
+
+function selectInspectorItem(itemId) {
+  editorState.selectedItemId = Number(itemId) || null;
+  renderEditorInspector();
+  renderEditorBrowser();
+}
+
+function renderEditorInspector() {
+  const empty = document.getElementById('edInspEmpty');
+  const body = document.getElementById('edInspBody');
+  const id = editorState.selectedItemId;
+  const meta = id ? state.itemCatalog[String(id)] : null;
+  if (!id || !meta) {
+    empty?.classList.remove('hidden');
+    body?.classList.add('hidden');
+    return;
+  }
+
+  empty?.classList.add('hidden');
+  body?.classList.remove('hidden');
+
+  const nameDe = getEditorItemDisplayName(id);
+  document.getElementById('edInspIcon').src = getItemIconUrl(id);
+  document.getElementById('edInspNameDe').textContent = nameDe;
+  document.getElementById('edInspNameEn').textContent = meta.name && meta.name !== nameDe ? meta.name : `ID #${id}`;
+  const combineTxt = meta.baseCost > 0 && meta.baseCost !== meta.cost ? ` (Kombinieren: ${meta.baseCost}g)` : '';
+  document.getElementById('edInspGold').textContent = `${meta.cost || 0} Gold${combineTxt}`;
+
+  const plainEl = document.getElementById('edInspPlaintext');
+  if (meta.plaintext) {
+    plainEl.textContent = meta.plaintext;
+    plainEl.classList.remove('hidden');
+  } else {
+    plainEl.classList.add('hidden');
+  }
+
+  // Live Champion Item WR
+  const wrMap = getItemWrMapForCurrentChamp();
+  const wrInfo = wrMap.get(Number(id));
+  const wrTitle = document.getElementById('edInspWrTitle');
+  const wrBody = document.getElementById('edInspWrBody');
+  const champName = state.currentChampMeta?.name || 'Champion';
+  wrTitle.textContent = `📊 ${champName} WR (${getFilterLabel()})`;
+
+  if (wrInfo) {
+    const slotBadges = wrInfo.slots
+      .filter((s) => s && s.wr !== null)
+      .map((s) => `<span class="ed-slot-badge">${escapeHtml(s.label)}: <strong class="${wrClass(s.wr)}">${fmtPct(s.wr, 1)}</strong></span>`)
+      .join('');
+    wrBody.innerHTML = `
+      <div class="ed-wr-kpis">
+        <div class="ed-wr-box"><span>WINRATE</span><strong class="${wrClass(wrInfo.wr)}">${fmtPct(wrInfo.wr, 2)}</strong></div>
+        <div class="ed-wr-box"><span>PICKRATE</span><strong>${fmtPct(wrInfo.pr, 1)}</strong></div>
+        <div class="ed-wr-box"><span>SPIELE</span><strong>${fmtNum(wrInfo.n)}</strong></div>
+      </div>
+      ${wrInfo.time ? `<div class="meta-hint">Ø Bauzeit: Minute ${wrInfo.time}</div>` : ''}
+      ${slotBadges ? `<div class="ed-slot-badges">${slotBadges}</div>` : ''}
+    `;
+  } else {
+    wrBody.innerHTML = `<span class="meta-hint">Keine aktuellen WR-Daten für dieses Item auf ${escapeHtml(champName)} (${escapeHtml(getFilterLabel())}).</span>`;
+  }
+
+  // Formatted description
+  document.getElementById('edInspDesc').innerHTML = formatItemDescription(meta.description);
+
+  // Recipe (from) & Upgrades (into)
+  const renderTreeSection = (secId, listId, ids) => {
+    const sec = document.getElementById(secId);
+    const listEl = document.getElementById(listId);
+    const valid = (Array.isArray(ids) ? ids : []).filter((cid) => state.itemCatalog[String(cid)]);
+    if (!valid.length) {
+      sec?.classList.add('hidden');
+      return;
+    }
+    sec?.classList.remove('hidden');
+    listEl.innerHTML = valid
+      .slice(0, 12)
+      .map((cid) => `
+        <button type="button" class="ed-tree-chip" data-tree-id="${cid}">
+          <img src="${escapeHtml(getItemIconUrl(cid))}" alt="${escapeHtml(getEditorItemDisplayName(cid))}" />
+          <span>${escapeHtml(getEditorItemDisplayName(cid))}</span>
+        </button>
+      `)
+      .join('');
+    listEl.querySelectorAll('.ed-tree-chip').forEach((btn) => {
+      btn.addEventListener('click', () => selectInspectorItem(Number(btn.getAttribute('data-tree-id'))));
+    });
+  };
+
+  renderTreeSection('edInspFromSec', 'edInspFromList', meta.components);
+  renderTreeSection('edInspIntoSec', 'edInspIntoList', meta.into);
+}
+
+function addItemToActiveBlock(itemId) {
+  const id = Number(itemId);
+  if (!id) return;
+  if (!editorState.currentSet.blocks.length) {
+    editorState.currentSet.blocks.push({ title: 'Core Build', items: [] });
+  }
+  const idx = Math.min(Math.max(0, editorState.activeBlockIdx), editorState.currentSet.blocks.length - 1);
+  editorState.currentSet.blocks[idx].items.push(id);
+  renderEditorBlocks();
+}
+
+function showEdFeedback(msg, type = 'ok') {
+  const el = document.getElementById('edFeedback');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = `ed-feedback ${type}`;
+}
+
+function syncEditorChampDropdown() {
+  const sel = document.getElementById('edSetChampSelect');
+  if (!sel) return;
+  const sorted = [...state.champions].sort((a, b) => a.name.localeCompare(b.name));
+  sel.innerHTML = `<option value="">Alle Champions</option>` +
+    sorted.map((c) => `<option value="${escapeHtml(c.name)}" data-cid="${c.cid || ''}">${escapeHtml(c.name)}</option>`).join('');
+  sel.value = editorState.currentSet.championName || '';
+}
+
+function syncSavedSetsDropdown() {
+  const sel = document.getElementById('edSavedSetsSelect');
+  if (!sel) return;
+  sel.innerHTML = `<option value="">— Neues ungespeichertes Set —</option>` +
+    editorState.savedSets
+      .map((s) => `<option value="${escapeHtml(s.id)}">${s.useInBuildAdvisor ? '🛡️ ' : ''}${escapeHtml(s.title)}${s.championName ? ` (${escapeHtml(s.championName)})` : ''}</option>`)
+      .join('');
+  sel.value = editorState.currentSet.id || '';
+}
+
+function renderEditorBlocks() {
+  const listEl = document.getElementById('edBlocksList');
+  const sumEl = document.getElementById('edSummaryBar');
+  const titleEl = document.getElementById('edSetTitle');
+  const advEl = document.getElementById('edUseInAdvisor');
+  const champEl = document.getElementById('edSetChampSelect');
+  const delBtn = document.getElementById('btnEdDeleteSet');
+  if (!listEl) return;
+
+  if (titleEl && document.activeElement !== titleEl) titleEl.value = editorState.currentSet.title || '';
+  if (advEl) advEl.checked = Boolean(editorState.currentSet.useInBuildAdvisor);
+  if (champEl && champEl.value !== (editorState.currentSet.championName || '')) champEl.value = editorState.currentSet.championName || '';
+  if (delBtn) delBtn.disabled = !editorState.currentSet.id;
+
+  const wrMap = getItemWrMapForCurrentChamp();
+  let totalItems = 0;
+  let coreGold = 0;
+  const coreWrs = [];
+
+  listEl.innerHTML = editorState.currentSet.blocks
+    .map((blk, bIdx) => {
+      const isAct = bIdx === editorState.activeBlockIdx;
+      const items = Array.isArray(blk.items) ? blk.items : [];
+      totalItems += items.length;
+      if (/core|kern/i.test(blk.title || '') || (editorState.currentSet.blocks.length === 1)) {
+        for (const id of items) {
+          coreGold += Number(state.itemCatalog[String(id)]?.cost) || 0;
+          const wi = wrMap.get(Number(id));
+          if (wi && wi.wr !== null) coreWrs.push(Number(wi.wr));
+        }
+      }
+
+      const itemsHtml = items.length
+        ? items
+            .map((id, iIdx) => {
+              const name = getEditorItemDisplayName(id);
+              const cost = Number(state.itemCatalog[String(id)]?.cost) || 0;
+              const wi = wrMap.get(Number(id));
+              const wrTxt = wi && wi.wr !== null ? fmtPct(wi.wr, 1) : '';
+              return `
+                <div class="ed-pill-item" data-inspect-id="${id}" title="${escapeHtml(name)}">
+                  <img src="${escapeHtml(getItemIconUrl(id))}" alt="${escapeHtml(name)}" />
+                  <div class="epi-meta">
+                    <span class="epi-name">${escapeHtml(name)}</span>
+                    <span class="epi-sub">${cost}g${wrTxt ? ` • <strong class="${wrClass(wi.wr)}">${wrTxt}</strong>` : ''}</span>
+                  </div>
+                  <div class="epi-controls">
+                    ${iIdx > 0 ? `<button type="button" class="epi-btn" data-move-item="${bIdx}:${iIdx}:-1" title="Nach links">◀</button>` : ''}
+                    ${iIdx < items.length - 1 ? `<button type="button" class="epi-btn" data-move-item="${bIdx}:${iIdx}:1" title="Nach rechts">▶</button>` : ''}
+                    <button type="button" class="epi-btn del" data-del-item="${bIdx}:${iIdx}" title="Entfernen">×</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')
+        : '<span class="ed-block-empty">Leer — links Item per „+“ oder Doppelklick hinzufügen</span>';
+
+      return `
+        <div class="ed-block-card${isAct ? ' active' : ''}" data-block-idx="${bIdx}">
+          <div class="ed-block-head">
+            <input type="text" class="ed-block-title-input" data-block-title="${bIdx}" value="${escapeHtml(blk.title)}" maxlength="50" />
+            <div class="ed-block-btns">
+              ${bIdx > 0 ? `<button type="button" class="ed-mini-btn" data-move-block="${bIdx}:-1" title="Block nach oben">↑</button>` : ''}
+              ${bIdx < editorState.currentSet.blocks.length - 1 ? `<button type="button" class="ed-mini-btn" data-move-block="${bIdx}:1" title="Block nach unten">↓</button>` : ''}
+              ${editorState.currentSet.blocks.length > 1 ? `<button type="button" class="ed-mini-btn" data-del-block="${bIdx}" title="Block löschen">✕</button>` : ''}
+            </div>
+          </div>
+          <div class="ed-block-items">${itemsHtml}</div>
+        </div>
+      `;
+    })
+    .join('');
+
+  if (sumEl) {
+    const avgWr = coreWrs.length ? (coreWrs.reduce((a, b) => a + b, 0) / coreWrs.length).toFixed(1) : null;
+    sumEl.innerHTML = `
+      <span>🧩 <strong>${totalItems}</strong> Items</span>
+      <span>💰 Core-Gold: <strong>${coreGold}g</strong></span>
+      <span>📊 Ø Core-WR: <strong class="${avgWr ? wrClass(avgWr) : ''}">${avgWr ? `${avgWr}%` : '—'}</strong></span>
+      <span>🎯 Ziel-Block: <strong>${escapeHtml(editorState.currentSet.blocks[editorState.activeBlockIdx]?.title || '—')}</strong></span>
+    `;
+  }
+
+  listEl.querySelectorAll('.ed-block-card').forEach((card) => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('button') || e.target.closest('input') || e.target.closest('.ed-pill-item')) return;
+      editorState.activeBlockIdx = Number(card.getAttribute('data-block-idx')) || 0;
+      renderEditorBlocks();
+    });
+  });
+
+  listEl.querySelectorAll('.ed-block-title-input').forEach((inp) => {
+    const bIdx = Number(inp.getAttribute('data-block-title'));
+    inp.addEventListener('focus', () => {
+      editorState.activeBlockIdx = bIdx;
+    });
+    inp.addEventListener('input', () => {
+      if (editorState.currentSet.blocks[bIdx]) {
+        editorState.currentSet.blocks[bIdx].title = inp.value;
+      }
+    });
+  });
+
+  listEl.querySelectorAll('[data-move-block]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const [idxStr, dirStr] = btn.getAttribute('data-move-block').split(':');
+      const i = Number(idxStr);
+      const j = i + Number(dirStr);
+      const arr = editorState.currentSet.blocks;
+      if (j < 0 || j >= arr.length) return;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      editorState.activeBlockIdx = j;
+      renderEditorBlocks();
+    });
+  });
+
+  listEl.querySelectorAll('[data-del-block]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = Number(btn.getAttribute('data-del-block'));
+      editorState.currentSet.blocks.splice(idx, 1);
+      editorState.activeBlockIdx = Math.max(0, Math.min(editorState.activeBlockIdx, editorState.currentSet.blocks.length - 1));
+      renderEditorBlocks();
+    });
+  });
+
+  listEl.querySelectorAll('[data-inspect-id]').forEach((pill) => {
+    pill.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      selectInspectorItem(Number(pill.getAttribute('data-inspect-id')));
+    });
+  });
+
+  listEl.querySelectorAll('[data-move-item]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const [bStr, iStr, dStr] = btn.getAttribute('data-move-item').split(':');
+      const b = Number(bStr);
+      const i = Number(iStr);
+      const j = i + Number(dStr);
+      const items = editorState.currentSet.blocks[b]?.items;
+      if (!items || j < 0 || j >= items.length) return;
+      [items[i], items[j]] = [items[j], items[i]];
+      renderEditorBlocks();
+    });
+  });
+
+  listEl.querySelectorAll('[data-del-item]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const [bStr, iStr] = btn.getAttribute('data-del-item').split(':');
+      editorState.currentSet.blocks[Number(bStr)]?.items.splice(Number(iStr), 1);
+      renderEditorBlocks();
+    });
+  });
+}
+
+function renderEditorAll() {
+  syncSavedSetsDropdown();
+  renderEditorBrowser();
+  renderEditorBlocks();
+  renderEditorInspector();
+}
+
+async function loadCustomItemSets() {
+  try {
+    const res = await window.poromac.getCustomItemSets?.();
+    if (res?.ok && Array.isArray(res.sets)) {
+      editorState.savedSets = res.sets;
+    }
+  } catch (_e) {}
+}
+
+function fillEditorFromLolalytics() {
+  const b = state.currentBuild;
+  const c = state.currentChampMeta;
+  if (!b || !c) {
+    showEdFeedback('Bitte zuerst einen Champion in „Meta & WR“ laden.', 'err');
+    return;
+  }
+  const boots = (b.itemStats?.boots || []).map((x) => x.id).slice(0, 3);
+  if (!boots.length && b.bootsId) boots.push(b.bootsId);
+  const start = Array.isArray(b.startIds) && b.startIds.length ? [...b.startIds] : (b.itemStats?.start || []).map((x) => x.id).slice(0, 3);
+  const core = Array.isArray(b.coreIds) ? b.coreIds.slice(0, 4) : [];
+  const sit = [
+    ...(Array.isArray(b.situationalIds) ? b.situationalIds : []),
+    ...((b.itemStats?.item4 || []).map((x) => x.id)),
+    ...((b.itemStats?.item5 || []).map((x) => x.id))
+  ].filter((id, idx, arr) => id && !core.includes(id) && !boots.includes(id) && arr.indexOf(id) === idx).slice(0, 5);
+
+  editorState.currentSet = {
+    id: editorState.currentSet.id || null,
+    title: `${c.name} ${LANE_LABELS[String(b.lane || '').toLowerCase()] || ''} (${getFilterLabel()})`.trim(),
+    championName: c.name,
+    championId: c.cid || null,
+    lane: b.lane || '',
+    useInBuildAdvisor: editorState.currentSet.useInBuildAdvisor,
+    blocks: [
+      { title: 'Start-Items', items: start },
+      { title: 'Schuhe', items: boots },
+      { title: 'Core Build', items: core },
+      { title: 'Situativ', items: sit }
+    ].filter((blk) => blk.items.length > 0)
+  };
+  editorState.activeBlockIdx = Math.min(2, editorState.currentSet.blocks.length - 1);
+  renderEditorAll();
+  showEdFeedback(`⚡ Build von ${c.name} (${getFilterLabel()}) übernommen!`, 'ok');
+}
+
+function wireEditorEvents() {
+  document.querySelectorAll('#metaViewTabs .meta-vtab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchMetaView(btn.getAttribute('data-view') || 'meta');
+    });
+  });
+
+  document.getElementById('btnHeroOpenEditor')?.addEventListener('click', () => {
+    if (state.currentChampMeta?.name) {
+      editorState.currentSet.championName = state.currentChampMeta.name;
+      editorState.currentSet.championId = state.currentChampMeta.cid || null;
+    }
+    switchMetaView('editor');
+  });
+
+  document.getElementById('edItemSearch')?.addEventListener('input', (e) => {
+    editorState.search = e.target.value || '';
+    renderEditorBrowser();
+  });
+
+  document.querySelectorAll('#edCatChips .meta-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#edCatChips .meta-chip').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      editorState.cat = btn.getAttribute('data-cat') || 'all';
+      renderEditorBrowser();
+    });
+  });
+
+  document.getElementById('edOnlyWithWr')?.addEventListener('change', (e) => {
+    editorState.onlyWithWr = Boolean(e.target.checked);
+    renderEditorBrowser();
+  });
+
+  document.getElementById('edItemSort')?.addEventListener('change', (e) => {
+    editorState.sortBy = e.target.value || 'wr';
+    renderEditorBrowser();
+  });
+
+  document.getElementById('btnEdInspAdd')?.addEventListener('click', () => {
+    if (editorState.selectedItemId) addItemToActiveBlock(editorState.selectedItemId);
+  });
+
+  document.getElementById('btnEdAddBlock')?.addEventListener('click', () => {
+    editorState.currentSet.blocks.push({ title: `Block ${editorState.currentSet.blocks.length + 1}`, items: [] });
+    editorState.activeBlockIdx = editorState.currentSet.blocks.length - 1;
+    renderEditorBlocks();
+  });
+
+  document.getElementById('edSetTitle')?.addEventListener('input', (e) => {
+    editorState.currentSet.title = e.target.value || '';
+  });
+
+  document.getElementById('edUseInAdvisor')?.addEventListener('change', (e) => {
+    editorState.currentSet.useInBuildAdvisor = Boolean(e.target.checked);
+  });
+
+  document.getElementById('edSetChampSelect')?.addEventListener('change', async (e) => {
+    const name = e.target.value || '';
+    const found = state.champions.find((c) => c.name === name);
+    editorState.currentSet.championName = name;
+    editorState.currentSet.championId = found?.cid || null;
+    if (name && (!state.currentChampMeta || state.currentChampMeta.name !== name)) {
+      await selectChampion(name, '');
+    }
+    renderEditorAll();
+  });
+
+  document.getElementById('edSavedSetsSelect')?.addEventListener('change', async (e) => {
+    const id = e.target.value;
+    if (!id) return;
+    const found = editorState.savedSets.find((s) => s.id === id);
+    if (!found) return;
+    editorState.currentSet = JSON.parse(JSON.stringify(found));
+    editorState.activeBlockIdx = 0;
+    if (found.championName && state.currentChampMeta?.name !== found.championName) {
+      await selectChampion(found.championName, '');
+    }
+    renderEditorAll();
+    showEdFeedback(`Geladen: „${found.title}“`, 'ok');
+  });
+
+  document.getElementById('btnEdNewSet')?.addEventListener('click', () => {
+    editorState.currentSet = {
+      id: null,
+      title: state.currentChampMeta?.name ? `${state.currentChampMeta.name} Custom Build` : 'Neues Item-Set',
+      championName: state.currentChampMeta?.name || '',
+      championId: state.currentChampMeta?.cid || null,
+      lane: state.currentBuild?.lane || '',
+      useInBuildAdvisor: false,
+      blocks: [
+        { title: 'Start-Items', items: [] },
+        { title: 'Core Build', items: [] },
+        { title: 'Situativ', items: [] }
+      ]
+    };
+    editorState.activeBlockIdx = 1;
+    renderEditorAll();
+    document.getElementById('edFeedback')?.classList.add('hidden');
+  });
+
+  document.getElementById('btnEdFillLolalytics')?.addEventListener('click', fillEditorFromLolalytics);
+
+  document.getElementById('btnEdSaveSet')?.addEventListener('click', async () => {
+    try {
+      const res = await window.poromac.saveCustomItemSet(editorState.currentSet);
+      if (res?.ok && res.set) {
+        editorState.currentSet = res.set;
+        editorState.savedSets = Array.isArray(res.sets) ? res.sets : editorState.savedSets;
+        syncSavedSetsDropdown();
+        renderEditorBlocks();
+        showEdFeedback(`💾 Gespeichert: „${res.set.title}“${res.set.useInBuildAdvisor ? ' (im Build-Advisor aktiv!)' : ''}`, 'ok');
+      } else {
+        showEdFeedback(`⚠️ Fehler: ${res?.error || 'Konnte nicht speichern'}`, 'err');
+      }
+    } catch (err) {
+      showEdFeedback(`⚠️ Fehler: ${err.message}`, 'err');
+    }
+  });
+
+  document.getElementById('btnEdDeleteSet')?.addEventListener('click', async () => {
+    if (!editorState.currentSet.id) return;
+    try {
+      const res = await window.poromac.deleteCustomItemSet(editorState.currentSet.id);
+      if (res?.ok) {
+        editorState.savedSets = Array.isArray(res.sets) ? res.sets : [];
+        editorState.currentSet.id = null;
+        syncSavedSetsDropdown();
+        renderEditorBlocks();
+        showEdFeedback('🗑️ Item-Set gelöscht.', 'ok');
+      }
+    } catch (err) {
+      showEdFeedback(`⚠️ Fehler: ${err.message}`, 'err');
+    }
+  });
+
+  document.getElementById('btnEdExportLcu')?.addEventListener('click', async () => {
+    try {
+      const res = await window.poromac.exportItemSetToLcu(editorState.currentSet);
+      if (res?.ok) {
+        showEdFeedback(`📤 In deinen League Client exportiert: „${res.title}“`, 'ok');
+      } else {
+        showEdFeedback(`⚠️ Export fehlgeschlagen: ${res?.error || 'League Client nicht verbunden'}`, 'err');
+      }
+    } catch (err) {
+      showEdFeedback(`⚠️ Export fehlgeschlagen: ${err.message}`, 'err');
+    }
   });
 }
 
