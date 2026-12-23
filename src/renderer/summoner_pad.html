@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,24 +8,24 @@
 </head>
 <body>
   <div class="pad-shell" id="padShell">
-    <header class="pad-header" id="padDragHeader" title="Ziehen zum Verschieben">
+    <header class="pad-header" id="padDragHeader" title="Drag to move">
       <div class="pad-title">⚡ SUMMONERS</div>
       <div class="pad-controls">
-        <button type="button" class="pad-icon-btn" id="padSizeDown" tabindex="-1" title="Kleiner">−</button>
+        <button type="button" class="pad-icon-btn" id="padSizeDown" tabindex="-1" title="Smaller">−</button>
         <span class="pad-size-pill" id="padSizePill">100%</span>
-        <button type="button" class="pad-icon-btn" id="padSizeUp" tabindex="-1" title="Größer">+</button>
-        <button type="button" class="pad-icon-btn pad-close" id="padCloseBtn" tabindex="-1" title="Clickpad schließen (⌘+⇧+S)">✕</button>
+        <button type="button" class="pad-icon-btn" id="padSizeUp" tabindex="-1" title="Larger">+</button>
+        <button type="button" class="pad-icon-btn pad-close" id="padCloseBtn" tabindex="-1" title="Close Clickpad (⌘+⇧+S)">✕</button>
       </div>
     </header>
 
     <div class="pad-list" id="padList">
       <div class="pad-waiting" id="padWaiting">
-        <strong>Bereit für In-Game</strong>
-        <span>Platziere &amp; skaliere dieses Fenster frei.<br/>Ein Klick auf einen Spell startet sofort den Timer auf dem <b>2. Bildschirm</b>.</span>
+        <strong>Ready for In-Game</strong>
+        <span>Move &amp; resize this window freely.<br/>Clicking a spell immediately starts the timer on your <b>2nd Screen</b>.</span>
       </div>
     </div>
 
-    <div class="pad-resize-grip" id="padResizeGrip" title="Ziehen zum Vergrößern / Verkleinern"></div>
+    <div class="pad-resize-grip" id="padResizeGrip" title="Drag to resize"></div>
   </div>
 
   <script src="summoner_pad.js"></script>

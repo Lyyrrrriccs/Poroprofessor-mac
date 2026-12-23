@@ -157,7 +157,7 @@ function syncChatPingWatcherState() {
       const idx = all.findIndex((d) => d.id === targetDisplay?.id);
       const dispLabel = targetDisplay
         ? `Monitor ${idx >= 0 ? idx + 1 : 1} (${targetDisplay.bounds.width}×${targetDisplay.bounds.height})`
-        : 'Hauptmonitor';
+        : 'Primary Monitor';
       return {
         enemyPlayers: latestLiveEnemyPlayers,
         bounds: targetDisplay?.bounds || { x: 0, y: 0, width: 1920, height: 1080 },
@@ -285,7 +285,7 @@ function createSecondScreenWindow(targetDisplay = null) {
     minWidth: 900,
     minHeight: 620,
     backgroundColor: '#070b14',
-    title: 'PoroMac — 2. Bildschirm Live Companion',
+    title: 'PoroMac — Second Screen Live Companion',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -574,7 +574,7 @@ function checkForUpdates() {
     req.on('error', (err) => resolve({ ok: false, currentVersion, error: err.message }));
     req.on('timeout', () => {
       req.destroy();
-      resolve({ ok: false, currentVersion, error: 'Zeitüberschreitung beim Update-Check' });
+      resolve({ ok: false, currentVersion, error: 'Update check timed out' });
     });
     req.end();
   });
@@ -641,15 +641,15 @@ function updateTrayMenu() {
     { label: `PoroMac v${app.getVersion() || '0.3.0'}`, enabled: false },
     { type: 'separator' },
     {
-      label: isVisible ? 'Overlay ausblenden' : 'Overlay anzeigen',
+      label: isVisible ? 'Hide Overlay' : 'Show Overlay',
       click: () => toggleOverlayVisibility()
     },
     {
-      label: isClickThrough ? 'Click-Through: AN (Gesperrt)' : 'Click-Through: AUS',
+      label: isClickThrough ? 'Click-Through: ON (Locked)' : 'Click-Through: OFF',
       click: () => setClickThrough(!isClickThrough)
     },
     {
-      label: forceShowTopbarInGame ? 'Topbar In-Game: SICHTBAR' : 'Topbar In-Game: AUSGEBLENDET',
+      label: forceShowTopbarInGame ? 'In-Game Topbar: VISIBLE' : 'In-Game Topbar: HIDDEN',
       click: () => {
         forceShowTopbarInGame = !forceShowTopbarInGame;
         syncOverlayInGameVisibility();
@@ -659,31 +659,31 @@ function updateTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: secondScreenWindow && !secondScreenWindow.isDestroyed() ? '🖥️ 2. Bildschirm schließen' : '🖥️ 2. Bildschirm Dashboard öffnen',
+      label: secondScreenWindow && !secondScreenWindow.isDestroyed() ? '🖥️ Close Second Screen' : '🖥️ Open Second Screen Dashboard',
       click: () => toggleSecondScreenWindow()
     },
     {
-      label: summonerPadWindow && !summonerPadWindow.isDestroyed() ? '⚡ In-Game Summoner Clickpad schließen' : '⚡ In-Game Summoner Clickpad öffnen',
+      label: summonerPadWindow && !summonerPadWindow.isDestroyed() ? '⚡ Close Summoner Clickpad' : '⚡ Open Summoner Clickpad',
       click: () => toggleSummonerPadWindow()
     },
     {
-      label: 'Accounts & Stats Hub öffnen',
+      label: 'Open Accounts & Stats Hub',
       click: () => openProfileWindow()
     },
     {
-      label: '📊 Champion & Item-WR Übersicht',
+      label: '📊 Champion & Item Winrates',
       click: () => openMetaWindow()
     },
     {
-      label: 'Einstellungen öffnen',
+      label: 'Open Settings',
       click: () => openSettingsInProfileWindow()
     },
     {
-      label: 'Alle Accounts synchronisieren',
+      label: 'Sync All Accounts',
       click: () => syncAllAccountsInBackground('tray').catch(() => {})
     },
     {
-      label: '🔄 Lolalytics Builds aktualisieren',
+      label: '🔄 Refresh Lolalytics Builds',
       click: () => {
         connector.syncAllLolalyticsBuilds({
           forceRefresh: true,
@@ -694,7 +694,7 @@ function updateTrayMenu() {
       }
     },
     {
-      label: 'Nach Updates suchen',
+      label: 'Check for Updates',
       click: async () => {
         const res = await checkForUpdates();
         if (profileWindow && !profileWindow.isDestroyed()) {
@@ -702,19 +702,19 @@ function updateTrayMenu() {
         } else {
           dialog.showMessageBox({
             type: 'info',
-            title: 'PoroMac Update-Check',
+            title: 'PoroMac Update Check',
             message: res.ok
               ? (res.updateAvailable
-                  ? `Neue Version verfügbar: v${res.latestVersion} (aktuell: v${res.currentVersion})`
-                  : `Du nutzt die neueste Version (v${res.currentVersion}).`)
-              : `Update-Check fehlgeschlagen: ${res.error}`
+                  ? `New version available: v${res.latestVersion} (current: v${res.currentVersion})`
+                  : `You're on the latest version (v${res.currentVersion}).`)
+              : `Update check failed: ${res.error}`
           }).catch(() => {});
         }
       }
     },
     { type: 'separator' },
     {
-      label: 'Beenden',
+      label: 'Quit',
       click: () => app.quit()
     }
   ]);
@@ -1117,7 +1117,7 @@ function openMetaWindow(initialChampion = null, initialView = 'meta') {
     height: 860,
     minWidth: 980,
     minHeight: 640,
-    title: 'PoroMac — Champion & Item-WR (Lolalytics)',
+    title: 'PoroMac — Champion & Item Winrates (Lolalytics)',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     backgroundColor: '#060913',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
@@ -1179,7 +1179,7 @@ function openItemWrWindow(payload = {}) {
     minHeight: 540,
     x,
     y,
-    title: 'PoroMac — Champion Item- & Runen-WR',
+    title: 'PoroMac — Champion Item & Rune Winrates',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     backgroundColor: '#060913',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
@@ -1828,7 +1828,7 @@ app.whenReady().then(() => {
       });
       return { ok: true, account, state: accountStore.getState() };
     } catch (err) {
-      return { ok: false, error: 'League Client nicht gefunden. Öffne zuerst League of Legends.' };
+      return { ok: false, error: 'League Client not found. Open League of Legends first.' };
     }
   });
 
@@ -1837,7 +1837,7 @@ app.whenReady().then(() => {
     const account = state.accounts.find((a) => a.id === accountId);
 
     if (!account) {
-      return { ok: false, error: 'Kein Account ausgewählt.' };
+      return { ok: false, error: 'No account selected.' };
     }
 
     try {
@@ -1850,7 +1850,7 @@ app.whenReady().then(() => {
         return {
           ok: true,
           fromCache: true,
-          warning: `${err.message} — zeige dauerhaft gespeichertes Match-Archiv (${enriched.matches?.length || 0} Spiele).`,
+          warning: `${err.message} — showing permanently saved match archive (${enriched.matches?.length || 0} games).`,
           profile: enriched,
           state: accountStore.getState()
         };
@@ -1909,7 +1909,7 @@ app.whenReady().then(() => {
       const targetWin = profileWindow && !profileWindow.isDestroyed() ? profileWindow : overlayWindow;
       const dateStr = new Date().toISOString().slice(0, 10);
       const { canceled, filePath } = await dialog.showSaveDialog(targetWin, {
-        title: 'PoroMac Backup exportieren',
+        title: 'Export PoroMac Backup',
         defaultPath: `poromac-backup-${dateStr}.json`,
         filters: [{ name: 'JSON Backup', extensions: ['json'] }]
       });
@@ -1925,13 +1925,13 @@ app.whenReady().then(() => {
     try {
       const state = accountStore.getState();
       const targetId = accountId || state.selectedAccountId;
-      if (!targetId) return { ok: false, error: 'Kein Account ausgewählt.' };
+      if (!targetId) return { ok: false, error: 'No account selected.' };
       const targetWin = profileWindow && !profileWindow.isDestroyed() ? profileWindow : overlayWindow;
       const safeName = targetId.replace(/[^a-zA-Z0-9_-]/g, '_');
       const { canceled, filePath } = await dialog.showSaveDialog(targetWin, {
-        title: 'Match-Historie als CSV exportieren',
+        title: 'Export Match History as CSV',
         defaultPath: `poromac-matches-${safeName}.csv`,
-        filters: [{ name: 'CSV Tabelle', extensions: ['csv'] }]
+        filters: [{ name: 'CSV Spreadsheet', extensions: ['csv'] }]
       });
       if (canceled || !filePath) return { ok: false, canceled: true };
       fs.writeFileSync(filePath, accountStore.exportMatchesCsv(targetId), 'utf8');
@@ -1945,7 +1945,7 @@ app.whenReady().then(() => {
     try {
       const targetWin = profileWindow && !profileWindow.isDestroyed() ? profileWindow : overlayWindow;
       const { canceled, filePaths } = await dialog.showOpenDialog(targetWin, {
-        title: 'PoroMac Backup importieren',
+        title: 'Import PoroMac Backup',
         properties: ['openFile'],
         filters: [{ name: 'JSON Backup', extensions: ['json'] }]
       });
@@ -1967,7 +1967,7 @@ app.whenReady().then(() => {
       await shell.openExternal(url);
       return { ok: true };
     }
-    return { ok: false, error: 'Nur HTTPS-Links erlaubt.' };
+    return { ok: false, error: 'Only HTTPS links are allowed.' };
   });
 
   ipcMain.handle('accounts-sync-all', async () => {
@@ -2033,7 +2033,7 @@ app.whenReady().then(() => {
         return {
           ok: true,
           fromArchive: true,
-          warning: `Live-Timeline nicht erreichbar (${err.message}) — zeige gespeicherte Archiv-Daten.`,
+          warning: `Live timeline unavailable (${err.message}) — showing saved archive data.`,
           match: {
             ...existing,
             details: existing.details || {

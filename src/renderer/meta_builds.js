@@ -17,23 +17,23 @@ const LANE_LABELS = {
 };
 
 const ELO_LABELS = {
-  all: 'Alle Ränge',
-  iron: 'Eisen',
+  all: 'All Ranks',
+  iron: 'Iron',
   bronze: 'Bronze',
-  silver: 'Silber',
+  silver: 'Silver',
   gold: 'Gold',
   gold_plus: 'Gold+',
-  platinum: 'Platin',
-  platinum_plus: 'Platin+',
+  platinum: 'Platinum',
+  platinum_plus: 'Platinum+',
   emerald: 'Emerald',
   emerald_plus: 'Emerald+',
-  diamond: 'Diamant',
-  diamond_plus: 'Diamant+',
+  diamond: 'Diamond',
+  diamond_plus: 'Diamond+',
   master_plus: 'Master+'
 };
 
 const REGION_LABELS = {
-  all: 'Alle Server',
+  all: 'All Servers',
   euw: 'EUW',
   eune: 'EUNE',
   na: 'NA',
@@ -177,10 +177,10 @@ function fmtAge(ts) {
   const t = Number(ts) || 0;
   if (!t) return '';
   const diffMin = Math.max(0, Math.floor((Date.now() - t) / 60000));
-  if (diffMin < 1) return 'gerade eben';
-  if (diffMin < 60) return `vor ${diffMin}m`;
+  if (diffMin < 1) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
   const diffH = Math.floor(diffMin / 60);
-  return `vor ${diffH}h`;
+  return `${diffH}h ago`;
 }
 
 function updateSyncBadge(status) {
@@ -196,7 +196,7 @@ function updateSyncBadge(status) {
   if (status.running) {
     pill.textContent = `🔄 Sync ${statusLbl} ${status.completed}/${status.total}`;
     pill.className = 'meta-pill sync running';
-    pill.title = 'Synchronisiere Stats von Lolalytics...';
+    pill.title = 'Syncing stats from Lolalytics...';
     if (btn) btn.disabled = true;
   } else {
     const count = state.champions.filter((c) => c.winrate !== null).length || status.cachedCount || 0;
@@ -205,8 +205,8 @@ function updateSyncBadge(status) {
     const ageTxt = fmtAge(lastTs);
     pill.textContent = `💾 ${count} Champs (${viewLbl})${ageTxt ? ` • ${ageTxt}` : ''}`;
     pill.className = 'meta-pill sync ok';
-    const timeStr = lastTs ? new Date(lastTs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '—';
-    pill.title = `Lokal gespeichert • Auto-Sync bei Neustart & alle 12h (Letzter Sync: ${timeStr})`;
+    const timeStr = lastTs ? new Date(lastTs).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '—';
+    pill.title = `Cached locally • Auto-syncs on launch & every 12h (Last sync: ${timeStr})`;
     if (btn) btn.disabled = false;
   }
 }
@@ -295,12 +295,12 @@ function renderChampionList() {
 function renderCoreRow(elItems, elStats, core) {
   if (!elItems || !elStats) return;
   if (!core || !Array.isArray(core.ids) || core.ids.length === 0) {
-    elStats.textContent = 'Keine Daten';
-    elItems.innerHTML = '<span class="meta-hint">Nicht genügend Spiele für diese Lane.</span>';
+    elStats.textContent = 'No data';
+    elItems.innerHTML = '<span class="meta-hint">Not enough games for this lane.</span>';
     return;
   }
 
-  elStats.innerHTML = `<span class="${wrClass(core.wr)}">${fmtPct(core.wr, 2)} WR</span> • ${fmtNum(core.n)} Spiele`;
+  elStats.innerHTML = `<span class="${wrClass(core.wr)}">${fmtPct(core.wr, 2)} WR</span> • ${fmtNum(core.n)} games`;
   elItems.innerHTML = core.ids
     .map(
       (id, idx) => `
@@ -327,8 +327,8 @@ function renderItemStatCard(it) {
           <span class="iwc-pr">PR ${fmtPct(it.pr, 1)}</span>
         </div>
         <div class="iwc-sub">
-          <span>${fmtNum(it.n)} Spiele</span>
-          <span>${it.time ? `Ø ${it.time}m` : cost}</span>
+          <span>${fmtNum(it.n)} games</span>
+          <span>${it.time ? `Avg ${it.time}m` : cost}</span>
         </div>
       </div>
     </div>
@@ -340,18 +340,18 @@ function renderSlotsView(itemStats) {
   if (!container) return;
 
   if (!itemStats) {
-    container.innerHTML = '<div class="meta-hint">Keine detaillierten Slot-Winrates verfügbar. Klicke oben auf „🔄 Neu laden“.</div>';
+    container.innerHTML = '<div class="meta-hint">No detailed slot winrates available. Click “🔄 Reload” above.</div>';
     return;
   }
 
   const slotDefs = [
-    { key: 'boots', label: '🥾 Schuhe' },
-    { key: 'item1', label: '1️⃣ 1. Item' },
-    { key: 'item2', label: '2️⃣ 2. Item' },
-    { key: 'item3', label: '3️⃣ 3. Item' },
-    { key: 'item4', label: '4️⃣ 4. Item' },
-    { key: 'item5', label: '5️⃣ 5. Item' },
-    { key: 'start', label: '🌱 Start-Items' }
+    { key: 'boots', label: '🥾 Boots' },
+    { key: 'item1', label: '1️⃣ 1st Item' },
+    { key: 'item2', label: '2️⃣ 2nd Item' },
+    { key: 'item3', label: '3️⃣ 3rd Item' },
+    { key: 'item4', label: '4️⃣ 4th Item' },
+    { key: 'item5', label: '5️⃣ 5th Item' },
+    { key: 'start', label: '🌱 Starter Items' }
   ];
 
   const html = slotDefs
@@ -370,12 +370,12 @@ function renderSlotsView(itemStats) {
     .filter(Boolean)
     .join('');
 
-  container.innerHTML = html || '<div class="meta-hint">Keine Slot-Daten vorhanden.</div>';
+  container.innerHTML = html || '<div class="meta-hint">No slot data available.</div>';
 }
 
 function renderPopularTable(title, list) {
   if (!Array.isArray(list) || !list.length) {
-    return `<div><div class="pop-col-title">${escapeHtml(title)}</div><div class="meta-hint">Keine Daten</div></div>`;
+    return `<div><div class="pop-col-title">${escapeHtml(title)}</div><div class="meta-hint">No data</div></div>`;
   }
   const rows = list
     .map(
@@ -386,7 +386,7 @@ function renderPopularTable(title, list) {
               <img src="${escapeHtml(getItemIconUrl(it.id))}" alt="${escapeHtml(getItemName(it.id))}" loading="lazy" />
               <div class="pop-item-meta">
                 <strong>${escapeHtml(getItemName(it.id))}</strong>
-                <small>${escapeHtml(getItemCost(it.id))}${it.time ? ` • Ø ${it.time}m` : ''}</small>
+                <small>${escapeHtml(getItemCost(it.id))}${it.time ? ` • Avg ${it.time}m` : ''}</small>
               </div>
             </div>
           </td>
@@ -402,7 +402,7 @@ function renderPopularTable(title, list) {
       <div class="pop-col-title">${escapeHtml(title)}</div>
       <table class="pop-table">
         <thead>
-          <tr><th>Item</th><th class="num">WR</th><th class="num">PR</th><th class="num">Spiele</th></tr>
+          <tr><th>Item</th><th class="num">WR</th><th class="num">PR</th><th class="num">Games</th></tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>
@@ -414,12 +414,12 @@ function renderPopularView(itemStats) {
   const container = document.getElementById('metaPopularView');
   if (!container) return;
   if (!itemStats) {
-    container.innerHTML = '<div class="meta-hint">Keine Item-Übersicht verfügbar.</div>';
+    container.innerHTML = '<div class="meta-hint">No item overview available.</div>';
     return;
   }
   container.innerHTML =
-    renderPopularTable('🔥 Beliebteste Items', itemStats.popular) +
-    renderPopularTable('🏆 Höchste Winrate Items', itemStats.winning);
+    renderPopularTable('🔥 Most Popular Items', itemStats.popular) +
+    renderPopularTable('🏆 Highest Winrate Items', itemStats.winning);
 }
 
 function renderRunes(runes) {
@@ -433,7 +433,7 @@ function renderRunes(runes) {
   if (!runes || !Array.isArray(runes.selectedPerkIds) || runes.selectedPerkIds.length !== 9) {
     if (wrEl) wrEl.textContent = '—';
     if (btn) btn.disabled = true;
-    body.innerHTML = '<span class="meta-hint">Keine Runen-Daten vorhanden.</span>';
+    body.innerHTML = '<span class="meta-hint">No rune data available.</span>';
     return;
   }
 
@@ -462,7 +462,7 @@ function renderCounterCard(entry, showPr = false) {
   const deltaCls = deltaNum < 0 ? 'neg' : 'pos';
   const deltaTxt = hasDelta ? `Δ ${deltaNum >= 0 ? '+' : ''}${deltaNum.toFixed(1)}%` : '';
   return `
-    <button type="button" class="mu-card" data-champ="${escapeHtml(c.name)}" title="Zu ${escapeHtml(c.name)} wechseln">
+    <button type="button" class="mu-card" data-champ="${escapeHtml(c.name)}" title="Switch to ${escapeHtml(c.name)}">
       <img src="${escapeHtml(c.icon)}" alt="${escapeHtml(c.name)}" loading="lazy" />
       <div class="mu-card-body">
         <div class="mu-card-top">
@@ -527,7 +527,7 @@ function renderCountersSection() {
       commonEl.classList.remove('hidden');
       const list = filterBySearch(data.common || []);
       commonEl.innerHTML = list.map((e) => renderCounterCard(e, true)).filter(Boolean).join('')
-        || '<span class="meta-hint">Keine Matchups für diesen Filter gefunden.</span>';
+        || '<span class="meta-hint">No matchups found for this filter.</span>';
       bindCounterCardClicks(commonEl);
     } else {
       commonEl.classList.add('hidden');
@@ -535,9 +535,9 @@ function renderCountersSection() {
       const weak = filterBySearch(data.weak || []);
       const strong = filterBySearch(data.strong || []);
       weakEl.innerHTML = weak.map((e) => renderCounterCard(e, false)).filter(Boolean).join('')
-        || '<span class="meta-hint">Keine Counter-Daten für diesen Filter.</span>';
+        || '<span class="meta-hint">No counter data for this filter.</span>';
       strongEl.innerHTML = strong.map((e) => renderCounterCard(e, false)).filter(Boolean).join('')
-        || '<span class="meta-hint">Keine Matchup-Daten für diesen Filter.</span>';
+        || '<span class="meta-hint">No matchup data for this filter.</span>';
       bindCounterCardClicks(weakEl);
       bindCounterCardClicks(strongEl);
     }
@@ -550,9 +550,9 @@ function renderCountersSection() {
   const weakFallback = filterBySearch((b.counters?.weak || []).map((id) => ({ id, wr: null, d2: null, pr: null, n: 0 })));
   const strongFallback = filterBySearch((b.counters?.strong || []).map((id) => ({ id, wr: null, d2: null, pr: null, n: 0 })));
   weakEl.innerHTML = weakFallback.map((e) => renderCounterCard(e, false)).filter(Boolean).join('')
-    || '<span class="meta-hint">Keine Counter-Daten vorhanden — klicke oben auf „🔄 Neu laden“.</span>';
+    || '<span class="meta-hint">No counter data available — click “🔄 Reload” above.</span>';
   strongEl.innerHTML = strongFallback.map((e) => renderCounterCard(e, false)).filter(Boolean).join('')
-    || '<span class="meta-hint">Keine Matchup-Daten vorhanden.</span>';
+    || '<span class="meta-hint">No matchup data available.</span>';
   bindCounterCardClicks(weakEl);
   bindCounterCardClicks(strongEl);
 }
@@ -700,7 +700,7 @@ async function selectChampion(championName, position = '', { forceRefresh = fals
   const loader = document.getElementById('metaDetailLoading');
   const filterLabel = getFilterLabel(state.eloTier, state.region);
   if (loader) {
-    loader.textContent = `⏳ Lade ${championName} (${filterLabel}) von Lolalytics...`;
+    loader.textContent = `⏳ Loading ${championName} (${filterLabel}) from Lolalytics...`;
     loader.classList.remove('hidden');
   }
 
@@ -855,7 +855,7 @@ function wireEvents() {
     const loader = document.getElementById('metaDetailLoading');
     const filterLabel = getFilterLabel(nextElo, nextRegion);
     if (loader) {
-      loader.textContent = `⏳ Lade ${state.selectedChampName || 'Champion'} (${filterLabel}) von Lolalytics...`;
+      loader.textContent = `⏳ Loading ${state.selectedChampName || 'Champion'} (${filterLabel}) from Lolalytics...`;
       loader.classList.remove('hidden');
     }
 
@@ -917,14 +917,14 @@ function wireEvents() {
     try {
       const res = await window.poromac.importRunes(page);
       if (res?.ok) {
-        fb.textContent = `✅ Runen-Seite „${page.name}“ in deinen League Client importiert!`;
+        fb.textContent = `✅ Imported rune page “${page.name}” into your League Client!`;
         fb.classList.add('ok');
       } else {
-        fb.textContent = `⚠️ Import fehlgeschlagen: ${res?.error || 'League Client nicht bereit'}`;
+        fb.textContent = `⚠️ Import failed: ${res?.error || 'League Client not ready'}`;
         fb.classList.add('err');
       }
     } catch (err) {
-      fb.textContent = `⚠️ Import fehlgeschlagen: ${err.message}`;
+      fb.textContent = `⚠️ Import failed: ${err.message}`;
       fb.classList.add('err');
     }
   });
@@ -964,7 +964,7 @@ function wireEvents() {
     }
     addItemToActiveBlock(id);
     selectInspectorItem(id);
-    showEdFeedback(`➕ ${getEditorItemDisplayName(id)} aus dem WR-Fenster hinzugefügt!`, 'ok');
+    showEdFeedback(`➕ Added ${getEditorItemDisplayName(id)} from the WR window!`, 'ok');
   });
 
   document.getElementById('btnOpenWrPopup')?.addEventListener('click', () => {
@@ -995,15 +995,15 @@ const editorState = {
   savedSets: [],
   currentSet: {
     id: null,
-    title: 'Neues Item-Set',
+    title: 'New Item Set',
     championName: '',
     championId: null,
     lane: '',
     useInBuildAdvisor: false,
     blocks: [
-      { title: 'Start-Items', items: [] },
+      { title: 'Starter Items', items: [] },
       { title: 'Core Build', items: [] },
-      { title: 'Situativ', items: [] }
+      { title: 'Situational', items: [] }
     ]
   }
 };
@@ -1086,20 +1086,20 @@ function getItemWrMapForCurrentChamp() {
   };
 
   mergeSlot(isStats.allItems, 'ALL');
-  mergeSlot(isStats.popular, 'Beliebt');
-  mergeSlot(isStats.winning, 'Top-WR');
-  mergeSlot(isStats.boots, 'Schuhe');
-  mergeSlot(isStats.start, 'Start');
-  mergeSlot(isStats.item1, '1. Item');
-  mergeSlot(isStats.item2, '2. Item');
-  mergeSlot(isStats.item3, '3. Item');
-  mergeSlot(isStats.item4, '4. Item');
-  mergeSlot(isStats.item5, '5. Item');
+  mergeSlot(isStats.popular, 'Popular');
+  mergeSlot(isStats.winning, 'Top WR');
+  mergeSlot(isStats.boots, 'Boots');
+  mergeSlot(isStats.start, 'Starter');
+  mergeSlot(isStats.item1, '1st Item');
+  mergeSlot(isStats.item2, '2nd Item');
+  mergeSlot(isStats.item3, '3rd Item');
+  mergeSlot(isStats.item4, '4th Item');
+  mergeSlot(isStats.item5, '5th Item');
   return map;
 }
 
 function formatItemDescription(rawDesc) {
-  if (!rawDesc) return '<span class="meta-hint">Keine Beschreibung verfügbar (online mit Data Dragon laden).</span>';
+  if (!rawDesc) return '<span class="meta-hint">No description available (load online via Data Dragon).</span>';
   // 1. Escape ALL HTML first so remote Data Dragon text can never inject scripts/markup
   let safe = escapeHtml(String(rawDesc));
   // 2. Restore ONLY safe, known Data Dragon formatting tags as styled spans
@@ -1143,7 +1143,7 @@ function formatItemDescription(rawDesc) {
 
 function getEditorItemDisplayName(id) {
   const m = state.itemCatalog[String(id)];
-  return m?.nameDe || m?.name || `Item #${id}`;
+  return m?.name || m?.nameDe || `Item #${id}`;
 }
 
 function itemMatchesCategory(meta, cat) {
@@ -1211,17 +1211,17 @@ function renderEditorBrowser() {
   const items = getFilteredShopItems();
   const champTxt = state.currentChampMeta?.name
     ? `${state.currentChampMeta.name} (${getFilterLabel()})`
-    : 'Kein Champion gewählt';
-  if (metaEl) metaEl.textContent = `${items.length} Items • WR für ${champTxt}`;
+    : 'No champion selected';
+  if (metaEl) metaEl.textContent = `${items.length} items • WR for ${champTxt}`;
 
   listEl.innerHTML = items
     .map((it) => {
       const nameDe = getEditorItemDisplayName(it.id);
-      const sub = it.name && it.name !== nameDe ? it.name : (it.plaintext || '');
+      const sub = it.plaintext || '';
       const active = Number(editorState.selectedItemId) === Number(it.id);
       const wrTxt = it.wrInfo?.wr !== null && it.wrInfo?.wr !== undefined ? fmtPct(it.wrInfo.wr, 1) : '';
       return `
-        <div class="ed-item-row${active ? ' active' : ''}" draggable="true" data-item-id="${it.id}" title="${escapeHtml(nameDe)} — Ziehen (Drag &amp; Drop) oder Doppelklick">
+        <div class="ed-item-row${active ? ' active' : ''}" draggable="true" data-item-id="${it.id}" title="${escapeHtml(nameDe)} — Drag &amp; drop or double-click">
           <img src="${escapeHtml(getItemIconUrl(it.id))}" alt="${escapeHtml(nameDe)}" loading="lazy" />
           <div class="eir-mid">
             <span class="eir-name">${escapeHtml(nameDe)}</span>
@@ -1231,7 +1231,7 @@ function renderEditorBrowser() {
             ${wrTxt ? `<div class="eir-wr ${wrClass(it.wrInfo.wr)}">${escapeHtml(wrTxt)}</div>` : ''}
             <div class="eir-cost">${it.cost || 0}g</div>
           </div>
-          <button type="button" class="eir-add-btn" data-add-id="${it.id}" title="In aktiven Block hinzufügen">+</button>
+          <button type="button" class="eir-add-btn" data-add-id="${it.id}" title="Add to active block">+</button>
         </div>
       `;
     })
@@ -1295,8 +1295,8 @@ function renderEditorInspector() {
   const nameDe = getEditorItemDisplayName(id);
   document.getElementById('edInspIcon').src = getItemIconUrl(id);
   document.getElementById('edInspNameDe').textContent = nameDe;
-  document.getElementById('edInspNameEn').textContent = meta.name && meta.name !== nameDe ? meta.name : `ID #${id}`;
-  const combineTxt = meta.baseCost > 0 && meta.baseCost !== meta.cost ? ` (Kombinieren: ${meta.baseCost}g)` : '';
+  document.getElementById('edInspNameEn').textContent = `ID #${id}`;
+  const combineTxt = meta.baseCost > 0 && meta.baseCost !== meta.cost ? ` (Combine: ${meta.baseCost}g)` : '';
   document.getElementById('edInspGold').textContent = `${meta.cost || 0} Gold${combineTxt}`;
 
   const plainEl = document.getElementById('edInspPlaintext');
@@ -1324,13 +1324,13 @@ function renderEditorInspector() {
       <div class="ed-wr-kpis">
         <div class="ed-wr-box"><span>WINRATE</span><strong class="${wrClass(wrInfo.wr)}">${fmtPct(wrInfo.wr, 2)}</strong></div>
         <div class="ed-wr-box"><span>PICKRATE</span><strong>${fmtPct(wrInfo.pr, 1)}</strong></div>
-        <div class="ed-wr-box"><span>SPIELE</span><strong>${fmtNum(wrInfo.n)}</strong></div>
+        <div class="ed-wr-box"><span>GAMES</span><strong>${fmtNum(wrInfo.n)}</strong></div>
       </div>
-      ${wrInfo.time ? `<div class="meta-hint">Ø Bauzeit: Minute ${wrInfo.time}</div>` : ''}
+      ${wrInfo.time ? `<div class="meta-hint">Avg completion: ${wrInfo.time}m</div>` : ''}
       ${slotBadges ? `<div class="ed-slot-badges">${slotBadges}</div>` : ''}
     `;
   } else {
-    wrBody.innerHTML = `<span class="meta-hint">Keine aktuellen WR-Daten für dieses Item auf ${escapeHtml(champName)} (${escapeHtml(getFilterLabel())}).</span>`;
+    wrBody.innerHTML = `<span class="meta-hint">No current WR data for this item on ${escapeHtml(champName)} (${escapeHtml(getFilterLabel())}).</span>`;
   }
 
   // Formatted description
@@ -1386,7 +1386,7 @@ function syncEditorChampDropdown() {
   const sel = document.getElementById('edSetChampSelect');
   if (!sel) return;
   const sorted = [...state.champions].sort((a, b) => a.name.localeCompare(b.name));
-  sel.innerHTML = `<option value="">Alle Champions</option>` +
+  sel.innerHTML = `<option value="">All Champions</option>` +
     sorted.map((c) => `<option value="${escapeHtml(c.name)}" data-cid="${c.cid || ''}">${escapeHtml(c.name)}</option>`).join('');
   sel.value = editorState.currentSet.championName || '';
 }
@@ -1394,7 +1394,7 @@ function syncEditorChampDropdown() {
 function syncSavedSetsDropdown() {
   const sel = document.getElementById('edSavedSetsSelect');
   if (!sel) return;
-  sel.innerHTML = `<option value="">— Neues ungespeichertes Set —</option>` +
+  sel.innerHTML = `<option value="">— New unsaved set —</option>` +
     editorState.savedSets
       .map((s) => `<option value="${escapeHtml(s.id)}">${s.useInBuildAdvisor ? '🛡️ ' : ''}${escapeHtml(s.title)}${s.championName ? ` (${escapeHtml(s.championName)})` : ''}</option>`)
       .join('');
@@ -1441,31 +1441,31 @@ function renderEditorBlocks() {
               const wi = wrMap.get(Number(id));
               const wrTxt = wi && wi.wr !== null ? fmtPct(wi.wr, 1) : '';
               return `
-                <div class="ed-pill-item" draggable="true" data-inspect-id="${id}" data-drag-block="${bIdx}" data-drag-idx="${iIdx}" title="${escapeHtml(name)} — Zum Umsortieren ziehen">
+                <div class="ed-pill-item" draggable="true" data-inspect-id="${id}" data-drag-block="${bIdx}" data-drag-idx="${iIdx}" title="${escapeHtml(name)} — Drag to reorder">
                   <img src="${escapeHtml(getItemIconUrl(id))}" alt="${escapeHtml(name)}" />
                   <div class="epi-meta">
                     <span class="epi-name">${escapeHtml(name)}</span>
                     <span class="epi-sub">${cost}g${wrTxt ? ` • <strong class="${wrClass(wi.wr)}">${wrTxt}</strong>` : ''}</span>
                   </div>
                   <div class="epi-controls">
-                    ${iIdx > 0 ? `<button type="button" class="epi-btn" data-move-item="${bIdx}:${iIdx}:-1" title="Nach links">◀</button>` : ''}
-                    ${iIdx < items.length - 1 ? `<button type="button" class="epi-btn" data-move-item="${bIdx}:${iIdx}:1" title="Nach rechts">▶</button>` : ''}
-                    <button type="button" class="epi-btn del" data-del-item="${bIdx}:${iIdx}" title="Entfernen">×</button>
+                    ${iIdx > 0 ? `<button type="button" class="epi-btn" data-move-item="${bIdx}:${iIdx}:-1" title="Move left">◀</button>` : ''}
+                    ${iIdx < items.length - 1 ? `<button type="button" class="epi-btn" data-move-item="${bIdx}:${iIdx}:1" title="Move right">▶</button>` : ''}
+                    <button type="button" class="epi-btn del" data-del-item="${bIdx}:${iIdx}" title="Remove">×</button>
                   </div>
                 </div>
               `;
             })
             .join('')
-        : '<span class="ed-block-empty">Leer — links Item per „+“ oder Doppelklick hinzufügen</span>';
+        : '<span class="ed-block-empty">Empty — click “+” or double-click an item on the left to add</span>';
 
       return `
         <div class="ed-block-card${isAct ? ' active' : ''}" data-block-idx="${bIdx}">
           <div class="ed-block-head">
             <input type="text" class="ed-block-title-input" data-block-title="${bIdx}" value="${escapeHtml(blk.title)}" maxlength="50" />
             <div class="ed-block-btns">
-              ${bIdx > 0 ? `<button type="button" class="ed-mini-btn" data-move-block="${bIdx}:-1" title="Block nach oben">↑</button>` : ''}
-              ${bIdx < editorState.currentSet.blocks.length - 1 ? `<button type="button" class="ed-mini-btn" data-move-block="${bIdx}:1" title="Block nach unten">↓</button>` : ''}
-              ${editorState.currentSet.blocks.length > 1 ? `<button type="button" class="ed-mini-btn" data-del-block="${bIdx}" title="Block löschen">✕</button>` : ''}
+              ${bIdx > 0 ? `<button type="button" class="ed-mini-btn" data-move-block="${bIdx}:-1" title="Move block up">↑</button>` : ''}
+              ${bIdx < editorState.currentSet.blocks.length - 1 ? `<button type="button" class="ed-mini-btn" data-move-block="${bIdx}:1" title="Move block down">↓</button>` : ''}
+              ${editorState.currentSet.blocks.length > 1 ? `<button type="button" class="ed-mini-btn" data-del-block="${bIdx}" title="Delete block">✕</button>` : ''}
             </div>
           </div>
           <div class="ed-block-items">${itemsHtml}</div>
@@ -1477,10 +1477,10 @@ function renderEditorBlocks() {
   if (sumEl) {
     const avgWr = coreWrs.length ? (coreWrs.reduce((a, b) => a + b, 0) / coreWrs.length).toFixed(1) : null;
     sumEl.innerHTML = `
-      <span>🧩 <strong>${totalItems}</strong> Items</span>
-      <span>💰 Core-Gold: <strong>${coreGold}g</strong></span>
-      <span>📊 Ø Core-WR: <strong class="${avgWr ? wrClass(avgWr) : ''}">${avgWr ? `${avgWr}%` : '—'}</strong></span>
-      <span>🎯 Ziel-Block: <strong>${escapeHtml(editorState.currentSet.blocks[editorState.activeBlockIdx]?.title || '—')}</strong></span>
+      <span>🧩 <strong>${totalItems}</strong> items</span>
+      <span>💰 Core Gold: <strong>${coreGold}g</strong></span>
+      <span>📊 Avg Core WR: <strong class="${avgWr ? wrClass(avgWr) : ''}">${avgWr ? `${avgWr}%` : '—'}</strong></span>
+      <span>🎯 Active Block: <strong>${escapeHtml(editorState.currentSet.blocks[editorState.activeBlockIdx]?.title || '—')}</strong></span>
     `;
   }
 
@@ -1666,7 +1666,7 @@ function fillEditorFromLolalytics() {
   const b = state.currentBuild;
   const c = state.currentChampMeta;
   if (!b || !c) {
-    showEdFeedback('Bitte zuerst einen Champion in „Meta & WR“ laden.', 'err');
+    showEdFeedback('Please load a champion in “Meta & WR” first.', 'err');
     return;
   }
   const boots = (b.itemStats?.boots || []).map((x) => x.id).slice(0, 3);
@@ -1687,15 +1687,15 @@ function fillEditorFromLolalytics() {
     lane: b.lane || '',
     useInBuildAdvisor: editorState.currentSet.useInBuildAdvisor,
     blocks: [
-      { title: 'Start-Items', items: start },
-      { title: 'Schuhe', items: boots },
+      { title: 'Starter Items', items: start },
+      { title: 'Boots', items: boots },
       { title: 'Core Build', items: core },
-      { title: 'Situativ', items: sit }
+      { title: 'Situational', items: sit }
     ].filter((blk) => blk.items.length > 0)
   };
   editorState.activeBlockIdx = Math.min(2, editorState.currentSet.blocks.length - 1);
   renderEditorAll();
-  showEdFeedback(`⚡ Build von ${c.name} (${getFilterLabel()}) übernommen!`, 'ok');
+  showEdFeedback(`⚡ Loaded build for ${c.name} (${getFilterLabel()})!`, 'ok');
 }
 
 function wireEditorEvents() {
@@ -1777,21 +1777,21 @@ function wireEditorEvents() {
       await selectChampion(found.championName, '');
     }
     renderEditorAll();
-    showEdFeedback(`Geladen: „${found.title}“`, 'ok');
+    showEdFeedback(`Loaded: “${found.title}”`, 'ok');
   });
 
   document.getElementById('btnEdNewSet')?.addEventListener('click', () => {
     editorState.currentSet = {
       id: null,
-      title: state.currentChampMeta?.name ? `${state.currentChampMeta.name} Custom Build` : 'Neues Item-Set',
+      title: state.currentChampMeta?.name ? `${state.currentChampMeta.name} Custom Build` : 'New Item Set',
       championName: state.currentChampMeta?.name || '',
       championId: state.currentChampMeta?.cid || null,
       lane: state.currentBuild?.lane || '',
       useInBuildAdvisor: false,
       blocks: [
-        { title: 'Start-Items', items: [] },
+        { title: 'Starter Items', items: [] },
         { title: 'Core Build', items: [] },
-        { title: 'Situativ', items: [] }
+        { title: 'Situational', items: [] }
       ]
     };
     editorState.activeBlockIdx = 1;
@@ -1809,12 +1809,12 @@ function wireEditorEvents() {
         editorState.savedSets = Array.isArray(res.sets) ? res.sets : editorState.savedSets;
         syncSavedSetsDropdown();
         renderEditorBlocks();
-        showEdFeedback(`💾 Gespeichert: „${res.set.title}“${res.set.useInBuildAdvisor ? ' (im Build-Advisor aktiv!)' : ''}`, 'ok');
+        showEdFeedback(`💾 Saved: “${res.set.title}”${res.set.useInBuildAdvisor ? ' (active in Build Advisor!)' : ''}`, 'ok');
       } else {
-        showEdFeedback(`⚠️ Fehler: ${res?.error || 'Konnte nicht speichern'}`, 'err');
+        showEdFeedback(`⚠️ Error: ${res?.error || 'Could not save'}`, 'err');
       }
     } catch (err) {
-      showEdFeedback(`⚠️ Fehler: ${err.message}`, 'err');
+      showEdFeedback(`⚠️ Error: ${err.message}`, 'err');
     }
   });
 
@@ -1827,10 +1827,10 @@ function wireEditorEvents() {
         editorState.currentSet.id = null;
         syncSavedSetsDropdown();
         renderEditorBlocks();
-        showEdFeedback('🗑️ Item-Set gelöscht.', 'ok');
+        showEdFeedback('🗑️ Item set deleted.', 'ok');
       }
     } catch (err) {
-      showEdFeedback(`⚠️ Fehler: ${err.message}`, 'err');
+      showEdFeedback(`⚠️ Error: ${err.message}`, 'err');
     }
   });
 
@@ -1838,32 +1838,32 @@ function wireEditorEvents() {
     try {
       const res = await window.poromac.exportItemSetToLcu(editorState.currentSet);
       if (res?.ok) {
-        showEdFeedback(`📤 In deinen League Client exportiert: „${res.title}“`, 'ok');
+        showEdFeedback(`📤 Exported to your League Client: “${res.title}”`, 'ok');
       } else {
-        showEdFeedback(`⚠️ Export fehlgeschlagen: ${res?.error || 'League Client nicht verbunden'}`, 'err');
+        showEdFeedback(`⚠️ Export failed: ${res?.error || 'League Client not connected'}`, 'err');
       }
     } catch (err) {
-      showEdFeedback(`⚠️ Export fehlgeschlagen: ${err.message}`, 'err');
+      showEdFeedback(`⚠️ Export failed: ${err.message}`, 'err');
     }
   });
 }
 
-// --- Runen-Editor (Data Dragon DE descriptions, live Lolalytics per-rune WR/PR, Saved Pages & LCU Import) ---
+// --- Rune Editor (Data Dragon descriptions, live Lolalytics per-rune WR/PR, Saved Pages & LCU Import) ---
 const SHARD_ROWS = [
   [
-    { id: 5008, name: 'Adaptive Kraft', desc: '+5,4 Angriffsschaden oder +9 Fähigkeitsstärke (adaptiv).', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
-    { id: 5005, name: 'Angriffstempo', desc: '+10% zusätzliches Angriffstempo.', icon: 'perk-images/StatMods/StatModsAttackSpeedIcon.png' },
-    { id: 5007, name: 'Fähigkeitstempo', desc: '+8 Fähigkeitstempo.', icon: 'perk-images/StatMods/StatModsCDRScalingIcon.png' }
+    { id: 5008, name: 'Adaptive Force', desc: '+5.4 Attack Damage or +9 Ability Power (adaptive).', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
+    { id: 5005, name: 'Attack Speed', desc: '+10% bonus Attack Speed.', icon: 'perk-images/StatMods/StatModsAttackSpeedIcon.png' },
+    { id: 5007, name: 'Ability Haste', desc: '+8 Ability Haste.', icon: 'perk-images/StatMods/StatModsCDRScalingIcon.png' }
   ],
   [
-    { id: 5008, name: 'Adaptive Kraft', desc: '+5,4 Angriffsschaden oder +9 Fähigkeitsstärke (adaptiv).', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
-    { id: 5010, name: 'Lauftempo', desc: '+2% zusätzliches Lauftempo.', icon: 'perk-images/StatMods/StatModsMovementSpeedIcon.png' },
-    { id: 5001, name: 'Leben (skal.)', desc: '+10–180 Leben (abhängig von der Stufe).', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' }
+    { id: 5008, name: 'Adaptive Force', desc: '+5.4 Attack Damage or +9 Ability Power (adaptive).', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
+    { id: 5010, name: 'Move Speed', desc: '+2% bonus Move Speed.', icon: 'perk-images/StatMods/StatModsMovementSpeedIcon.png' },
+    { id: 5001, name: 'Health Scaling', desc: '+10–180 Health (based on level).', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' }
   ],
   [
-    { id: 5011, name: 'Leben (flach)', desc: '+65 Leben.', icon: 'perk-images/StatMods/StatModsHealthPlusIcon.png' },
-    { id: 5013, name: 'Zähigkeit', desc: '+10% Zähigkeit und Verlangsamungsresistenz.', icon: 'perk-images/StatMods/StatModsTenacityIcon.png' },
-    { id: 5001, name: 'Leben (skal.)', desc: '+10–180 Leben (abhängig von der Stufe).', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' }
+    { id: 5011, name: 'Health Flat', desc: '+65 Health.', icon: 'perk-images/StatMods/StatModsHealthPlusIcon.png' },
+    { id: 5013, name: 'Tenacity & Slow Resist', desc: '+10% Tenacity and Slow Resist.', icon: 'perk-images/StatMods/StatModsTenacityIcon.png' },
+    { id: 5001, name: 'Health Scaling', desc: '+10–180 Health (based on level).', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' }
   ]
 ];
 
@@ -1874,7 +1874,7 @@ const runeEditorState = {
   selectedRuneId: 8010,
   currentPage: {
     id: null,
-    title: 'Neue Runen-Seite',
+    title: 'New Rune Page',
     championName: '',
     championId: null,
     primaryStyleId: 8000,
@@ -1897,7 +1897,7 @@ function indexRuneTreesForEditor(trees) {
   const tMap = {};
   for (const row of SHARD_ROWS) {
     for (const s of row) {
-      rMap[String(s.id)] = { id: s.id, name: s.name, icon: s.icon, longDesc: s.desc, shortDesc: s.desc, treeName: 'Stat-Shard', isShard: true };
+      rMap[String(s.id)] = { id: s.id, name: s.name, icon: s.icon, longDesc: s.desc, shortDesc: s.desc, treeName: 'Stat Shard', isShard: true };
     }
   }
   for (const tree of Array.isArray(trees) ? trees : []) {
@@ -1913,7 +1913,7 @@ function indexRuneTreesForEditor(trees) {
 }
 
 function formatRuneDescription(rawHtml) {
-  if (!rawHtml) return '<span class="meta-hint">Keine Beschreibung verfügbar.</span>';
+  if (!rawHtml) return '<span class="meta-hint">No description available.</span>';
   let safe = escapeHtml(String(rawHtml));
   safe = safe
     .replace(/&lt;br\s*\/?&gt;/gi, '<br>')
@@ -1946,7 +1946,7 @@ function syncRuneChampDropdown() {
   const sel = document.getElementById('reChampSelect');
   if (!sel) return;
   const sorted = [...state.champions].sort((a, b) => a.name.localeCompare(b.name));
-  sel.innerHTML = `<option value="">Alle Champions</option>` +
+  sel.innerHTML = `<option value="">All Champions</option>` +
     sorted.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
   sel.value = runeEditorState.currentPage.championName || '';
 }
@@ -1954,7 +1954,7 @@ function syncRuneChampDropdown() {
 function syncSavedRunePagesDropdown() {
   const sel = document.getElementById('reSavedPagesSelect');
   if (!sel) return;
-  sel.innerHTML = `<option value="">— Neue ungespeicherte Runen-Seite —</option>` +
+  sel.innerHTML = `<option value="">— New unsaved rune page —</option>` +
     runeEditorState.savedPages
       .map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.title)}${p.championName ? ` (${escapeHtml(p.championName)})` : ''}</option>`)
       .join('');
@@ -1983,18 +1983,18 @@ function renderRuneInspector() {
   const wrBody = document.getElementById('reInspWrBody');
   if (st) {
     const secHtml = st.secN > 0
-      ? `<div class="meta-hint">Als Sekundär-Rune: <strong class="${wrClass(st.secWr)}">${st.secWr}% WR</strong> • PR ${st.secPr}% (${fmtNum(st.secN)})</div>`
+      ? `<div class="meta-hint">As secondary rune: <strong class="${wrClass(st.secWr)}">${st.secWr}% WR</strong> • PR ${st.secPr}% (${fmtNum(st.secN)})</div>`
       : '';
     wrBody.innerHTML = `
       <div class="ed-wr-kpis">
         <div class="ed-wr-box"><span>WINRATE</span><strong class="${wrClass(st.wr)}">${st.wr !== null ? `${st.wr}%` : '—'}</strong></div>
         <div class="ed-wr-box"><span>PICKRATE</span><strong>${st.pr !== null ? `${st.pr}%` : '—'}</strong></div>
-        <div class="ed-wr-box"><span>SPIELE</span><strong>${fmtNum(st.n)}</strong></div>
+        <div class="ed-wr-box"><span>GAMES</span><strong>${fmtNum(st.n)}</strong></div>
       </div>
       ${secHtml}
     `;
   } else {
-    wrBody.innerHTML = `<span class="meta-hint">Keine WR-Daten für diese Rune auf ${escapeHtml(champName)}.</span>`;
+    wrBody.innerHTML = `<span class="meta-hint">No WR data for this rune on ${escapeHtml(champName)}.</span>`;
   }
   document.getElementById('reInspDesc').innerHTML = formatRuneDescription(r.longDesc || r.shortDesc);
 }
@@ -2011,7 +2011,7 @@ function renderRuneEditorAll() {
 
   const trees = Array.isArray(state.runeTrees) ? state.runeTrees : [];
   if (!trees.length) {
-    document.getElementById('rePrimarySlots').innerHTML = '<div class="meta-hint">Lade Runen-Daten von Data Dragon...</div>';
+    document.getElementById('rePrimarySlots').innerHTML = '<div class="meta-hint">Loading rune data from Data Dragon...</div>';
     document.getElementById('reSecondarySlots').innerHTML = '';
     return;
   }
@@ -2243,14 +2243,14 @@ function wireRuneEditorEvents() {
       await selectChampion(found.championName, '');
     }
     renderRuneEditorAll();
-    showReFeedback(`Geladen: „${found.title}“`, 'ok');
+    showReFeedback(`Loaded: “${found.title}”`, 'ok');
   });
 
   document.getElementById('btnReNewPage')?.addEventListener('click', () => {
     runeEditorState.currentPage.id = null;
     runeEditorState.currentPage.title = state.currentChampMeta?.name
-      ? `${state.currentChampMeta.name} Custom Runen`
-      : 'Neue Runen-Seite';
+      ? `${state.currentChampMeta.name} Custom Runes`
+      : 'New Rune Page';
     renderRuneEditorAll();
     document.getElementById('reFeedback')?.classList.add('hidden');
   });
@@ -2259,7 +2259,7 @@ function wireRuneEditorEvents() {
     const r = state.currentBuild?.runes;
     const c = state.currentChampMeta;
     if (!r || !Array.isArray(r.selectedPerkIds) || r.selectedPerkIds.length !== 9) {
-      showReFeedback('Keine Lolalytics-Runen für diesen Champion geladen.', 'err');
+      showReFeedback('No Lolalytics runes loaded for this champion.', 'err');
       return;
     }
     runeEditorState.currentPage.title = `${c?.name || 'Champ'} (${getFilterLabel()})`.slice(0, 40);
@@ -2267,7 +2267,7 @@ function wireRuneEditorEvents() {
     runeEditorState.currentPage.championId = c?.cid || null;
     applyPerksToRuneEditor(r.primaryStyleId, r.subStyleId, r.selectedPerkIds);
     renderRuneEditorAll();
-    showReFeedback(`⚡ Lolalytics-Runen für ${c?.name || 'Champion'} übernommen!`, 'ok');
+    showReFeedback(`⚡ Loaded Lolalytics runes for ${c?.name || 'champion'}!`, 'ok');
   });
 
   document.getElementById('btnReSavePage')?.addEventListener('click', async () => {
@@ -2287,12 +2287,12 @@ function wireRuneEditorEvents() {
         runeEditorState.savedPages = Array.isArray(res.pages) ? res.pages : runeEditorState.savedPages;
         syncSavedRunePagesDropdown();
         renderRuneEditorAll();
-        showReFeedback(`💾 Runen-Seite gespeichert: „${res.page.title}“`, 'ok');
+        showReFeedback(`💾 Rune page saved: “${res.page.title}”`, 'ok');
       } else {
-        showReFeedback(`⚠️ Fehler: ${res?.error || 'Konnte nicht speichern'}`, 'err');
+        showReFeedback(`⚠️ Error: ${res?.error || 'Could not save'}`, 'err');
       }
     } catch (err) {
-      showReFeedback(`⚠️ Fehler: ${err.message}`, 'err');
+      showReFeedback(`⚠️ Error: ${err.message}`, 'err');
     }
   });
 
@@ -2305,10 +2305,10 @@ function wireRuneEditorEvents() {
         runeEditorState.currentPage.id = null;
         syncSavedRunePagesDropdown();
         renderRuneEditorAll();
-        showReFeedback('🗑️ Runen-Seite gelöscht.', 'ok');
+        showReFeedback('🗑️ Rune page deleted.', 'ok');
       }
     } catch (err) {
-      showReFeedback(`⚠️ Fehler: ${err.message}`, 'err');
+      showReFeedback(`⚠️ Error: ${err.message}`, 'err');
     }
   });
 
@@ -2324,12 +2324,12 @@ function wireRuneEditorEvents() {
     try {
       const res = await window.poromac.importRunes(page);
       if (res?.ok) {
-        showReFeedback(`📤 In deinen League Client importiert: „${page.name}“`, 'ok');
+        showReFeedback(`📤 Imported into your League Client: “${page.name}”`, 'ok');
       } else {
-        showReFeedback(`⚠️ Import fehlgeschlagen: ${res?.error || 'League Client nicht verbunden'}`, 'err');
+        showReFeedback(`⚠️ Import failed: ${res?.error || 'League Client not connected'}`, 'err');
       }
     } catch (err) {
-      showReFeedback(`⚠️ Import fehlgeschlagen: ${err.message}`, 'err');
+      showReFeedback(`⚠️ Import failed: ${err.message}`, 'err');
     }
   });
 }

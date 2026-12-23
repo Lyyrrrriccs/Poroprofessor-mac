@@ -138,7 +138,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 21],
     skillOrder: 'Q > W > E',
     bans: ['Caitlyn', 'Draven', 'Lucian'],
-    tips: 'Priorisiere 25/125/225 Stacks — Waves vor dem Trade mit Q+W vorbereiten.'
+    tips: 'Prioritize 25/125/225 stacks — prep waves with Q+W before trading.'
   },
   nasus: {
     name: 'Nasus',
@@ -146,7 +146,7 @@ const CHAMPION_PRESETS = {
     spells: [6, 12],
     skillOrder: 'Q > W > E',
     bans: ['Darius', 'Jax', 'Aatrox'],
-    tips: 'Erste 6 Minuten nur sicher Q stacken; Level 6 + Sheen ist dein erster Kill-Spike.'
+    tips: 'Play safely for Q stacks during the first 6 minutes; Level 6 + Sheen is your first kill spike.'
   },
   veigar: {
     name: 'Veigar',
@@ -154,7 +154,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > W > E',
     bans: ['Katarina', 'Fizz', 'Zed'],
-    tips: 'Letzthitte zwei Minions mit einem Q und trade kurz für gratis Phenomenal Evil AP.'
+    tips: 'Last-hit two minions with one Q and take short trades for free Phenomenal Evil AP.'
   },
   aurelionsol: {
     name: 'Aurelion Sol',
@@ -162,15 +162,15 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Fizz', 'Zed', 'Kassadin'],
-    tips: 'Nutze E auf low-HP Waves für schnellen Stardust-Aufbau und roame ab Level 6.'
+    tips: 'Drop E on low-HP waves for fast Stardust stacking and look to roam at Level 6.'
   },
   senna: {
     name: 'Senna',
-    rune: { primaryStyleId: 8000, subStyleId: 8400, selectedPerkIds: [8021, 8009, 9104, 8017, 8473, 8453, 5005, 5008, 5011], keystoneName: 'Fleet Footwork', summary: 'Precision / Resolve • Seelen-Poke & Sustain' },
+    rune: { primaryStyleId: 8000, subStyleId: 8400, selectedPerkIds: [8021, 8009, 9104, 8017, 8473, 8453, 5005, 5008, 5011], keystoneName: 'Fleet Footwork', summary: 'Precision / Resolve • Soul Poke & Sustain' },
     spells: [4, 7],
     skillOrder: 'Q > W > E',
     bans: ['Nautilus', 'Blitzcrank', 'Pyke'],
-    tips: 'Halte Abstand, poke für Auto+Q Seelen-Procs und vermeide All-In Hook-Lanes.'
+    tips: 'Keep spacing, poke with Auto+Q for soul procs, and avoid hook all-in lanes.'
   },
   sion: {
     name: 'Sion',
@@ -178,7 +178,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > W > E',
     bans: ['Darius', 'Fiora', 'Vayne'],
-    tips: 'W früh aktivieren, Waves sauber durchfarmen für Bonus-HP und Ult-Sidelines pushen.'
+    tips: 'Activate W early, clear waves cleanly for bonus HP, and pressure sidelanes with ult.'
   },
   chogath: {
     name: "Cho'Gath",
@@ -186,7 +186,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Vayne', 'Fiora', 'Darius'],
-    tips: 'Erste 6 Feast-Stacks auf Minions holen, sobald R frei ist, um Tempo aufzubauen.'
+    tips: 'Grab your first 6 Feast stacks on minions off cooldown to accelerate scaling.'
   },
   kindred: {
     name: 'Kindred',
@@ -194,7 +194,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 11],
     skillOrder: 'Q > W > E',
     bans: ['Lee Sin', 'Graves', 'Kha\'Zix'],
-    tips: 'Tracke den Gegner-Jungler für frühe River-Scuttle-Marks (Ziel: 4 Marks vor 12m).'
+    tips: 'Track the enemy jungler for early river Scuttle marks (goal: 4 marks before 12m).'
   },
   thresh: {
     name: 'Thresh',
@@ -202,7 +202,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > E > W',
     bans: ['Morgana', 'Zyra', 'Braum'],
-    tips: 'Sammle Seelen mit Laterne (W) in sicheren Trades und spiele für Level-2-All-In.'
+    tips: 'Collect souls with lantern (W) during safe trades and play for Level 2 all-in.'
   },
   swain: {
     name: 'Swain',
@@ -210,7 +210,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 6],
     skillOrder: 'Q > E > W',
     bans: ['Sylas', 'Cassiopeia', 'Viktor'],
-    tips: 'E-Hits maximieren für Seelen & Max-HP; mit Ult im Teamfight die Backline zonen.'
+    tips: 'Maximize E hits for souls & max HP; zone the enemy backline with your ult in teamfights.'
   },
   bard: {
     name: 'Bard',
@@ -218,7 +218,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > W > E',
     bans: ['Blitzcrank', 'Leona', 'Nautilus'],
-    tips: 'Chimes beim Roamen einsammeln (15/35/65 Meilensteine), wenn deine Wave crashed.'
+    tips: 'Collect chimes while roaming (15/35/65 milestones) once your wave crashes.'
   },
   belveth: {
     name: "Bel'Veth",
@@ -226,7 +226,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 11],
     skillOrder: 'Q > E > W',
     bans: ['Rammus', 'Jax', 'Poppy'],
-    tips: 'Spiele hart um Voidgrubs & Herald — True Form gibt massiven Tower-Snowball.'
+    tips: 'Play heavily around Voidgrubs & Herald — True Form unlocks massive tower snowball.'
   },
   syndra: {
     name: 'Syndra',
@@ -234,7 +234,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Fizz', 'Zed', 'Ekko'],
-    tips: 'Erreiche 40 Splinters für Doppel-Q und 100 Splinters für den R-Execute-Spike.'
+    tips: 'Hit 40 splinters for double Q and 100 splinters for the R execute spike.'
   },
   viktor: {
     name: 'Viktor',
@@ -242,7 +242,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'E > Q > W',
     bans: ['Kassadin', 'Sylas', 'Zed'],
-    tips: 'E-Upgrade (100 Hex Fragments) priorisieren für sofortigen 1-Spell-Waveclear.'
+    tips: 'Prioritize E upgrade (100 Hex Fragments) for instant 1-spell waveclear.'
   },
   draven: {
     name: 'Draven',
@@ -250,7 +250,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 21],
     skillOrder: 'Q > W > E',
     bans: ['Samira', 'Nilah', 'Braum'],
-    tips: 'Äxte konsequent fangen und bei hohem Adoration-Stack auf sicheren Cash-In spielen.'
+    tips: 'Catch axes consistently and play for a safe cash-in once Adoration stacks build up.'
   },
   ahri: {
     name: 'Ahri',
@@ -258,7 +258,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > W > E',
     bans: ['Yasuo', 'Zed', 'Kassadin'],
-    tips: 'Mit Ult-Resets nach Picks auf Side-Lanes sneaken und Charms aus dem Fog setzen.'
+    tips: 'Use ult resets after picks to sneak onto sidelanes and throw Charms from fog.'
   },
   lux: {
     name: 'Lux',
@@ -266,7 +266,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 21],
     skillOrder: 'E > Q > W',
     bans: ['Zed', 'Fizz', 'Blitzcrank'],
-    tips: 'Wave mit E+R kontrollieren und Q für Counter-Engage aufbewahren.'
+    tips: 'Control waves with E+R and hold Q for counter-engage.'
   },
   jinx: {
     name: 'Jinx',
@@ -274,7 +274,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 21],
     skillOrder: 'Q > W > E',
     bans: ['Draven', 'Caitlyn', 'Nautilus'],
-    tips: 'Überleben bis zum ersten Passive-Reset — Teamfights drehen über Raketen-Range.'
+    tips: 'Survive until the first passive reset — teamfights flip on your rocket range.'
   },
   caitlyn: {
     name: 'Caitlyn',
@@ -282,7 +282,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 21],
     skillOrder: 'Q > W > E',
     bans: ['Draven', 'Samira', 'Jhin'],
-    tips: 'Lane mit 650 Range dominieren, Platten sichern und Fallen hinter den Tower legen.'
+    tips: 'Bully lane with 650 range, collect plates, and place traps behind the tower.'
   },
   kaisa: {
     name: "Kai'Sa",
@@ -290,7 +290,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 21],
     skillOrder: 'Q > E > W',
     bans: ['Draven', 'Caitlyn', 'Ashe'],
-    tips: 'Q-Upgrade früh anpeilen und Ult geduldig für Backline-Cleanups oder Peel nutzen.'
+    tips: 'Aim for early Q evolve and hold ult patiently for backline cleanups or self-peel.'
   },
   ezreal: {
     name: 'Ezreal',
@@ -298,7 +298,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 21],
     skillOrder: 'Q > E > W',
     bans: ['Draven', 'Vayne', 'Sivir'],
-    tips: 'Passive zwischen Qs per Autoattacks oben halten für maximalen Midgame-DPS.'
+    tips: 'Keep passive stacked with autos between Qs for maximum mid-game DPS.'
   },
   yasuo: {
     name: 'Yasuo',
@@ -306,7 +306,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > E > W',
     bans: ['Renekton', 'Pantheon', 'Vex'],
-    tips: 'Wave nahe am eigenen Tower halten und Wind Wall (W) für Key-CC aufsparen.'
+    tips: 'Keep the wave near your tower and hold Wind Wall (W) for key enemy CC.'
   },
   yone: {
     name: 'Yone',
@@ -314,7 +314,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Renekton', 'Akali', 'Pantheon'],
-    tips: 'Berserker\'s Greaves früh rushen; E-Trades mit Q3 vorbereiten und Side-Lanes pushen.'
+    tips: "Rush Berserker's Greaves early; prep E trades with Q3 and push sidelanes."
   },
   gwen: {
     name: 'Gwen',
@@ -322,7 +322,7 @@ const CHAMPION_PRESETS = {
     spells: [12, 6],
     skillOrder: 'Q > E > W',
     bans: ['Jax', 'Fiora', 'Tryndamere'],
-    tips: 'Q immer mit 4 Stacks im Center landen; W für gegnerische Key-Abilities aufsparen.'
+    tips: 'Always land centered 4-stack Qs and save W for key enemy abilities.'
   },
   aatrox: {
     name: 'Aatrox',
@@ -330,7 +330,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Irelia', 'Fiora', 'Malphite'],
-    tips: 'Q-Sweetspots mit E repositionieren; Level 9 Q-Max ist dein stärkster Midgame-Spike.'
+    tips: 'Reposition Q sweet spots with E; Level 9 max Q is your strongest mid-game spike.'
   },
   irelia: {
     name: 'Irelia',
@@ -338,7 +338,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Jax', 'Warwick', 'Sett'],
-    tips: 'Passive auf 4 Stacks aufbauen bevor du all-inst; Blade of the Ruined King ist dein Mega-Spike.'
+    tips: 'Stack passive to 4 before going all-in; Blade of the Ruined King is your mega spike.'
   },
   jax: {
     name: 'Jax',
@@ -346,7 +346,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'W > E > Q',
     bans: ['Malphite', 'Gragas', 'Garen'],
-    tips: 'Counter Strike (E) gezielt gegen Autoattack-Trades einsetzen; ab 2 Items Side-Lane dominieren.'
+    tips: 'Time Counter Strike (E) against auto-attack trades; take over sidelanes at 2 items.'
   },
   fiora: {
     name: 'Fiora',
@@ -354,7 +354,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Malphite', 'Poppy', 'Jax'],
-    tips: 'Vitals mit Q+E proccen und Riposte (W) strikt für Hard-CC oder Burst-Spikes halten.'
+    tips: 'Proc vitals with Q+E and save Riposte (W) strictly for hard CC or burst spikes.'
   },
   camille: {
     name: 'Camille',
@@ -362,7 +362,7 @@ const CHAMPION_PRESETS = {
     spells: [12, 14],
     skillOrder: 'Q > E > W',
     bans: ['Jax', 'Renekton', 'Darius'],
-    tips: 'Passive-Schild + Grasp für kurze Trades nutzen; ab Trinity Force Side-Lane-Picks forcieren.'
+    tips: 'Trade around passive shield + Grasp; force sidelane picks once Trinity Force completes.'
   },
   riven: {
     name: 'Riven',
@@ -370,7 +370,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > E > W',
     bans: ['Renekton', 'Poppy', 'Malphite'],
-    tips: 'Fast-Q Combo sauber cancelln und Level-6-All-In-Fenster mit Ignite nutzen.'
+    tips: 'Cancel fast-Q combos cleanly and abuse your Level 6 Ignite all-in window.'
   },
   mordekaiser: {
     name: 'Mordekaiser',
@@ -378,7 +378,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Fiora', 'Vayne', 'Gangplank'],
-    tips: 'Isolierte Qs treffen und im Teamfight den gegnerischen Jungler oder Carry in die Ult isolieren.'
+    tips: 'Land isolated Qs and isolate the enemy jungler or carry in your ult during fights.'
   },
   sett: {
     name: 'Sett',
@@ -386,7 +386,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > W > E',
     bans: ['Vayne', 'Jax', 'Volibear'],
-    tips: 'E-Stun direkt vor voll aufgeladenem W-True-Damage-Center einsetzen.'
+    tips: 'Buffer E stun right before firing a fully charged true-damage center W.'
   },
   renekton: {
     name: 'Renekton',
@@ -394,7 +394,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Illaoi', 'Quinn', 'Jax'],
-    tips: '50 Fury vor Trades aufbauen; Empowered W bricht gegnerische Schilde sofort.'
+    tips: 'Build 50 Fury before trading; empowered W breaks enemy shields instantly.'
   },
   sylas: {
     name: 'Sylas',
@@ -402,7 +402,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'W > E > Q',
     bans: ['Cassiopeia', 'Vex', 'Heimerdinger'],
-    tips: 'W-Heal erst bei niedriger HP ziehen; gegnerische Teamfight-Ults für Objectives klauen.'
+    tips: 'Hold W heal for low HP and steal high-impact teamfight ults for objectives.'
   },
   katarina: {
     name: 'Katarina',
@@ -410,7 +410,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > E > W',
     bans: ['Diana', 'Vex', 'Kassadin'],
-    tips: 'Frühe River-Skirmishes mit deinem Jungler spielen — 1 Reset dreht jeden Fight.'
+    tips: 'Join early river skirmishes with your jungler — a single reset flips the fight.'
   },
   nautilus: {
     name: 'Nautilus',
@@ -418,7 +418,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > W > E',
     bans: ['Morgana', 'Braum', 'Taric'],
-    tips: 'Level-2-All-In forcieren; Ult auf immobile Carries ist garantierter Engage.'
+    tips: 'Force Level 2 all-in; ult on immobile carries is a guaranteed engage.'
   },
   leona: {
     name: 'Leona',
@@ -426,7 +426,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'W > E > Q',
     bans: ['Morgana', 'Janna', 'Thresh'],
-    tips: 'W vor dem E-Engage aktivieren und CC sauber chainen (E → Q → R).'
+    tips: 'Pop W before E engage and chain your CC cleanly (E → Q → R).'
   },
   lulu: {
     name: 'Lulu',
@@ -434,7 +434,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 3],
     skillOrder: 'E > W > Q',
     bans: ['Blitzcrank', 'Pyke', 'Nautilus'],
-    tips: 'Polymorph (W) strikt für gegnerische Assassins/Diver im Teamfight aufbewahren.'
+    tips: 'Hold Polymorph (W) strictly for enemy assassins/divers in teamfights.'
   },
   karma: {
     name: 'Karma',
@@ -442,7 +442,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > E > W',
     bans: ['Blitzcrank', 'Pyke', 'Nautilus'],
-    tips: 'Mantra-Q Level 1 für sofortige Lane-Prio; im Teamfight Mantra-E für komplettes Team-Shielding.'
+    tips: 'Mantra-Q Level 1 for instant lane prio; Mantra-E in teamfights for full team shielding.'
   },
   nami: {
     name: 'Nami',
@@ -450,7 +450,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'W > E > Q',
     bans: ['Blitzcrank', 'Nautilus', 'Pyke'],
-    tips: 'E auf deinen ADC (oder dich selbst) vor dem Trade für Slow → einfaches Q-Bubble-Followup.'
+    tips: 'Cast E on your ADC (or yourself) before trading for the slow → easy Q bubble follow-up.'
   },
   zed: {
     name: 'Zed',
@@ -458,7 +458,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > E > W',
     bans: ['Malzahar', 'Lissandra', 'Vex'],
-    tips: 'Energie managen, mit W-E-Q poken und bei Level 6 den Flash des Gegners pingen.'
+    tips: 'Manage energy, poke with W-E-Q, and ping enemy Flash at Level 6.'
   },
   akali: {
     name: 'Akali',
@@ -466,7 +466,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Vex', 'Galio', 'Malzahar'],
-    tips: 'Bis Level 6 sicher farmen; Shroud (W) für Energie-Reset in langen Trades nutzen.'
+    tips: 'Farm safely until Level 6; use Shroud (W) for energy resets in extended trades.'
   },
   leesin: {
     name: 'Lee Sin',
@@ -474,7 +474,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 11],
     skillOrder: 'Q > W > E',
     bans: ['Poppy', 'Graves', 'Elise'],
-    tips: 'Frühen Tempovorteil über Level-3-Ganks und Insec-Flankes auf Carries nutzen.'
+    tips: 'Push early tempo with Level 3 ganks and Insec flanks onto carries.'
   },
   viego: {
     name: 'Viego',
@@ -482,7 +482,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 11],
     skillOrder: 'Q > W > E',
     bans: ['Rammus', 'Poppy', 'Nocturne'],
-    tips: 'Resets über gegnerische Seelen im Teamfight sind dein größter Carry-Hebel.'
+    tips: 'Possession resets on enemy souls are your biggest teamfight carry lever.'
   },
   kayn: {
     name: 'Kayn',
@@ -490,7 +490,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 11],
     skillOrder: 'Q > W > E',
     bans: ['Poppy', 'Graves', 'Kindred'],
-    tips: 'Form früh erzwingen: Rhaast vs Bruiser/Tanks, Shadow Assassin vs Squishies.'
+    tips: 'Force form early: Rhaast vs bruisers/tanks, Shadow Assassin vs squishies.'
   },
   darius: {
     name: 'Darius',
@@ -498,7 +498,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 6],
     skillOrder: 'Q > E > W',
     bans: ['Vayne', 'Quinn', 'Yorick'],
-    tips: 'Mit Ghost+Wave-Freeze den Gegner über die komplette Lane verfolgen.'
+    tips: 'Use Ghost + a lane freeze to run enemies down the entire lane.'
   },
   garen: {
     name: 'Garen',
@@ -506,7 +506,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'E > Q > W',
     bans: ['Vayne', 'Camille', 'Kayle'],
-    tips: 'Kurze Q+E Trades spielen und mit Passive regenieren; Flash+Q+E+R Execute suchen.'
+    tips: 'Take short Q+E trades and regen with passive; look for Flash+Q+E+R executes.'
   },
   volibear: {
     name: 'Volibear',
@@ -514,7 +514,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'W > E > Q',
     bans: ['Jax', 'Vayne', 'Teemo'],
-    tips: 'Tower-Dives mit Ult (Ohmwrecker-Effekt) zusammen mit deinem Jungler erzwingen.'
+    tips: 'Force tower dives with ult (disables turret) alongside your jungler.'
   },
   kogmaw: {
     name: "Kog'Maw",
@@ -522,7 +522,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 21],
     skillOrder: 'W > Q > E',
     bans: ['Draven', 'Blitzcrank', 'Tristana'],
-    tips: 'Positioning ist alles — spiele nur aggressiv, solange dein W aktiv ist.'
+    tips: 'Positioning is everything — only play aggressively while your W is active.'
   },
   zoe: {
     name: 'Zoe',
@@ -530,7 +530,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 14],
     skillOrder: 'Q > E > W',
     bans: ['Yasuo', 'Naafiri', 'Fizz'],
-    tips: 'Bubbles über Wände vor Objective-Spawns werfen für Picks vor Drache/Baron.'
+    tips: 'Fish for bubbles over walls ahead of Drake/Baron spawns.'
   },
   seraphine: {
     name: 'Seraphine',
@@ -538,7 +538,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 7],
     skillOrder: 'Q > E > W',
     bans: ['Blitzcrank', 'Pyke', 'Nautilus'],
-    tips: 'Echo-W in Teamfights für massiven Schild & Heilung; Ult über Verbündete verlängern.'
+    tips: 'Use Echo-W in teamfights for huge shields & heals; extend ult through allies.'
   },
   gangplank: {
     name: 'Gangplank',
@@ -546,7 +546,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Irelia', 'Akshan', 'Riven'],
-    tips: 'Fässer sicher in Büschen/auf Max-Range platzieren; Ult global für Assists nutzen.'
+    tips: 'Place barrels safely in brushes/max range; use global ult for assists.'
   },
   mel: {
     name: 'Mel',
@@ -554,7 +554,7 @@ const CHAMPION_PRESETS = {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Zed', 'Fizz', 'Yasuo'],
-    tips: 'Reflektionsschild (W) strikt für gegnerische Key-CC oder Execute-Ults aufbewahren.'
+    tips: 'Save your reflect shield (W) strictly for key enemy CC or execute ults.'
   }
 };
 
@@ -635,7 +635,7 @@ function getFallbackPresetByRole(championName, role) {
       spells: [4, 21],
       skillOrder: 'Q > W > E',
       bans: ['Draven', 'Caitlyn', 'Nautilus'],
-      tips: 'Fokus auf Farm (7.5+ CS/m), Wave-Kontrolle und sichere Positionierung im Fight.'
+      tips: 'Focus on farm (7.5+ CS/m), wave control, and safe positioning in fights.'
     };
   }
   if (r === 'JUNGLE') {
@@ -644,7 +644,7 @@ function getFallbackPresetByRole(championName, role) {
       spells: [4, 11],
       skillOrder: 'Q > E > W',
       bans: ['Lee Sin', 'Poppy', 'Graves'],
-      tips: 'Ersten Clear sauber timen, Scuttle & Voidgrubs priorisieren.'
+      tips: 'Time your first clear cleanly and prioritize Scuttle & Voidgrubs.'
     };
   }
   if (r === 'TOP') {
@@ -653,7 +653,7 @@ function getFallbackPresetByRole(championName, role) {
       spells: [4, 12],
       skillOrder: 'Q > E > W',
       bans: ['Darius', 'Vayne', 'Fiora'],
-      tips: 'Wave-Management beachten und TP für Objective-Fights offenhalten.'
+      tips: 'Respect wave management and hold TP for objective fights.'
     };
   }
   if (r === 'UTILITY') {
@@ -662,7 +662,7 @@ function getFallbackPresetByRole(championName, role) {
       spells: [4, 14],
       skillOrder: 'Q > W > E',
       bans: ['Blitzcrank', 'Pyke', 'Nautilus'],
-      tips: 'Vision vor Drake/Baron rechtzeitig aufbauen und mit dem Jungler roamen.'
+      tips: 'Set up vision ahead of Drake/Baron in time and roam with your jungler.'
     };
   }
   return {
@@ -670,7 +670,7 @@ function getFallbackPresetByRole(championName, role) {
     spells: [4, 12],
     skillOrder: 'Q > E > W',
     bans: ['Zed', 'Fizz', 'Yasuo'],
-    tips: 'Push-and-Roam Fenster nutzen und Jungle-Vision in der River-Hälfte setzen.'
+    tips: 'Use push-and-roam windows and ward the river side your jungler plays toward.'
   };
 }
 
@@ -735,13 +735,13 @@ function getCounterAndBanAdvice({ myChampName, myRole = 'MIDDLE', enemyTeamChamp
     const cc = enemyTeamChamps.filter((c) => HARD_CC_CHAMPS.has(normKey(c)));
 
     if (healers.length >= 1) {
-      teamCompNotes.push(`Anti-Heal empfohlen (vs ${healers.slice(0, 2).join(', ')})`);
+      teamCompNotes.push(`Anti-Heal recommended (vs ${healers.slice(0, 2).join(', ')})`);
     }
     if (tanks.length >= 2) {
-      teamCompNotes.push(`Frühe % Pen / Anti-Tank einplanen (${tanks.length} Tanks)`);
+      teamCompNotes.push(`Plan early % Pen / Anti-Tank (${tanks.length} tanks)`);
     }
     if (cc.length >= 2) {
-      teamCompNotes.push(`Tenacity / Mercs / Cleanse stark (viel CC: ${cc.slice(0, 2).join(', ')})`);
+      teamCompNotes.push(`Tenacity / Mercs / Cleanse strong (heavy CC: ${cc.slice(0, 2).join(', ')})`);
     }
   }
 

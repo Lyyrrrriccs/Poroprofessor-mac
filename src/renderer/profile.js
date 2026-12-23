@@ -47,13 +47,13 @@ function isRankedSoloOrFlex(obj) {
 }
 
 function formatNumDE(n) {
-  return (Number(n) || 0).toLocaleString('de-DE');
+  return (Number(n) || 0).toLocaleString('en-US');
 }
 
 function formatDurationDE(sec) {
   const m = Math.floor((sec || 0) / 60);
   const s = Math.floor((sec || 0) % 60);
-  return `${m} Min. ${String(s).padStart(2, '0')} Sek.`;
+  return `${m}m ${String(s).padStart(2, '0')}s`;
 }
 
 function getDDragonVersionFromIcon(url) {
@@ -113,24 +113,24 @@ function getMultiKillLabel(m) {
 function getPerformanceBadge(m) {
   const det = m.details || m;
   const spree = Number(det.largestKillingSpree || m.largestKillingSpree || 0);
-  if (spree >= 5 || (m.kdaRatio >= 6 && m.win)) return 'Unaufhaltsam';
+  if (spree >= 5 || (m.kdaRatio >= 6 && m.win)) return 'Unstoppable';
   if (det.firstBloodKill) return 'First Blood';
-  if (m.kdaRatio >= 4 && m.win) return 'Dominiert';
+  if (m.kdaRatio >= 4 && m.win) return 'Dominating';
   return '';
 }
 
 function renderOpggOverviewTab(m) {
   const sb = m.scoreboard;
   if (!sb || (!sb.BLUE?.length && !sb.RED?.length)) {
-    return '<div class="opgg-loading-box">Lade 10-Spieler-Scoreboard &amp; Match-Analyse… (oder klicke in <strong>Sonstiges</strong> auf <strong>↻ Neu laden</strong>)</div>';
+    return '<div class="opgg-loading-box">Loading 10-player scoreboard &amp; match analysis… (or click <strong>↻ Reload</strong> under <strong>Misc</strong>)</div>';
   }
   const blue = sb.BLUE || [];
   const red = sb.RED || [];
   const blueTeam = sb.teams?.[100] || { teamId: 100, win: Boolean(blue[0]?.win), totalKills: blue.reduce((s, p) => s + (p.kills || 0), 0), totalGold: blue.reduce((s, p) => s + (p.gold || 0), 0), barons: 0, dragons: 0, heralds: 0, voidgrubs: 0, towers: 0, inhibitors: 0 };
   const redTeam = sb.teams?.[200] || { teamId: 200, win: Boolean(red[0]?.win), totalKills: red.reduce((s, p) => s + (p.kills || 0), 0), totalGold: red.reduce((s, p) => s + (p.gold || 0), 0), barons: 0, dragons: 0, heralds: 0, voidgrubs: 0, towers: 0, inhibitors: 0 };
 
-  const winnerFirst = blueTeam.win ? [ { players: blue, team: blueTeam, label: 'Blaues Team' }, { players: red, team: redTeam, label: 'Rotes Team' } ]
-    : [ { players: red, team: redTeam, label: 'Rotes Team' }, { players: blue, team: blueTeam, label: 'Blaues Team' } ];
+  const winnerFirst = blueTeam.win ? [ { players: blue, team: blueTeam, label: 'Blue Team' }, { players: red, team: redTeam, label: 'Red Team' } ]
+    : [ { players: red, team: redTeam, label: 'Red Team' }, { players: blue, team: blueTeam, label: 'Blue Team' } ];
 
   const allP = [...blue, ...red];
   const maxDmg = Math.max(1, ...allP.map((p) => p.dmg || 0));
@@ -138,18 +138,18 @@ function renderOpggOverviewTab(m) {
 
   const renderTeamTable = (group) => {
     const isWin = Boolean(group.team.win);
-    const title = `${isWin ? 'Sieg' : 'Niederlage'} (${group.label})`;
+    const title = `${isWin ? 'Victory' : 'Defeat'} (${group.label})`;
     return `
       <table class="opgg-sb-table ${isWin ? 'win' : 'loss'}">
         <thead>
           <tr>
             <th style="text-align:left;"><span class="opgg-sb-title ${isWin ? 'win' : 'loss'}">${title}</span></th>
-            <th>OP-Wertung</th>
+            <th>OP Score</th>
             <th>KDA</th>
-            <th>Schaden</th>
+            <th>Damage</th>
             <th>Wards</th>
             <th>CS</th>
-            <th>Gegenstände</th>
+            <th>Items</th>
           </tr>
         </thead>
         <tbody>
@@ -207,7 +207,7 @@ function renderOpggOverviewTab(m) {
                 <td class="opgg-center">
                   <div class="opgg-cs-cell">
                     <strong>${p.cs || 0}</strong>
-                    <small>${p.csPerMin || 0}/Min</small>
+                    <small>${p.csPerMin || 0}/m</small>
                   </div>
                 </td>
                 <td>
@@ -231,11 +231,11 @@ function renderOpggOverviewTab(m) {
   const objStrip = (t) => `
     <div class="opgg-obj-icons">
       <span title="Baron Nashor">👾 ${t.barons || 0}</span>
-      <span title="Drachen">🐉 ${t.dragons || 0}</span>
+      <span title="Dragons">🐉 ${t.dragons || 0}</span>
       <span title="Voidgrubs">🐛 ${t.voidgrubs || 0}</span>
       <span title="Rift Herald">👁 ${t.heralds || 0}</span>
-      <span title="Türme">♜ ${t.towers || 0}</span>
-      <span title="Inhibitoren">◆ ${t.inhibitors || 0}</span>
+      <span title="Turrets">♜ ${t.towers || 0}</span>
+      <span title="Inhibitors">◆ ${t.inhibitors || 0}</span>
     </div>
   `;
 
@@ -247,12 +247,12 @@ function renderOpggOverviewTab(m) {
         <div class="opgg-totals-bars">
           <div class="opgg-total-row">
             <span>${leftT.totalKills || 0}</span>
-            <div class="opgg-split-bar"><div class="win" style="width:${leftKPct.toFixed(1)}%"></div><span class="bar-label">Kills gesamt</span></div>
+            <div class="opgg-split-bar"><div class="win" style="width:${leftKPct.toFixed(1)}%"></div><span class="bar-label">Total Kills</span></div>
             <span>${rightT.totalKills || 0}</span>
           </div>
           <div class="opgg-total-row">
             <span>${formatNumDE(leftT.totalGold)}</span>
-            <div class="opgg-split-bar"><div class="win" style="width:${leftGPct.toFixed(1)}%"></div><span class="bar-label">Gold gesamt</span></div>
+            <div class="opgg-split-bar"><div class="win" style="width:${leftGPct.toFixed(1)}%"></div><span class="bar-label">Total Gold</span></div>
             <span>${formatNumDE(rightT.totalGold)}</span>
           </div>
         </div>
@@ -266,7 +266,7 @@ function renderOpggOverviewTab(m) {
 function renderOpggOpScoreTab(m) {
   const sb = m.scoreboard;
   if (!sb || (!sb.BLUE?.length && !sb.RED?.length)) {
-    return '<div class="opgg-loading-box">Noch keine OP-Wertungen geladen.</div>';
+    return '<div class="opgg-loading-box">No OP Scores loaded yet.</div>';
   }
   const all = [...(sb.BLUE || []), ...(sb.RED || [])].sort(
     (a, b) => (a.opRank || 99) - (b.opRank || 99) || (b.opScore || 0) - (a.opScore || 0)
@@ -283,7 +283,7 @@ function renderOpggOpScoreTab(m) {
             <img src="${p.championIcon || ''}" class="opgg-sb-champ" alt="" />
             <div style="min-width:140px;">
               <strong style="font-size:12px;color:#f1f5f9;">${escapeHtml(p.name)}</strong>
-              <div style="font-size:10px;color:#94a3b8;">${escapeHtml(p.championName)} • ${p.win ? 'Sieg' : 'Niederlage'}</div>
+              <div style="font-size:10px;color:#94a3b8;">${escapeHtml(p.championName)} • ${p.win ? 'Victory' : 'Defeat'}</div>
             </div>
             <div class="opgg-op-bar-wrap">
               <strong style="color:#fde68a;width:32px;">${Number(p.opScore || 0).toFixed(1)}</strong>
@@ -369,7 +369,7 @@ function renderOpggTeamAnalysisTab(m) {
   if (sub === 'timeline') {
     bodyHtml = renderInlineTimelineSection(m);
   } else if (!sb || (!sb.BLUE?.length && !sb.RED?.length)) {
-    bodyHtml = '<div class="opgg-loading-box">Noch keine Team-Analyse verfügbar — klicke in <strong>Sonstiges</strong> auf <strong>↻ Neu laden</strong>.</div>';
+    bodyHtml = '<div class="opgg-loading-box">No team analysis available yet — click <strong>↻ Reload</strong> under <strong>Misc</strong>.</div>';
   } else {
     const blue = sb.BLUE || [];
     const red = sb.RED || [];
@@ -377,15 +377,15 @@ function renderOpggTeamAnalysisTab(m) {
     const loseP = Boolean(blue[0]?.win) ? red : blue;
     bodyHtml = `
       <div class="ta-legend">
-        <span><i class="dot win"></i> Siegerteam</span>
-        <span><i class="dot loss"></i> Verliererteam</span>
+        <span><i class="dot win"></i> Winning Team</span>
+        <span><i class="dot loss"></i> Losing Team</span>
       </div>
       <div class="opgg-team-grid">
-        ${renderDonutMetricCard('Champion-Kills', winP, loseP, (p) => p.kills)}
+        ${renderDonutMetricCard('Champion Kills', winP, loseP, (p) => p.kills)}
         ${renderDonutMetricCard('Gold', winP, loseP, (p) => p.gold)}
-        ${renderDonutMetricCard('Schaden', winP, loseP, (p) => p.dmg)}
+        ${renderDonutMetricCard('Damage', winP, loseP, (p) => p.dmg)}
         ${renderDonutMetricCard('Wards', winP, loseP, (p) => p.wardsPlaced)}
-        ${renderDonutMetricCard('Erlittener Schaden', winP, loseP, (p) => p.dmgTaken)}
+        ${renderDonutMetricCard('Damage Taken', winP, loseP, (p) => p.dmgTaken)}
         ${renderDonutMetricCard('CS', winP, loseP, (p) => p.cs)}
       </div>
     `;
@@ -393,8 +393,8 @@ function renderOpggTeamAnalysisTab(m) {
 
   return `
     <div class="ta-subtabs" data-gid="${gid}">
-      <button type="button" class="ta-subtab ${sub === 'analysis' ? 'active' : ''}" data-tasub="analysis">Match-Analyse</button>
-      <button type="button" class="ta-subtab ${sub === 'timeline' ? 'active' : ''}" data-tasub="timeline">Zeitverlauf${m.stackSummary ? ' &amp; Stacks' : ''}</button>
+      <button type="button" class="ta-subtab ${sub === 'analysis' ? 'active' : ''}" data-tasub="analysis">Match Analysis</button>
+      <button type="button" class="ta-subtab ${sub === 'timeline' ? 'active' : ''}" data-tasub="timeline">Timeline${m.stackSummary ? ' &amp; Stacks' : ''}</button>
     </div>
     ${bodyHtml}
   `;
@@ -420,7 +420,7 @@ function renderInlineTimelineSection(m) {
     lineColor = metric === 'gold' ? '#eab308' : (metric === 'cs' ? '#22c55e' : '#38bdf8');
   }
 
-  let chartSvg = '<div style="padding:20px;text-align:center;color:#94a3b8;font-size:12px;">Noch keine Minuten-Verlaufsdaten vorhanden.</div>';
+  let chartSvg = '<div style="padding:20px;text-align:center;color:#94a3b8;font-size:12px;">No minute-by-minute timeline data available yet.</div>';
   if (series.length >= 2) {
     const W = 880, H = 175, padL = 44, padR = 16, padT = 14, padB = 24;
     const maxX = Math.max(1, series[series.length - 1].x);
@@ -451,12 +451,12 @@ function renderInlineTimelineSection(m) {
   const stackEditor = meta ? `
     <div class="opgg-inline-stack-editor" data-gid="${gid}">
       <div class="md-editor-head">
-        <div class="panel-label" style="margin:0;">${meta.icon} EXAKTE ${escapeHtml(meta.passiveName.toUpperCase())}-WERTE (AUTO-SAVE)</div>
-        <span class="md-source-legend" id="inlineStackHint_${gid}">${Object.keys(draft).length > 0 ? `✅ ${Object.keys(draft).length} Checkpoint(s) gespeichert` : 'Timeline-Schätzung (~)'}</span>
+        <div class="panel-label" style="margin:0;">${meta.icon} EXACT ${escapeHtml(meta.passiveName.toUpperCase())} VALUES (AUTO-SAVE)</div>
+        <span class="md-source-legend" id="inlineStackHint_${gid}">${Object.keys(draft).length > 0 ? `✅ ${Object.keys(draft).length} checkpoint(s) saved` : 'Timeline estimate (~)'}</span>
       </div>
       <div class="md-stack-inputs-grid">
         ${['5', '10', '15', '20', '25', '30', 'end'].map((cp) => `
-          <label><span>${cp === 'end' ? 'Ende' : `@${cp}m`}</span><input type="number" min="0" max="9999" data-igid="${gid}" data-icp="${cp}" value="${draft[cp] !== undefined ? draft[cp] : ''}" placeholder="—" /></label>
+          <label><span>${cp === 'end' ? 'End' : `@${cp}m`}</span><input type="number" min="0" max="9999" data-igid="${gid}" data-icp="${cp}" value="${draft[cp] !== undefined ? draft[cp] : ''}" placeholder="—" /></label>
         `).join('')}
       </div>
     </div>
@@ -466,7 +466,7 @@ function renderInlineTimelineSection(m) {
     <div class="opgg-tl-toolbar" data-gid="${gid}">
       <div class="chip-row">
         ${['5', '10', '15', '20', '25', '30', 'end'].map((mv) => `
-          <button type="button" class="chip inline-min-chip ${String(curMin) === mv ? 'active' : ''}" data-gid="${gid}" data-min="${mv}">${mv === 'end' ? 'Ende' : `@${mv}m`}</button>
+          <button type="button" class="chip inline-min-chip ${String(curMin) === mv ? 'active' : ''}" data-gid="${gid}" data-min="${mv}">${mv === 'end' ? 'End' : `@${mv}m`}</button>
         `).join('')}
       </div>
       <div class="chip-row">
@@ -477,7 +477,7 @@ function renderInlineTimelineSection(m) {
       </div>
     </div>
     <div class="md-snapshot-grid" style="margin-bottom:10px;">
-      ${meta && stInfo ? `<div class="md-kpi-card" style="border-color:rgba(245,158,11,0.5);"><span>${meta.icon} ${escapeHtml(meta.passiveName)}</span><strong style="color:#fde68a;">${stInfo.source === 'estimated' ? '~' : ''}${stInfo.stacks}</strong><small>${stInfo.source === 'manual' ? '✅ Exakt' : (stInfo.source === 'live' ? '📡 Live-API' : '~ Geschätzt')}</small></div>` : ''}
+      ${meta && stInfo ? `<div class="md-kpi-card" style="border-color:rgba(245,158,11,0.5);"><span>${meta.icon} ${escapeHtml(meta.passiveName)}</span><strong style="color:#fde68a;">${stInfo.source === 'estimated' ? '~' : ''}${stInfo.stacks}</strong><small>${stInfo.source === 'manual' ? '✅ Exact' : (stInfo.source === 'live' ? '📡 Live API' : '~ Estimated')}</small></div>` : ''}
       ${frame ? `<div class="md-kpi-card"><span>🌾 CS @${frame.minute}m</span><strong>${frame.cs}</strong><small>${Number.isFinite(frame.csDiff) ? `${frame.csDiff >= 0 ? '+' : ''}${frame.csDiff} vs Lane` : '—'}</small></div>
         <div class="md-kpi-card"><span>💰 GOLD @${frame.minute}m</span><strong>${(frame.gold / 1000).toFixed(1)}k</strong><small>${Number.isFinite(frame.goldDiff) ? `${frame.goldDiff >= 0 ? '+' : ''}${Math.round(frame.goldDiff)}g` : '—'}</small></div>
         <div class="md-kpi-card"><span>⭐ LEVEL &amp; KDA</span><strong>Lv. ${frame.level || 1}</strong><small>${frame.kills || 0}/${frame.deaths || 0}/${frame.assists || 0}</small></div>` : ''}
@@ -490,7 +490,7 @@ function renderInlineTimelineSection(m) {
 function renderOpggBuildTab(m) {
   // 1. Item-Builds grouped by minute (collapsing duplicates with count badge)
   const bo = Array.isArray(m.buildOrder) ? m.buildOrder : [];
-  let buildHtml = '<div class="opgg-loading-box">Keine Item-Timeline gespeichert — klicke in <strong>Sonstiges</strong> auf <strong>↻ Neu laden</strong>.</div>';
+  let buildHtml = '<div class="opgg-loading-box">No item timeline saved — click <strong>↻ Reload</strong> under <strong>Misc</strong>.</div>';
   if (bo.length > 0) {
     const groups = [];
     for (const it of bo) {
@@ -517,7 +517,7 @@ function renderOpggBuildTab(m) {
                 </div>
               `).join('')}
             </div>
-            <div class="opgg-build-min">${g.minute} Min.</div>
+            <div class="opgg-build-min">${g.minute}m</div>
           </div>
         `).join('')}
       </div>
@@ -526,7 +526,7 @@ function renderOpggBuildTab(m) {
 
   // 2. Skill-Reihenfolge (Q > W > E priority + 1..18 grid)
   const sk = m.skillOrder;
-  let skillHtml = '<div style="font-size:11.5px;color:#94a3b8;">Keine Skill-Reihenfolge in Timeline vorhanden.</div>';
+  let skillHtml = '<div style="font-size:11.5px;color:#94a3b8;">No skill order available in timeline.</div>';
   if (sk && Array.isArray(sk.levels) && sk.levels.length > 0) {
     const prio = Array.isArray(sk.priority) ? sk.priority : ['Q', 'W', 'E'];
     skillHtml = `
@@ -544,7 +544,7 @@ function renderOpggBuildTab(m) {
   // 3. Visual 3-Column Rune & Shard Matrix
   const rd = window.POROMAC_RUNE_DATA;
   const rData = m.runes;
-  let runeHtml = '<div style="font-size:11.5px;color:#94a3b8;">Keine Runen-Daten für dieses Match gespeichert.</div>';
+  let runeHtml = '<div style="font-size:11.5px;color:#94a3b8;">No rune data saved for this match.</div>';
   if (rd && rData && rData.primaryStyleId) {
     const activePerks = new Set((rData.perks || []).map(Number));
     const pTree = rd.getTree(rData.primaryStyleId);
@@ -581,7 +581,7 @@ function renderOpggBuildTab(m) {
             `).join('')}
           </div>
         `).join('')}
-        <div class="opgg-rune-tree-name">Splitter</div>
+        <div class="opgg-rune-tree-name">Shards</div>
       </div>
     `;
 
@@ -590,15 +590,15 @@ function renderOpggBuildTab(m) {
 
   return `
     <div class="opgg-build-section">
-      <div class="opgg-section-head">Item-Builds</div>
+      <div class="opgg-section-head">Item Builds</div>
       <div class="opgg-section-box">${buildHtml}</div>
     </div>
     <div class="opgg-build-section">
-      <div class="opgg-section-head">Skill-Reihenfolge</div>
+      <div class="opgg-section-head">Skill Order</div>
       <div class="opgg-section-box">${skillHtml}</div>
     </div>
     <div class="opgg-build-section">
-      <div class="opgg-section-head">Runen</div>
+      <div class="opgg-section-head">Runes</div>
       <div class="opgg-section-box">${runeHtml}</div>
     </div>
   `;
@@ -611,34 +611,34 @@ function renderOpggMiscTab(m) {
   return `
     <div class="md-two-col">
       <div class="md-section">
-        <div class="panel-label">KAMPF &amp; ÜBERLEBEN</div>
+        <div class="panel-label">COMBAT &amp; SURVIVAL</div>
         <div class="md-kv-list">
-          ${kv('Erlittener Schaden', formatNumDE(det.totalDamageTaken ?? m.totalDamageTaken))}
-          ${kv('Schaden gemindert', formatNumDE(det.damageSelfMitigated ?? m.damageSelfMitigated))}
-          ${kv('Gesamtheilung', formatNumDE(det.totalHeal ?? m.totalHeal))}
-          ${kv('Schild auf Teammates', formatNumDE(det.totalDamageShieldedOnTeammates ?? m.totalDamageShieldedOnTeammates))}
-          ${kv('Größter Krit. Treffer', formatNumDE(det.largestCriticalStrike ?? m.largestCriticalStrike))}
-          ${kv('CC-Zeit', `${det.timeCCingOthers ?? m.timeCCingOthers ?? 0}s`)}
-          ${kv('Zeit tot', formatDuration(det.totalTimeSpentDead ?? m.totalTimeSpentDead ?? 0))}
+          ${kv('Damage Taken', formatNumDE(det.totalDamageTaken ?? m.totalDamageTaken))}
+          ${kv('Self-Mitigated Damage', formatNumDE(det.damageSelfMitigated ?? m.damageSelfMitigated))}
+          ${kv('Total Healing', formatNumDE(det.totalHeal ?? m.totalHeal))}
+          ${kv('Ally Shielding', formatNumDE(det.totalDamageShieldedOnTeammates ?? m.totalDamageShieldedOnTeammates))}
+          ${kv('Largest Critical Strike', formatNumDE(det.largestCriticalStrike ?? m.largestCriticalStrike))}
+          ${kv('CC Time', `${det.timeCCingOthers ?? m.timeCCingOthers ?? 0}s`)}
+          ${kv('Time Spent Dead', formatDuration(det.totalTimeSpentDead ?? m.totalTimeSpentDead ?? 0))}
         </div>
       </div>
       <div class="md-section">
         <div class="panel-label">OBJECTIVES &amp; VISION</div>
         <div class="md-kv-list">
-          ${kv('Schaden an Türmen', formatNumDE(det.damageDealtToTurrets ?? m.damageDealtToTurrets))}
-          ${kv('Schaden an Objectives', formatNumDE(det.damageDealtToObjectives ?? m.damageDealtToObjectives))}
-          ${kv('Türme zerstört', det.turretKills ?? m.turretKills ?? 0)}
-          ${kv('Inhibitoren zerstört', det.inhibitorKills ?? m.inhibitorKills ?? 0)}
-          ${kv('Wards platziert / zerstört', `${det.wardsPlaced ?? m.wardsPlaced ?? 0} / ${det.wardsKilled ?? m.wardsKilled ?? 0}`)}
-          ${kv('Control Wards gekauft', det.visionWardsBoughtInGame ?? m.visionWardsBoughtInGame ?? 0)}
+          ${kv('Turret Damage', formatNumDE(det.damageDealtToTurrets ?? m.damageDealtToTurrets))}
+          ${kv('Objective Damage', formatNumDE(det.damageDealtToObjectives ?? m.damageDealtToObjectives))}
+          ${kv('Turrets Destroyed', det.turretKills ?? m.turretKills ?? 0)}
+          ${kv('Inhibitors Destroyed', det.inhibitorKills ?? m.inhibitorKills ?? 0)}
+          ${kv('Wards Placed / Destroyed', `${det.wardsPlaced ?? m.wardsPlaced ?? 0} / ${det.wardsKilled ?? m.wardsKilled ?? 0}`)}
+          ${kv('Control Wards Bought', det.visionWardsBoughtInGame ?? m.visionWardsBoughtInGame ?? 0)}
           ${kv('Double / Triple / Quadra / Penta', `${det.doubleKills ?? 0} / ${det.tripleKills ?? 0} / ${det.quadraKills ?? 0} / ${det.pentaKills ?? 0}`)}
         </div>
       </div>
     </div>
-    ${insights.length ? `<div class="md-section" style="margin-top:10px;"><div class="panel-label">COACHING-INSIGHTS</div><div class="md-insights-list">${insights.map((ins) => `<div class="md-insight-card ${ins.type || ''}"><strong>${escapeHtml(ins.label)}</strong><div style="color:#cbd5e1;margin-top:3px;">${escapeHtml(ins.detail)}</div></div>`).join('')}</div></div>` : ''}
+    ${insights.length ? `<div class="md-section" style="margin-top:10px;"><div class="panel-label">COACHING INSIGHTS</div><div class="md-insights-list">${insights.map((ins) => `<div class="md-insight-card ${ins.type || ''}"><strong>${escapeHtml(ins.label)}</strong><div style="color:#cbd5e1;margin-top:3px;">${escapeHtml(ins.detail)}</div></div>`).join('')}</div></div>` : ''}
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
-      <button type="button" class="btn ghost inline-refresh-btn" data-gid="${m.gameId}">↻ Timeline &amp; Details neu laden</button>
-      <button type="button" class="btn secondary inline-replay-btn" data-gid="${m.gameId}">▶ 3D Replay starten</button>
+      <button type="button" class="btn ghost inline-refresh-btn" data-gid="${m.gameId}">↻ Reload Timeline &amp; Details</button>
+      <button type="button" class="btn secondary inline-replay-btn" data-gid="${m.gameId}">▶ Launch 3D Replay</button>
     </div>
   `;
 }
@@ -652,10 +652,10 @@ function renderOpggAiTab(m) {
       <div class="opgg-ai-box">
         <div class="opgg-ai-intro">
           <div>
-            <strong>🤖 Einzelspiel AI-Coaching (${escapeHtml(m.championName || 'Champion')})</strong>
-            <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Analysiert exakt dieses Spiel: ✅ Was du gut gemacht hast &amp; ❌ was schlecht lief.</div>
+            <strong>🤖 Single-Game AI Coaching (${escapeHtml(m.championName || 'Champion')})</strong>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Analyzes this exact match: ✅ What went well &amp; ❌ what went wrong.</div>
           </div>
-          <button type="button" class="btn ai-btn opgg-run-ai-btn" data-gid="${gid}">✨ Einzelspiel analysieren</button>
+          <button type="button" class="btn ai-btn opgg-run-ai-btn" data-gid="${gid}">✨ Analyze Match</button>
         </div>
       </div>
     `;
@@ -664,8 +664,8 @@ function renderOpggAiTab(m) {
   if (state.loading) {
     return `
       <div class="opgg-ai-box">
-        <div class="ai-hub-result-head"><span>🤖 AI ANALYSIERT DEIN ${escapeHtml(m.championName || '')}-MATCH...</span></div>
-        <div style="font-size:12px;color:#94a3b8;">Lade Match-Details &amp; erstelle Stärken-/Fehler-Analyse...</div>
+        <div class="ai-hub-result-head"><span>🤖 AI ANALYZING YOUR ${escapeHtml(m.championName || '')} MATCH...</span></div>
+        <div style="font-size:12px;color:#94a3b8;">Loading match details &amp; generating strengths/mistakes breakdown...</div>
       </div>
     `;
   }
@@ -674,10 +674,10 @@ function renderOpggAiTab(m) {
     return `
       <div class="opgg-ai-box">
         <div class="ai-hub-result-head">
-          <span>⚠️ AI ANALYSE FEHLER</span>
-          <button type="button" class="btn ai-btn opgg-run-ai-btn" data-gid="${gid}" style="padding:4px 10px;font-size:11px;">↻ Erneut versuchen</button>
+          <span>⚠️ AI ANALYSIS ERROR</span>
+          <button type="button" class="btn ai-btn opgg-run-ai-btn" data-gid="${gid}" style="padding:4px 10px;font-size:11px;">↻ Retry</button>
         </div>
-        <div class="ai-hub-result-err">${formatHubAiMarkdown(state.error || 'Unbekannter Fehler')}</div>
+        <div class="ai-hub-result-err">${formatHubAiMarkdown(state.error || 'Unknown error')}</div>
       </div>
     `;
   }
@@ -685,8 +685,8 @@ function renderOpggAiTab(m) {
   return `
     <div class="opgg-ai-box">
       <div class="ai-hub-result-head">
-        <span>✨ AI EINZELSPIEL-COACH (${escapeHtml(state.provider || 'AI')} • ${escapeHtml(state.model || '')})</span>
-        <button type="button" class="btn ghost opgg-run-ai-btn" data-gid="${gid}" style="padding:3px 9px;font-size:10px;">↻ Neu analysieren</button>
+        <span>✨ AI SINGLE-GAME COACH (${escapeHtml(state.provider || 'AI')} • ${escapeHtml(state.model || '')})</span>
+        <button type="button" class="btn ghost opgg-run-ai-btn" data-gid="${gid}" style="padding:3px 9px;font-size:10px;">↻ Re-analyze</button>
       </div>
       <div class="opgg-ai-body">${formatHubAiMarkdown(state.text)}</div>
     </div>
@@ -731,7 +731,7 @@ async function runSingleMatchAiAnalysis(gameId) {
       payload: { match: matchObj }
     });
   } catch (err) {
-    res = { ok: false, error: err?.message || 'Verbindungsfehler zur AI.' };
+    res = { ok: false, error: err?.message || 'AI connection error.' };
   }
 
   singleMatchAiCache[gid] = {
@@ -764,7 +764,7 @@ function getFilteredWardsForMatch(wards, filterKey) {
 function renderOpggWardsTab(m) {
   const gid = String(m.gameId);
   if (m.queueCategory === 'ARAM' || Number(m.queueId) === 450) {
-    return `<div class="ward-empty-box">❄️ In ARAM gibt es keine Summoner's Rift Ward-Analyse.</div>`;
+    return `<div class="ward-empty-box">❄️ Summoner's Rift ward analysis is unavailable in ARAM.</div>`;
   }
 
   const wa = m.wardAnalysis;
@@ -773,10 +773,10 @@ function renderOpggWardsTab(m) {
     return `
       <div class="ward-empty-box">
         <div>
-          <strong>${loading ? '⏳ Lade Match-Timeline & analysiere jeden Ward...' : '👁️ Ward-Placement-Analyse noch nicht geladen'}</strong>
-          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Prüft jeden gesetzten Ward auf Summoner's Rift und markiert bessere Spots direkt auf der Minimap.</div>
+          <strong>${loading ? '⏳ Loading match timeline & analyzing every ward...' : '👁️ Ward placement analysis not loaded yet'}</strong>
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Evaluates every ward you placed on Summoner's Rift and marks better spots directly on the minimap.</div>
         </div>
-        <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">🔄 Timeline &amp; Wards laden</button>
+        <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">🔄 Load Timeline &amp; Wards</button>
       </div>
     `;
   }
@@ -800,17 +800,17 @@ function renderOpggWardsTab(m) {
       return `
         <div class="ward-empty-box">
           <div>
-            <strong>🔑 Riot API Key für einzelne Ward-Positionen benötigt</strong>
+            <strong>🔑 Riot API key required for individual ward positions</strong>
             <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">
-              Du hast in diesem Spiel <strong>${placedStat} Wards</strong> platziert (Vision Score ${m.visionScore || 0}) — der lokale League Client (LCU) liefert aber leider keine einzelnen <code>WARD_PLACED</code>-Events in seiner Timeline.
+              You placed <strong>${placedStat} wards</strong> this game (Vision Score ${m.visionScore || 0}) — unfortunately, the local League Client (LCU) does not include individual <code>WARD_PLACED</code> events in its timeline.
             </div>
             <div style="font-size:11px;color:#94a3b8;margin-top:4px;">
-              Trage links unter <strong>🔑 Riot API Key</strong> einen kostenlosen Key von <strong>developer.riotgames.com</strong> ein und klicke auf <strong>🔄 Timeline &amp; Wards laden</strong> — danach wird jeder einzelne Ward auf der Minimap mit <strong>★ Besserer Spot</strong>-Markierung ausgewertet.
+              Add a free key from <strong>developer.riotgames.com</strong> under <strong>🔑 Riot API Key</strong> on the left and click <strong>🔄 Load Timeline &amp; Wards</strong> — every ward will then be scored on the minimap with <strong>★ Better Spot</strong> markers.
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn secondary ward-open-riot-key-btn">🔑 Riot API Key eintragen</button>
-            <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">🔄 Timeline &amp; Wards laden</button>
+            <button type="button" class="btn secondary ward-open-riot-key-btn">🔑 Add Riot API Key</button>
+            <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">🔄 Load Timeline &amp; Wards</button>
           </div>
         </div>
       `;
@@ -819,14 +819,14 @@ function renderOpggWardsTab(m) {
       return `
         <div class="ward-empty-box">
           <div>
-            <strong>⚠️ Riot API Key abgelaufen oder ungültig</strong>
+            <strong>⚠️ Riot API key expired or invalid</strong>
             <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">
-              Riot Dev-API-Keys laufen nach 24 Stunden ab. Bitte trage einen neuen Key ein, um alle <strong>${placedStat} Wards</strong> aus der Match-V5 Timeline zu laden.
+              Riot dev API keys expire after 24 hours. Please enter a new key to load all <strong>${placedStat} wards</strong> from the Match-V5 timeline.
             </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn secondary ward-open-riot-key-btn">🔑 Neuen Riot API Key eintragen</button>
-            <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">↻ Erneut versuchen</button>
+            <button type="button" class="btn secondary ward-open-riot-key-btn">🔑 Enter New Riot API Key</button>
+            <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">↻ Retry</button>
           </div>
         </div>
       `;
@@ -835,22 +835,22 @@ function renderOpggWardsTab(m) {
       return `
         <div class="ward-empty-box">
           <div>
-            <strong>⏳ Riot API Rate-Limit erreicht — kurz warten &amp; erneut klicken</strong>
+            <strong>⏳ Riot API rate limit hit — wait briefly &amp; retry</strong>
             <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;">
-              Riot begrenzt kostenlose Development Keys auf wenige Anfragen pro Sekunde / 2 Minuten. Warte kurz und lade die <strong>${placedStat} Wards</strong> aus der Match-V5 Timeline erneut.
+              Riot caps free development keys to a few requests per second / 2 minutes. Wait a moment and reload the <strong>${placedStat} wards</strong> from the Match-V5 timeline.
             </div>
           </div>
-          <button type="button" class="btn secondary ward-reload-btn" data-gid="${gid}">🔄 Timeline &amp; Wards laden</button>
+          <button type="button" class="btn secondary ward-reload-btn" data-gid="${gid}">🔄 Load Timeline &amp; Wards</button>
         </div>
       `;
     }
     return `
       <div class="ward-empty-box">
         <div>
-          <strong>👁️ Keine platzierten Wards in der Timeline gefunden</strong>
-          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Entweder wurden in diesem Spiel keine Wards gesetzt oder die Match-Timeline enthält keine <code>WARD_PLACED</code>-Events.</div>
+          <strong>👁️ No placed wards found in timeline</strong>
+          <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Either no wards were placed this match or the match timeline contains no <code>WARD_PLACED</code> events.</div>
         </div>
-        <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">↻ Neu laden</button>
+        <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}">↻ Reload</button>
       </div>
     `;
   }
@@ -873,10 +873,10 @@ function renderOpggWardsTab(m) {
 
   const sourceHint =
     wa.positionSourceSummary === 'exact'
-      ? '📍 Exakte Riot-Koordinaten'
+      ? '📍 Exact Riot coordinates'
       : wa.positionSourceSummary === 'mixed'
-      ? '📍 Teilweise exakt, teils aus Timeline rekonstruiert'
-      : '📍 Positionen aus Match-Timeline rekonstruiert (mit Recall-/Tod-Schutz)';
+      ? '📍 Partially exact, partially reconstructed from timeline'
+      : '📍 Positions reconstructed from match timeline (with recall/death guards)';
 
   const markerId = `wardArrow_${gid.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const target = activeWard?.betterSpot || null;
@@ -900,7 +900,7 @@ function renderOpggWardsTab(m) {
               stroke="#fbbf24" stroke-width="1.1" stroke-dasharray="2.4 1.6" stroke-linecap="round"
               marker-end="url(#${markerId})" />
       </svg>
-      <div class="ward-target-pin" style="left:${tx.toFixed(2)}%;top:${ty.toFixed(2)}%;" title="Besserer Spot: ${escapeHtml(target.name)}">
+      <div class="ward-target-pin" style="left:${tx.toFixed(2)}%;top:${ty.toFixed(2)}%;" title="Better Spot: ${escapeHtml(target.name)}">
         <span>★</span>
         <div class="ward-target-label ${ty < 18 ? 'below' : ''} ${tx > 72 ? 'align-right' : tx < 28 ? 'align-left' : ''}">★ ${escapeHtml(target.name)}</div>
       </div>
@@ -921,8 +921,8 @@ function renderOpggWardsTab(m) {
     .join('');
 
   const filterDef = [
-    ['all', `Alle (${allWards.length})`],
-    ['improvable', `🔴 Verbesserbar (${allWards.filter((w) => w.rating !== 'optimal').length})`],
+    ['all', `All (${allWards.length})`],
+    ['improvable', `🔴 Improvable (${allWards.filter((w) => w.rating !== 'optimal').length})`],
     ['control', `🩷 Control (${sum.controlWards})`],
     ['early', 'Early'],
     ['mid', 'Mid'],
@@ -939,9 +939,9 @@ function renderOpggWardsTab(m) {
   const detailCardHtml = activeWard
     ? `
       <div class="ward-stepper">
-        <button type="button" class="ward-step-btn" data-gid="${gid}" data-wstep="-1" ${safeSelIdx <= 0 ? 'disabled' : ''}>◀ Vorheriger</button>
+        <button type="button" class="ward-step-btn" data-gid="${gid}" data-wstep="-1" ${safeSelIdx <= 0 ? 'disabled' : ''}>◀ Prev</button>
         <span class="ward-step-label">Ward <strong>#${activeWard.index}</strong> (${safeSelIdx + 1}/${filtered.length}) • ${activeWard.timeLabel}</span>
-        <button type="button" class="ward-step-btn" data-gid="${gid}" data-wstep="1" ${safeSelIdx >= filtered.length - 1 ? 'disabled' : ''}>Nächster ▶</button>
+        <button type="button" class="ward-step-btn" data-gid="${gid}" data-wstep="1" ${safeSelIdx >= filtered.length - 1 ? 'disabled' : ''}>Next ▶</button>
       </div>
       <div class="ward-detail-card ${activeWard.rating}">
         <div class="ward-detail-head">
@@ -950,22 +950,22 @@ function renderOpggWardsTab(m) {
         </div>
         <div class="ward-spots-grid">
           <div class="ward-spot-box yours">
-            <span class="ward-spot-k">Dein Spot</span>
+            <span class="ward-spot-k">Your Spot</span>
             <strong>${escapeHtml(activeWard.zoneName)}</strong>
           </div>
           <div class="ward-spot-box ${target ? 'better' : 'optimal'}">
-            <span class="ward-spot-k">${target ? 'Besserer Spot' : 'Bewertung'}</span>
-            <strong>${target ? `★ ${escapeHtml(target.name)}` : '✅ Optimal platziert'}</strong>
+            <span class="ward-spot-k">${target ? 'Better Spot' : 'Rating'}</span>
+            <strong>${target ? `★ ${escapeHtml(target.name)}` : '✅ Optimal placement'}</strong>
           </div>
         </div>
         <div class="ward-detail-text">
-          <div><span class="ward-k">Analyse:</span> ${escapeHtml(activeWard.reason)}</div>
-          <div style="margin-top:4px;"><span class="ward-k">Tipp:</span> ${escapeHtml(activeWard.tip)}</div>
+          <div><span class="ward-k">Analysis:</span> ${escapeHtml(activeWard.reason)}</div>
+          <div style="margin-top:4px;"><span class="ward-k">Tip:</span> ${escapeHtml(activeWard.tip)}</div>
         </div>
         ${activeWard.tags?.length ? `<div class="ward-tags">${activeWard.tags.map((t) => `<span class="ward-tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
       </div>
     `
-    : `<div class="ward-empty-filter">Keine Wards in diesem Filter.</div>`;
+    : `<div class="ward-empty-filter">No wards match this filter.</div>`;
 
   const listHtml = filtered
     .map((w, i) => {
@@ -977,7 +977,7 @@ function renderOpggWardsTab(m) {
           <span class="ward-row-icon">${w.wardIcon}</span>
           <span class="ward-row-main">
             <span class="ward-row-zone">${escapeHtml(w.zoneName)}</span>
-            ${w.betterSpot ? `<span class="ward-row-better">→ ★ ${escapeHtml(w.betterSpot.name)}</span>` : `<span class="ward-row-opt">✅ Top-Spot</span>`}
+            ${w.betterSpot ? `<span class="ward-row-better">→ ★ ${escapeHtml(w.betterSpot.name)}</span>` : `<span class="ward-row-opt">✅ Top Spot</span>`}
           </span>
           <span class="ward-row-score ${w.rating}">${w.score}</span>
         </button>
@@ -996,17 +996,17 @@ function renderOpggWardsTab(m) {
           <div class="ward-counts">
             <span class="wc opt">✅ ${sum.optimalCount} Optimal</span>
             <span class="wc ok">🟡 ${sum.okCount} OK</span>
-            <span class="wc bad">🔴 ${sum.suboptimalCount} Verbesserbar</span>
+            <span class="wc bad">🔴 ${sum.suboptimalCount} Improvable</span>
             <span class="wc pink">🩷 ${sum.controlWards} Control</span>
           </div>
         </div>
-        <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}" style="padding:4px 9px;font-size:10.5px;">↻ Neu berechnen</button>
+        <button type="button" class="btn ghost ward-reload-btn" data-gid="${gid}" style="padding:4px 9px;font-size:10.5px;">↻ Recalculate</button>
       </div>
       ${takeawaysHtml ? `<div class="ward-takeaways">${takeawaysHtml}</div>` : ''}
       <div class="ward-filters-row">
         <div class="ward-filters">${filtersHtml}</div>
         <button type="button" class="ward-filter-chip ${onlyActive ? 'active' : ''}" data-gid="${gid}" data-wonlyactive="1">
-          ${onlyActive ? 'Pins: Nur aktiver' : 'Pins: Alle'}
+          ${onlyActive ? 'Pins: Active only' : 'Pins: All'}
         </button>
       </div>
       <div class="ward-layout">
@@ -1019,14 +1019,14 @@ function renderOpggWardsTab(m) {
           <div class="ward-legend">
             <span><i class="dot opt"></i>Optimal</span>
             <span><i class="dot ok"></i>OK</span>
-            <span><i class="dot bad"></i>Verbesserbar</span>
-            <span><i class="dot target"></i>★ Besserer Spot</span>
+            <span><i class="dot bad"></i>Improvable</span>
+            <span><i class="dot target"></i>★ Better Spot</span>
           </div>
           <div class="ward-source-note">${sourceHint}</div>
         </div>
         <div class="ward-info-col">
           ${detailCardHtml}
-          <div class="ward-list">${listHtml || '<div class="ward-empty-filter">Keine Wards im Filter.</div>'}</div>
+          <div class="ward-list">${listHtml || '<div class="ward-empty-filter">No wards in this filter.</div>'}</div>
         </div>
       </div>
     </div>
@@ -1061,18 +1061,18 @@ function renderOpggDrawer(m) {
   return `
     <div class="opgg-drawer" data-gid="${gid}">
       <div class="opgg-tabs">
-        <button type="button" class="opgg-tab ${tab === 'overview' ? 'active' : ''}" data-gid="${gid}" data-tab="overview">Übersicht</button>
-        <button type="button" class="opgg-tab ${tab === 'opscore' ? 'active' : ''}" data-gid="${gid}" data-tab="opscore">OP-Wertung</button>
-        <button type="button" class="opgg-tab ${tab === 'team' ? 'active' : ''}" data-gid="${gid}" data-tab="team">Team-Analyse</button>
+        <button type="button" class="opgg-tab ${tab === 'overview' ? 'active' : ''}" data-gid="${gid}" data-tab="overview">Overview</button>
+        <button type="button" class="opgg-tab ${tab === 'opscore' ? 'active' : ''}" data-gid="${gid}" data-tab="opscore">OP Score</button>
+        <button type="button" class="opgg-tab ${tab === 'team' ? 'active' : ''}" data-gid="${gid}" data-tab="team">Team Analysis</button>
         <button type="button" class="opgg-tab ${tab === 'build' ? 'active' : ''}" data-gid="${gid}" data-tab="build">Build</button>
         ${canWards ? `<button type="button" class="opgg-tab opgg-tab-wards ${tab === 'wards' ? 'active' : ''}" data-gid="${gid}" data-tab="wards">${wardTabLabel}</button>` : ''}
-        <button type="button" class="opgg-tab ${tab === 'misc' ? 'active' : ''}" data-gid="${gid}" data-tab="misc">Sonstiges</button>
-        ${canAi ? `<button type="button" class="opgg-tab opgg-tab-ai ${tab === 'ai' ? 'active' : ''}" data-gid="${gid}" data-tab="ai">✨ AI Analyse</button>` : ''}
+        <button type="button" class="opgg-tab ${tab === 'misc' ? 'active' : ''}" data-gid="${gid}" data-tab="misc">Misc</button>
+        ${canAi ? `<button type="button" class="opgg-tab opgg-tab-ai ${tab === 'ai' ? 'active' : ''}" data-gid="${gid}" data-tab="ai">✨ AI Analysis</button>` : ''}
       </div>
       <div class="opgg-note-bar">
         <span class="opgg-note-ico">📝</span>
-        <input type="text" class="opgg-note-input" data-gid="${gid}" maxlength="300" value="${escapeHtml(m.matchNote || '')}" placeholder="Schreibe eine Notiz zu diesem Match." />
-        <button type="button" class="opgg-note-btn" data-gid="${gid}">Notiz schreiben</button>
+        <input type="text" class="opgg-note-input" data-gid="${gid}" maxlength="300" value="${escapeHtml(m.matchNote || '')}" placeholder="Write a note for this match..." />
+        <button type="button" class="opgg-note-btn" data-gid="${gid}">Save Note</button>
       </div>
       <div class="opgg-drawer-body">${contentHtml}</div>
     </div>
@@ -1119,7 +1119,7 @@ async function saveInlineStacks(gameId) {
   if (res?.ok && res.match) {
     updateMatchInProfile(res.match);
     const hint = document.getElementById(`inlineStackHint_${gid}`);
-    if (hint) hint.textContent = '✅ Automatisch gespeichert';
+    if (hint) hint.textContent = '✅ Auto-saved';
     if (!document.activeElement?.dataset?.icp) {
       renderMatchHistory();
     }
@@ -1178,7 +1178,7 @@ function scheduleUiPrefsSave() {
 
 function scheduleAutoSave() {
   const hint = document.getElementById('mdStackSourceHint');
-  if (hint) hint.textContent = '⏳ Speichere automatisch…';
+  if (hint) hint.textContent = '⏳ Auto-saving…';
   clearTimeout(autoSaveTimer);
   autoSaveTimer = setTimeout(() => {
     autoSaveTimer = null;
@@ -1224,8 +1224,8 @@ function getStackAtMinuteFromMatch(m, minKey = 'end') {
 }
 
 const MONTH_NAMES = [
-  '', 'Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'
+  '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
 ];
 
 function showSidebarMsg(msg) {
@@ -1246,10 +1246,10 @@ function formatDuration(sec) {
 function timeAgo(ms) {
   if (!ms) return '';
   const diffMin = Math.floor((Date.now() - ms) / 60000);
-  if (diffMin < 60) return `vor ${Math.max(1, diffMin)}m`;
+  if (diffMin < 60) return `${Math.max(1, diffMin)}m ago`;
   const diffH = Math.floor(diffMin / 60);
-  if (diffH < 24) return `vor ${diffH}h`;
-  return `vor ${Math.floor(diffH / 24)}d`;
+  if (diffH < 24) return `${diffH}h ago`;
+  return `${Math.floor(diffH / 24)}d ago`;
 }
 
 function renderAccountsList() {
@@ -1258,14 +1258,14 @@ function renderAccountsList() {
 
   if (!appState.accounts || appState.accounts.length === 0) {
     container.innerHTML =
-      '<div style="font-size:11px;color:#64748b;padding:8px 4px;">Noch keine Accounts gespeichert.</div>';
+      '<div style="font-size:11px;color:#64748b;padding:8px 4px;">No accounts saved yet.</div>';
     return;
   }
 
   container.innerHTML = appState.accounts
     .map((acc) => {
       const archived = appState.archiveCounts?.[acc.id] || 0;
-      const archTag = archived > 0 ? ` • ${archived}G Archiv` : '';
+      const archTag = archived > 0 ? ` • ${archived}G archive` : '';
       return `
     <div class="account-item ${acc.id === appState.selectedAccountId ? 'active' : ''}" data-id="${acc.id}">
       <div class="acc-left">
@@ -1275,7 +1275,7 @@ function renderAccountsList() {
           <div class="acc-meta">${acc.label || 'Main'} • ${acc.region}${acc.rankText ? ` • ${acc.rankText}` : ''}${archTag}</div>
         </div>
       </div>
-      <button class="acc-del" data-del="${acc.id}" title="Account entfernen">✕</button>
+      <button class="acc-del" data-del="${acc.id}" title="Remove account">✕</button>
     </div>
   `;
     })
@@ -1325,7 +1325,7 @@ async function loadProfileForSelected() {
     return;
   }
 
-  sourcePill.textContent = 'Lade Live-Stats aus League API...';
+  sourcePill.textContent = 'Loading live stats from League API...';
 
   const res = await window.poromac.fetchAccountProfile({
     accountId: appState.selectedAccountId
@@ -1337,9 +1337,9 @@ async function loadProfileForSelected() {
   }
 
   if (!res.ok) {
-    sourcePill.textContent = 'Offline / Nicht gefunden';
-    showSidebarMsg(res.error || 'Konnte Account-Daten nicht laden.');
-    warnEl.textContent = `${res.error} — Starte League of Legends oder hinterlege links einen Riot API Key.`;
+    sourcePill.textContent = 'Offline / Not Found';
+    showSidebarMsg(res.error || 'Could not load account data.');
+    warnEl.textContent = `${res.error} — Launch League of Legends or add a Riot API key on the left.`;
     warnEl.classList.remove('hidden');
     return;
   }
@@ -1356,7 +1356,7 @@ async function loadProfileForSelected() {
 function renderDashboard(profile) {
   document.getElementById('emptyState').classList.add('hidden');
   document.getElementById('profileDashboard').classList.remove('hidden');
-  document.getElementById('sourcePill').textContent = profile.source || 'Verbunden';
+  document.getElementById('sourcePill').textContent = profile.source || 'Connected';
 
   // Hero
   document.getElementById('heroAvatar').src = profile.profileIcon || '';
@@ -1373,7 +1373,7 @@ function renderDashboard(profile) {
   const wrEl = document.getElementById('heroWr');
   wrEl.textContent = `${sum.winrate || 0}%`;
   wrEl.className = `big-wr ${(sum.winrate || 0) < 50 ? 'low' : ''}`;
-  document.getElementById('heroWl').textContent = `${sum.wins || 0}W / ${sum.losses || 0}L (${sum.totalGames || 0} Spiele)`;
+  document.getElementById('heroWl').textContent = `${sum.wins || 0}W / ${sum.losses || 0}L (${sum.totalGames || 0} games)`;
 
   // Ranked Solo & Flex
   const solo = profile.soloQueue || {};
@@ -1420,7 +1420,7 @@ function renderDashboard(profile) {
   champsEl.innerHTML = (profile.topChampions || [])
     .map(
       (c) => `
-    <div class="champ-stat-card" data-champ="${c.name}" title="Klicken um Match-Historie nach ${c.name} zu filtern">
+    <div class="champ-stat-card" data-champ="${c.name}" title="Click to filter match history by ${c.name}">
       <img src="${c.icon || ''}" alt="${c.name}" />
       <div style="min-width:0;">
         <div class="cs-name">${c.name}</div>
@@ -1462,9 +1462,9 @@ function renderLpAnalytics(profile) {
   const lpSign = session.lpDelta > 0 ? '+' : '';
   const lpCls = session.lpDelta > 0 ? 'pos' : (session.lpDelta < 0 ? 'neg' : '');
   pillsEl.innerHTML = `
-    <span class="session-pill ${lpCls}">Heute (12h): ${lpSign}${session.lpDelta} LP</span>
+    <span class="session-pill ${lpCls}">Today (12h): ${lpSign}${session.lpDelta} LP</span>
     <span class="session-pill">${session.games}G (${session.wins}W / ${session.losses}L • ${session.winrate}%)</span>
-    ${session.currentRank ? `<span class="session-pill">Aktuell: ${escapeHtml(session.currentRank)}</span>` : ''}
+    ${session.currentRank ? `<span class="session-pill">Current: ${escapeHtml(session.currentRank)}</span>` : ''}
   `;
 
   const pts = (Array.isArray(profile?.lpHistory) ? profile.lpHistory : [])
@@ -1473,8 +1473,8 @@ function renderLpAnalytics(profile) {
 
   if (pts.length < 2) {
     const singleHint = pts.length === 1
-      ? `Erster LP-Snapshot gespeichert (${escapeHtml(pts[0].rankText)} • ${pts[0].lp} LP). Ab dem nächsten Sync erscheint die Verlaufskurve.`
-      : 'Noch keine LP-Snapshots für diese Queue gespeichert — sie werden automatisch bei jedem Sync erfasst.';
+      ? `First LP snapshot saved (${escapeHtml(pts[0].rankText)} • ${pts[0].lp} LP). The graph will appear after the next sync.`
+      : 'No LP snapshots saved for this queue yet — they are recorded automatically on each sync.';
     chartEl.innerHTML = `<div style="padding:20px;text-align:center;font-size:11.5px;color:#94a3b8;">${singleHint}</div>`;
     return;
   }
@@ -1516,7 +1516,7 @@ function renderStackBenchmarks(profile) {
   if (!el) return;
   const list = Array.isArray(profile?.stackBenchmarks) ? profile.stackBenchmarks : [];
   if (list.length === 0) {
-    el.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:12px;">Noch keine Stack-Champion-Matches im Archiv gefunden.</div>';
+    el.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:12px;">No stack champion matches found in the archive yet.</div>';
     return;
   }
 
@@ -1535,7 +1535,7 @@ function renderStackBenchmarks(profile) {
       sparkSvg = `<svg viewBox="0 0 220 36" style="width:100%;height:34px;display:block;"><path d="${d}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/></svg>`;
     }
     return `
-      <div class="bench-card" data-bchamp="${escapeHtml(b.championName)}" title="Klicken um Match-Historie nach ${escapeHtml(b.championName)} zu filtern">
+      <div class="bench-card" data-bchamp="${escapeHtml(b.championName)}" title="Click to filter match history by ${escapeHtml(b.championName)}">
         <div class="bench-top">
           <img src="${b.championIcon || ''}" alt="${escapeHtml(b.championName)}" />
           <div style="min-width:0;">
@@ -1545,9 +1545,9 @@ function renderStackBenchmarks(profile) {
           <span class="bench-trend ${trendCls}">${trendTxt}</span>
         </div>
         <div class="bench-stats-row">
-          <div class="bench-stat"><span>Ø @10m</span><strong>${b.avgAt10 ?? '—'}</strong></div>
-          <div class="bench-stat"><span>Ø @15m</span><strong>${b.avgAt15 ?? '—'}</strong></div>
-          <div class="bench-stat"><span>Ø @20m</span><strong>${b.avgAt20 ?? '—'}</strong></div>
+          <div class="bench-stat"><span>AVG @10m</span><strong>${b.avgAt10 ?? '—'}</strong></div>
+          <div class="bench-stat"><span>AVG @15m</span><strong>${b.avgAt15 ?? '—'}</strong></div>
+          <div class="bench-stat"><span>AVG @20m</span><strong>${b.avgAt20 ?? '—'}</strong></div>
           <div class="bench-stat"><span>BEST</span><strong>${b.bestEnd ?? b.bestAt15 ?? '—'}</strong></div>
         </div>
         ${sparkSvg}
@@ -1571,7 +1571,7 @@ function renderDuoSynergy(profile) {
   if (!el) return;
   const duos = Array.isArray(profile?.duoSynergy) ? profile.duoSynergy : [];
   if (duos.length === 0) {
-    el.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:12px;">Noch keine Duo-/Teammate-Überschneidungen (mind. 2 gemeinsame Matches mit gespeichertem Scoreboard erforderlich).</div>';
+    el.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:12px;">No duo/teammate overlaps yet (requires at least 2 shared matches with saved scoreboards).</div>';
     return;
   }
 
@@ -1581,7 +1581,7 @@ function renderDuoSynergy(profile) {
         <strong>${escapeHtml(d.name)}</strong>
         <strong style="color:${d.winrate >= 55 ? '#34d399' : (d.winrate <= 45 ? '#f87171' : '#f1f5f9')}">${d.winrate}% WR</strong>
       </div>
-      <div class="duo-meta">${d.games} Spiele (${d.wins}W / ${d.losses}L) • Ø ${d.avgKda} KDA</div>
+      <div class="duo-meta">${d.games} games (${d.wins}W / ${d.losses}L) • AVG ${d.avgKda} KDA</div>
       <div class="progress-bg" style="margin-top:6px;"><div class="progress-fill" style="width:${d.winrate}%"></div></div>
     </div>
   `).join('');
@@ -1642,7 +1642,7 @@ function populateSeasonAndYearFilters(matches) {
   if (seasonSel) {
     const sortedSeasons = Array.from(seasons).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
     seasonSel.innerHTML =
-      `<option value="ALL">Alle Seasons</option>` +
+      `<option value="ALL">All Seasons</option>` +
       sortedSeasons.map((s) => `<option value="${s}">${s}</option>`).join('');
     seasonSel.value = sortedSeasons.includes(mhFilters.season) ? mhFilters.season : 'ALL';
     mhFilters.season = seasonSel.value;
@@ -1652,7 +1652,7 @@ function populateSeasonAndYearFilters(matches) {
   if (yearSel) {
     const sortedYears = Array.from(years).sort((a, b) => Number(b) - Number(a));
     yearSel.innerHTML =
-      `<option value="ALL">Alle Jahre</option>` +
+      `<option value="ALL">All Years</option>` +
       sortedYears.map((y) => `<option value="${y}">${y}</option>`).join('');
     yearSel.value = sortedYears.includes(mhFilters.year) ? mhFilters.year : 'ALL';
     mhFilters.year = yearSel.value;
@@ -1662,7 +1662,7 @@ function populateSeasonAndYearFilters(matches) {
 function formatDateShort(ms) {
   if (!ms) return '';
   const d = new Date(ms);
-  return `${String(d.getDate()).padStart(2, '0')}.${MONTH_NAMES[d.getMonth() + 1] || ''} ${d.getFullYear()}`;
+  return `${MONTH_NAMES[d.getMonth() + 1] || ''} ${String(d.getDate()).padStart(2, '0')}, ${d.getFullYear()}`;
 }
 
 function renderMatchHistory() {
@@ -1689,7 +1689,7 @@ function renderMatchHistory() {
   if (summaryEl) {
     const total = matches.length;
     if (total === 0) {
-      summaryEl.textContent = '0 Spiele für diese Filter-Auswahl';
+      summaryEl.textContent = '0 games match these filters';
     } else {
       const wins = matches.filter((m) => m.win).length;
       const wr = Math.round((wins / total) * 100);
@@ -1703,14 +1703,14 @@ function renderMatchHistory() {
         .map((m) => getStackAtMinuteFromMatch(m, mhFilters.stackMinute)?.stacks)
         .filter((v) => Number.isFinite(v));
       const stackAvgTxt = stackVals.length > 0
-        ? ` • Ø ${Math.round(stackVals.reduce((s, v) => s + v, 0) / stackVals.length)} Stacks (${mhFilters.stackMinute === 'end' ? 'Ende' : `@${mhFilters.stackMinute}m`})`
+        ? ` • AVG ${Math.round(stackVals.reduce((s, v) => s + v, 0) / stackVals.length)} stacks (${mhFilters.stackMinute === 'end' ? 'End' : `@${mhFilters.stackMinute}m`})`
         : '';
-      summaryEl.textContent = `${total} Spiele gefiltert • ${wr}% WR (${wins}W/${total - wins}L) • ${kda} KDA • ${avgCs} CS/m${stackAvgTxt}`;
+      summaryEl.textContent = `${total} games filtered • ${wr}% WR (${wins}W/${total - wins}L) • ${kda} KDA • ${avgCs} CS/m${stackAvgTxt}`;
     }
   }
 
   if (matches.length === 0) {
-    listEl.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">Keine Spiele für diese Filter gefunden.</div>';
+    listEl.innerHTML = '<div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;">No games found for these filters.</div>';
     return;
   }
 
@@ -1721,9 +1721,9 @@ function renderMatchHistory() {
       const rMeta = ROLE_INFO[m.role] || ROLE_INFO.OTHER;
       const qLabel =
         m.queueCategory === 'SOLO'
-          ? 'Solo/Duo (Rangliste)'
+          ? 'Ranked Solo/Duo'
           : m.queueCategory === 'FLEX'
-          ? 'Flex 5v5 (Rangliste)'
+          ? 'Ranked Flex 5v5'
           : (m.queueLabel || m.queueCategory || 'Normal');
 
       const multiBadge = getMultiKillLabel(m);
@@ -1737,7 +1737,7 @@ function renderMatchHistory() {
       if (m.stackSummary) {
         const stInfo = getStackAtMinuteFromMatch(m, mhFilters.stackMinute);
         if (stInfo && Number.isFinite(stInfo.stacks)) {
-          const timeLbl = mhFilters.stackMinute === 'end' ? 'Ende' : `@${mhFilters.stackMinute}m`;
+          const timeLbl = mhFilters.stackMinute === 'end' ? 'End' : `@${mhFilters.stackMinute}m`;
           const prefix = stInfo.source === 'manual' ? '' : (stInfo.source === 'live' ? '' : '~');
           const cls = stInfo.source === 'manual' ? 'exact' : (stInfo.source === 'live' ? 'live' : '');
           const icon = m.stackSummary.champion?.icon || '🔥';
@@ -1765,7 +1765,7 @@ function renderMatchHistory() {
             <div class="opgg-queue ${m.win ? 'win' : 'loss'}">${escapeHtml(qLabel)}</div>
             <div class="opgg-timeago">${timeAgo(m.gameCreation)}</div>
             <div class="opgg-divider"></div>
-            <div class="opgg-result">${m.win ? 'Sieg' : 'Niederlage'}</div>
+            <div class="opgg-result">${m.win ? 'Victory' : 'Defeat'}</div>
             <div class="opgg-dur">${formatDurationDE(m.gameDuration)}</div>
           </div>
 
@@ -1792,18 +1792,18 @@ function renderMatchHistory() {
           </div>
 
           <div class="opgg-col-stats">
-            <div class="opgg-lane-line">Lane-Phase <span class="lp-me">${laneP.me}</span> : <span class="lp-opp">${laneP.opp}</span></div>
-            <div>C/Kill ${kpVal !== null && kpVal !== undefined ? `${kpVal}%` : '—'}</div>
+            <div class="opgg-lane-line">Lane Phase <span class="lp-me">${laneP.me}</span> : <span class="lp-opp">${laneP.opp}</span></div>
+            <div>P/Kill ${kpVal !== null && kpVal !== undefined ? `${kpVal}%` : '—'}</div>
             <div>CS ${m.cs} (${m.csPerMin})</div>
             <div style="display:flex;gap:4px;margin-top:2px;">
               <button type="button" class="mr-replay-btn opgg-replay-sm" data-gid="${gid}">▶ Replay</button>
-              ${isRankedSoloOrFlex(m) ? `<button type="button" class="opgg-ai-quick-btn" data-gid="${gid}" title="Einzelspiel AI-Analyse starten (Gut &amp; Schlecht)">✨ AI</button>` : ''}
+              ${isRankedSoloOrFlex(m) ? `<button type="button" class="opgg-ai-quick-btn" data-gid="${gid}" title="Run single-game AI analysis (Pros &amp; Cons)">✨ AI</button>` : ''}
             </div>
           </div>
 
           <div class="opgg-col-roster">${rosterHtml}</div>
 
-          <button type="button" class="opgg-expand-btn" data-gid="${gid}" title="${isExpanded ? 'Einklappen' : 'Details aufklappen'}">
+          <button type="button" class="opgg-expand-btn" data-gid="${gid}" title="${isExpanded ? 'Collapse' : 'Expand details'}">
             ${isExpanded ? '⌃' : '⌄'}
           </button>
         </div>
@@ -1983,8 +1983,8 @@ function renderMatchHistory() {
       const inp = listEl.querySelector(`.opgg-note-input[data-gid="${gid}"]`);
       if (inp) {
         await saveInlineNote(gid, inp.value);
-        btn.textContent = '✅ Gespeichert';
-        setTimeout(() => { btn.textContent = 'Notiz schreiben'; }, 1600);
+        btn.textContent = '✅ Saved';
+        setTimeout(() => { btn.textContent = 'Save Note'; }, 1600);
       }
     });
   });
@@ -2001,7 +2001,7 @@ function renderMatchHistory() {
       if (inp.value === '') delete drawerDraftStacks[gid][cp];
       else drawerDraftStacks[gid][cp] = Math.max(0, Math.round(Number(inp.value)));
       const hint = document.getElementById(`inlineStackHint_${gid}`);
-      if (hint) hint.textContent = '⏳ Speichere automatisch…';
+      if (hint) hint.textContent = '⏳ Auto-saving…';
       clearTimeout(drawerStackTimers[gid]);
       drawerStackTimers[gid] = setTimeout(() => saveInlineStacks(gid), 500);
     });
@@ -2017,9 +2017,9 @@ function renderMatchHistory() {
       const gid = Number(btn.dataset.gid);
       const res = await window.poromac.watchReplay({ gameId: gid });
       if (!res.ok) {
-        showSidebarMsg(`Replay konnte nicht gestartet werden: ${res.error}`);
+        showSidebarMsg(`Could not launch replay: ${res.error}`);
       } else {
-        showSidebarMsg('3D Replay wird gestartet!');
+        showSidebarMsg('Launching 3D Replay!');
       }
     });
   });
@@ -2072,7 +2072,7 @@ async function openMatchDetailModal(gameId, forceRefresh = false) {
 
   const banner = document.getElementById('mdStatusBanner');
   if (banner) {
-    banner.textContent = forceRefresh ? 'Lade Timeline & volle Match-Details über LCU/API...' : 'Lade gespeicherte Details & Timeline...';
+    banner.textContent = forceRefresh ? 'Loading timeline & full match details via LCU/API...' : 'Loading saved details & timeline...';
     banner.classList.remove('hidden');
   }
 
@@ -2097,12 +2097,12 @@ async function openMatchDetailModal(gameId, forceRefresh = false) {
         }
       }
     } else if (banner) {
-      banner.textContent = res?.error || 'Konnte Detail-Daten nicht laden.';
+      banner.textContent = res?.error || 'Could not load match details.';
       banner.classList.remove('hidden');
     }
   } catch (err) {
     if (banner) {
-      banner.textContent = `Fehler: ${err.message}`;
+      banner.textContent = `Error: ${err.message}`;
       banner.classList.remove('hidden');
     }
   }
@@ -2168,29 +2168,29 @@ function renderMetricsTab(m, det) {
     <div style="width:${tPct}%;background:#f8fafc;height:100%;"></div>
   `;
   document.getElementById('mdDmgLegend').innerHTML = `
-    <span>🟠 Physisch: <strong>${phys.toLocaleString()} (${pPct}%)</strong></span>
-    <span>🔵 Magisch: <strong>${mag.toLocaleString()} (${mPct}%)</strong></span>
-    <span>⚪ Absolut: <strong>${tru.toLocaleString()} (${tPct}%)</strong></span>
+    <span>🟠 Physical: <strong>${phys.toLocaleString('en-US')} (${pPct}%)</strong></span>
+    <span>🔵 Magic: <strong>${mag.toLocaleString('en-US')} (${mPct}%)</strong></span>
+    <span>⚪ True: <strong>${tru.toLocaleString('en-US')} (${tPct}%)</strong></span>
   `;
 
   const kvRow = (label, val) => `<div class="md-kv-row"><span>${label}</span><strong>${val}</strong></div>`;
   document.getElementById('mdCombatList').innerHTML = [
-    kvRow('Erlittener Schaden', (det.totalDamageTaken ?? m.totalDamageTaken ?? 0).toLocaleString()),
-    kvRow('Schaden gemindert (Mitigated)', (det.damageSelfMitigated ?? m.damageSelfMitigated ?? 0).toLocaleString()),
-    kvRow('Gesamtheilung', (det.totalHeal ?? m.totalHeal ?? 0).toLocaleString()),
-    kvRow('Schild auf Teammates', (det.totalDamageShieldedOnTeammates ?? m.totalDamageShieldedOnTeammates ?? 0).toLocaleString()),
-    kvRow('Größter Krit. Treffer', (det.largestCriticalStrike ?? m.largestCriticalStrike ?? 0).toLocaleString()),
-    kvRow('CC-Zeit', `${det.timeCCingOthers ?? m.timeCCingOthers ?? 0}s`),
-    kvRow('Zeit tot', formatDuration(det.totalTimeSpentDead ?? m.totalTimeSpentDead ?? 0))
+    kvRow('Damage Taken', (det.totalDamageTaken ?? m.totalDamageTaken ?? 0).toLocaleString('en-US')),
+    kvRow('Self-Mitigated Damage', (det.damageSelfMitigated ?? m.damageSelfMitigated ?? 0).toLocaleString('en-US')),
+    kvRow('Total Healing', (det.totalHeal ?? m.totalHeal ?? 0).toLocaleString('en-US')),
+    kvRow('Ally Shielding', (det.totalDamageShieldedOnTeammates ?? m.totalDamageShieldedOnTeammates ?? 0).toLocaleString('en-US')),
+    kvRow('Largest Critical Strike', (det.largestCriticalStrike ?? m.largestCriticalStrike ?? 0).toLocaleString('en-US')),
+    kvRow('CC Time', `${det.timeCCingOthers ?? m.timeCCingOthers ?? 0}s`),
+    kvRow('Time Spent Dead', formatDuration(det.totalTimeSpentDead ?? m.totalTimeSpentDead ?? 0))
   ].join('');
 
   document.getElementById('mdObjList').innerHTML = [
-    kvRow('Schaden an Türmen', (det.damageDealtToTurrets ?? m.damageDealtToTurrets ?? 0).toLocaleString()),
-    kvRow('Schaden an Objectives', (det.damageDealtToObjectives ?? m.damageDealtToObjectives ?? 0).toLocaleString()),
-    kvRow('Türme zerstört', det.turretKills ?? m.turretKills ?? 0),
-    kvRow('Inhibitoren zerstört', det.inhibitorKills ?? m.inhibitorKills ?? 0),
-    kvRow('Wards platziert / zerstört', `${det.wardsPlaced ?? m.wardsPlaced ?? 0} / ${det.wardsKilled ?? m.wardsKilled ?? 0}`),
-    kvRow('Control Wards gekauft', det.visionWardsBoughtInGame ?? m.visionWardsBoughtInGame ?? 0),
+    kvRow('Turret Damage', (det.damageDealtToTurrets ?? m.damageDealtToTurrets ?? 0).toLocaleString('en-US')),
+    kvRow('Objective Damage', (det.damageDealtToObjectives ?? m.damageDealtToObjectives ?? 0).toLocaleString('en-US')),
+    kvRow('Turrets Destroyed', det.turretKills ?? m.turretKills ?? 0),
+    kvRow('Inhibitors Destroyed', det.inhibitorKills ?? m.inhibitorKills ?? 0),
+    kvRow('Wards Placed / Destroyed', `${det.wardsPlaced ?? m.wardsPlaced ?? 0} / ${det.wardsKilled ?? m.wardsKilled ?? 0}`),
+    kvRow('Control Wards Bought', det.visionWardsBoughtInGame ?? m.visionWardsBoughtInGame ?? 0),
     kvRow('Double / Triple / Quadra / Penta', `${det.doubleKills ?? 0} / ${det.tripleKills ?? 0} / ${det.quadraKills ?? 0} / ${det.pentaKills ?? 0}`)
   ].join('');
 
@@ -2217,7 +2217,7 @@ function renderStacksTab(m) {
     slider.max = String(maxMin);
     const val = activeDetailMinute === 'end' ? maxMin : Math.min(maxMin, Math.max(0, Number(activeDetailMinute) || 0));
     slider.value = String(val);
-    document.getElementById('mdMinSliderLabel').textContent = activeDetailMinute === 'end' ? `Ende (${maxMin}:00)` : `${val}:00`;
+    document.getElementById('mdMinSliderLabel').textContent = activeDetailMinute === 'end' ? `End (${maxMin}:00)` : `${val}:00`;
   }
 
   document.querySelectorAll('#mdTimeChips .chip').forEach((ch) => {
@@ -2227,7 +2227,7 @@ function renderStacksTab(m) {
   const frame = getFrameAtMinute(m, activeDetailMinute);
   const stInfo = m.stackSummary ? getStackAtMinuteFromMatch(m, activeDetailMinute) : null;
   const meta = m.stackSummary?.champion || null;
-  const srcLabel = stInfo?.source === 'manual' ? '✅ Exakt gespeichert' : (stInfo?.source === 'live' ? '📡 Live-API' : '~ Geschätzt (Timeline)');
+  const srcLabel = stInfo?.source === 'manual' ? '✅ Exact (saved)' : (stInfo?.source === 'live' ? '📡 Live API' : '~ Estimated (timeline)');
 
   const cards = [];
   if (meta && stInfo) {
@@ -2237,15 +2237,15 @@ function renderStacksTab(m) {
       <div class="md-kpi-card" style="border-color:rgba(245,158,11,0.5);">
         <span>${meta.icon} ${escapeHtml(meta.passiveName)}</span>
         <strong style="color:#fde68a;">${stInfo.source === 'estimated' ? '~' : ''}${stInfo.stacks} ${escapeHtml(meta.unit)}</strong>
-        <small>${srcLabel}${nextMs ? ` • nächster: ${nextMs}` : (reached.length ? ' • Max erreicht!' : '')}</small>
+        <small>${srcLabel}${nextMs ? ` • next: ${nextMs}` : (reached.length ? ' • Max reached!' : '')}</small>
       </div>
     `);
   } else {
     cards.push(`
       <div class="md-kpi-card">
-        <span>STACK-CHAMP</span>
-        <strong style="font-size:15px;">Kein Stack-Champ</strong>
-        <small>Timeline zeigt Gold/CS/Level</small>
+        <span>STACK CHAMP</span>
+        <strong style="font-size:15px;">Not a stack champ</strong>
+        <small>Timeline shows Gold/CS/Level</small>
       </div>
     `);
   }
@@ -2260,8 +2260,8 @@ function renderStacksTab(m) {
     );
   } else {
     cards.push(
-      `<div class="md-kpi-card"><span>🌾 CS (ENDE)</span><strong>${m.cs} CS</strong><small>${m.csPerMin} CS/m</small></div>`,
-      `<div class="md-kpi-card"><span>💰 GOLD (ENDE)</span><strong>${((m.goldEarned || 0) / 1000).toFixed(1)}k</strong><small>Klicke oben ↻ Neu laden für Timeline</small></div>`
+      `<div class="md-kpi-card"><span>🌾 CS (END)</span><strong>${m.cs} CS</strong><small>${m.csPerMin} CS/m</small></div>`,
+      `<div class="md-kpi-card"><span>💰 GOLD (END)</span><strong>${((m.goldEarned || 0) / 1000).toFixed(1)}k</strong><small>Click ↻ Reload above for timeline</small></div>`
     );
   }
   document.getElementById('mdSnapshotGrid').innerHTML = cards.join('');
@@ -2282,7 +2282,7 @@ function renderStacksTab(m) {
       const hint = document.getElementById('mdStackSourceHint');
       if (hint) {
         const count = Object.keys(draftManualStacks).length;
-        hint.textContent = count > 0 ? `✅ ${count} exakte Checkpoint(s) gespeichert` : 'Noch keine manuellen Werte gespeichert';
+        hint.textContent = count > 0 ? `✅ ${count} exact checkpoint(s) saved` : 'No manual values saved yet';
       }
     }
   }
@@ -2311,7 +2311,7 @@ function renderTimelineSvgChart(m, metric = 'stacks') {
   }
 
   if (series.length < 2) {
-    wrap.innerHTML = '<div style="padding:28px;text-align:center;color:#94a3b8;font-size:12px;">Noch keine Minuten-Verlaufsdaten vorhanden.</div>';
+    wrap.innerHTML = '<div style="padding:28px;text-align:center;color:#94a3b8;font-size:12px;">No minute-by-minute timeline data available yet.</div>';
     return;
   }
 
@@ -2369,7 +2369,7 @@ function renderScoreboardTab(m) {
   if (!wrap) return;
   const sb = m.scoreboard;
   if (!sb || (!sb.BLUE?.length && !sb.RED?.length)) {
-    wrap.innerHTML = '<div style="padding:28px;text-align:center;color:#94a3b8;font-size:12px;">Kein 10-Spieler-Scoreboard gespeichert — klicke oben auf <strong>↻ Neu laden</strong>, während League of Legends läuft.</div>';
+    wrap.innerHTML = '<div style="padding:28px;text-align:center;color:#94a3b8;font-size:12px;">No 10-player scoreboard saved — click <strong>↻ Reload</strong> above while League of Legends is running.</div>';
     return;
   }
 
@@ -2377,7 +2377,7 @@ function renderScoreboardTab(m) {
     <div class="md-sb-team">
       <div class="md-sb-team-title ${cls}">${label}</div>
       <table class="md-sb-table">
-        <thead><tr><th>Champion / Spieler</th><th>KDA</th><th>KP</th><th>DMG</th><th>CS</th><th>Gold</th><th>VS</th><th>Items</th></tr></thead>
+        <thead><tr><th>Champion / Player</th><th>KDA</th><th>KP</th><th>DMG</th><th>CS</th><th>Gold</th><th>VS</th><th>Items</th></tr></thead>
         <tbody>
           ${players.map((p) => `
             <tr class="${p.isMe ? 'md-sb-row-me' : ''}">
@@ -2404,7 +2404,7 @@ function renderBuildTab(m) {
   if (boEl) {
     const bo = Array.isArray(m.buildOrder) ? m.buildOrder : [];
     if (bo.length === 0) {
-      boEl.innerHTML = '<div style="font-size:12px;color:#94a3b8;">Keine zeitliche Build-Order gespeichert — klicke oben auf <strong>↻ Neu laden</strong> (LCU erforderlich).</div>';
+      boEl.innerHTML = '<div style="font-size:12px;color:#94a3b8;">No build order timeline saved — click <strong>↻ Reload</strong> above (LCU required).</div>';
     } else {
       boEl.innerHTML = bo.map((it) => `
         <div class="md-bo-item"><img src="${it.icon}" alt="" /><span>${it.minute}m</span></div>
@@ -2436,18 +2436,18 @@ async function persistStacksAndNote({ silent = false, ...extraPatch } = {}) {
       renderStacksTab(res.match);
       const hint = document.getElementById('mdStackSourceHint');
       if (hint && silent) {
-        hint.textContent = '✅ Automatisch gespeichert';
+        hint.textContent = '✅ Auto-saved';
       }
     }
     renderMatchHistory();
     if (!silent) {
-      showSidebarMsg('✅ Match-Werte & Stacks dauerhaft gespeichert!');
+      showSidebarMsg('✅ Match stats & stacks saved!');
     }
   } else if (!silent) {
-    showSidebarMsg(`Speichern fehlgeschlagen: ${res?.error || 'Unbekannter Fehler'}`);
+    showSidebarMsg(`Save failed: ${res?.error || 'Unknown error'}`);
   } else {
     const hint = document.getElementById('mdStackSourceHint');
-    if (hint) hint.textContent = `⚠️ Auto-Save Fehler: ${res?.error || 'Unbekannt'}`;
+    if (hint) hint.textContent = `⚠️ Auto-save error: ${res?.error || 'Unknown'}`;
   }
 }
 
@@ -2477,7 +2477,7 @@ async function handleImportLcu() {
   }
   appState = res.state;
   renderAccountsList();
-  showSidebarMsg(`Account ${res.account.riotId} importiert!`);
+  showSidebarMsg(`Account ${res.account.riotId} imported!`);
   await loadProfileForSelected(false);
 }
 
@@ -2487,19 +2487,19 @@ document.getElementById('btnRefreshProfile').addEventListener('click', () => loa
 
 document.getElementById('btnSyncAllAccounts')?.addEventListener('click', async () => {
   const pill = document.getElementById('sourcePill');
-  pill.textContent = 'Synchronisiere alle Accounts...';
+  pill.textContent = 'Syncing all accounts...';
   const res = await window.poromac.syncAllAccounts();
   if (res.state) {
     appState = res.state;
     renderAccountsList();
   }
   if (res.ok) {
-    pill.textContent = `Sync fertig: ${res.synced}/${res.total} Accounts (+${res.newMatchesTotal || 0} neue Spiele)`;
+    pill.textContent = `Sync done: ${res.synced}/${res.total} accounts (+${res.newMatchesTotal || 0} new games)`;
     if (appState.selectedAccountId) {
       await loadProfileForSelected(false);
     }
   } else {
-    pill.textContent = 'Sync läuft bereits...';
+    pill.textContent = 'Sync already in progress...';
   }
 });
 
@@ -2509,7 +2509,7 @@ document.getElementById('btnSaveApiKey')?.addEventListener('click', async () => 
   if (res.ok) {
     appState.hasRiotApiKey = Boolean(res.hasRiotApiKey);
     wardAutoHydrated.clear();
-    showSidebarMsg(res.hasRiotApiKey ? 'Riot API Key gespeichert! Starte Auto-Sync...' : 'Riot API Key entfernt.');
+    showSidebarMsg(res.hasRiotApiKey ? 'Riot API key saved! Starting auto-sync...' : 'Riot API key removed.');
     document.getElementById('inputRiotApiKey').value = '';
   }
 });
@@ -2598,8 +2598,8 @@ document.getElementById('settingsModal')?.addEventListener('click', (e) => {
 });
 document.getElementById('btnQuickExportCsv')?.addEventListener('click', async () => {
   const res = await window.poromac.exportMatchesCsv?.({ accountId: appState.selectedAccountId });
-  if (res?.ok) showSidebarMsg(`CSV exportiert: ${res.filePath.split('/').pop()}`);
-  else if (!res?.canceled) showSidebarMsg(`CSV-Export fehlgeschlagen: ${res?.error || 'Fehler'}`);
+  if (res?.ok) showSidebarMsg(`CSV exported: ${res.filePath.split('/').pop()}`);
+  else if (!res?.canceled) showSidebarMsg(`CSV export failed: ${res?.error || 'Error'}`);
 });
 
 [
@@ -2610,18 +2610,18 @@ document.getElementById('btnQuickExportCsv')?.addEventListener('click', async ()
 ].forEach(([elId, key]) => {
   document.getElementById(elId)?.addEventListener('change', async (e) => {
     const res = await window.poromac.saveSettings?.({ [key]: e.target.checked });
-    if (res?.ok) showSettingsStatus('✅ Einstellung gespeichert.');
+    if (res?.ok) showSettingsStatus('✅ Setting saved.');
   });
 });
 
 document.getElementById('setAutoPingOcr')?.addEventListener('change', async (e) => {
   const res = await window.poromac.saveSettings?.({ hud: { autoPingOcr: Boolean(e.target.checked) } });
-  if (res?.ok) showSettingsStatus('✅ Auto-Ping Summoner-OCR Einstellung gespeichert.');
+  if (res?.ok) showSettingsStatus('✅ Auto-Ping Summoner OCR setting saved.');
 });
 
 document.getElementById('setOledPixelShift')?.addEventListener('change', async (e) => {
   const res = await window.poromac.saveSettings?.({ hud: { oledPixelShift: Boolean(e.target.checked) } });
-  if (res?.ok) showSettingsStatus('✅ OLED Pixel-Shift Einstellung gespeichert.');
+  if (res?.ok) showSettingsStatus('✅ OLED Pixel-Shift setting saved.');
 });
 
 document.getElementById('btnSaveHotkeys')?.addEventListener('click', async () => {
@@ -2633,21 +2633,21 @@ document.getElementById('btnSaveHotkeys')?.addEventListener('click', async () =>
   };
   const res = await window.poromac.saveSettings?.({ hotkeys });
   if (res?.failedHotkeys?.length) {
-    showSettingsStatus(`⚠️ Konnte nicht registrieren: ${res.failedHotkeys.join(', ')}`, true);
+    showSettingsStatus(`⚠️ Could not register: ${res.failedHotkeys.join(', ')}`, true);
   } else {
-    showSettingsStatus('✅ Hotkeys gespeichert & aktiv!');
+    showSettingsStatus('✅ Hotkeys saved & active!');
   }
 });
 
 document.getElementById('btnSetResetHud')?.addEventListener('click', async () => {
   const res = await window.poromac.resetHudLayout?.();
-  if (res?.ok) showSettingsStatus('✅ HUD-Positionen zurückgesetzt.');
+  if (res?.ok) showSettingsStatus('✅ HUD positions reset.');
 });
 
 document.getElementById('btnExportJson')?.addEventListener('click', async () => {
   const res = await window.poromac.exportArchiveJson?.();
-  if (res?.ok) showSettingsStatus(`✅ JSON-Backup gespeichert: ${res.filePath.split('/').pop()}`);
-  else if (!res?.canceled) showSettingsStatus(`❌ Export-Fehler: ${res?.error}`, true);
+  if (res?.ok) showSettingsStatus(`✅ JSON backup saved: ${res.filePath.split('/').pop()}`);
+  else if (!res?.canceled) showSettingsStatus(`❌ Export error: ${res?.error}`, true);
 });
 
 document.getElementById('btnImportJson')?.addEventListener('click', async () => {
@@ -2657,35 +2657,35 @@ document.getElementById('btnImportJson')?.addEventListener('click', async () => 
       appState = res.state;
       renderAccountsList();
     }
-    showSettingsStatus(`✅ Importiert: +${res.accountsAdded} Accounts, ${res.totalMatches} Matches im Archiv.`);
+    showSettingsStatus(`✅ Imported: +${res.accountsAdded} accounts, ${res.totalMatches} matches in archive.`);
     if (appState.selectedAccountId) loadProfileForSelected();
   } else if (!res?.canceled) {
-    showSettingsStatus(`❌ Import-Fehler: ${res?.error}`, true);
+    showSettingsStatus(`❌ Import error: ${res?.error}`, true);
   }
 });
 
 document.getElementById('btnExportCsv')?.addEventListener('click', async () => {
   const res = await window.poromac.exportMatchesCsv?.({ accountId: appState.selectedAccountId });
-  if (res?.ok) showSettingsStatus(`✅ CSV gespeichert: ${res.filePath.split('/').pop()}`);
-  else if (!res?.canceled) showSettingsStatus(`❌ CSV-Fehler: ${res?.error}`, true);
+  if (res?.ok) showSettingsStatus(`✅ CSV saved: ${res.filePath.split('/').pop()}`);
+  else if (!res?.canceled) showSettingsStatus(`❌ CSV error: ${res?.error}`, true);
 });
 
 document.getElementById('btnCheckUpdates')?.addEventListener('click', async () => {
   const txt = document.getElementById('updateStatusText');
   const openBtn = document.getElementById('btnOpenReleaseUrl');
-  if (txt) txt.textContent = 'Prüfe GitHub Releases...';
+  if (txt) txt.textContent = 'Checking GitHub Releases...';
   const res = await window.poromac.checkForUpdates?.();
   if (res?.ok) {
     if (res.updateAvailable) {
       latestReleaseUrl = res.releaseUrl || '';
-      if (txt) txt.innerHTML = `🚀 Neue Version verfügbar: <strong>v${escapeHtml(res.latestVersion)}</strong> (aktuell: v${escapeHtml(res.currentVersion)})`;
+      if (txt) txt.innerHTML = `🚀 New version available: <strong>v${escapeHtml(res.latestVersion)}</strong> (current: v${escapeHtml(res.currentVersion)})`;
       openBtn?.classList.remove('hidden');
     } else {
-      if (txt) txt.innerHTML = `✅ Du nutzt die aktuellste Version (<strong>v${escapeHtml(res.currentVersion)}</strong>).`;
+      if (txt) txt.innerHTML = `✅ You are on the latest version (<strong>v${escapeHtml(res.currentVersion)}</strong>).`;
       openBtn?.classList.add('hidden');
     }
   } else if (txt) {
-    txt.textContent = `⚠️ Update-Check fehlgeschlagen: ${res?.error || 'Unbekannt'}`;
+    txt.textContent = `⚠️ Update check failed: ${res?.error || 'Unknown'}`;
   }
 });
 
@@ -2705,7 +2705,7 @@ document.getElementById('btnMdRefresh')?.addEventListener('click', () => {
 document.getElementById('btnMdReplay')?.addEventListener('click', async () => {
   if (!activeDetailMatch) return;
   const res = await window.poromac.watchReplay({ gameId: Number(activeDetailMatch.gameId) });
-  showSidebarMsg(res.ok ? '3D Replay wird gestartet!' : `Replay-Fehler: ${res.error}`);
+  showSidebarMsg(res.ok ? 'Launching 3D Replay!' : `Replay error: ${res.error}`);
 });
 document.querySelectorAll('#mdTabsBar .md-tab').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -2747,7 +2747,7 @@ document.getElementById('btnMdAddCustomCp')?.addEventListener('click', () => {
   const minVal = Math.floor(Number(mInp?.value));
   const stVal = Math.round(Number(sInp?.value));
   if (!Number.isFinite(minVal) || minVal < 0 || minVal > 120 || !Number.isFinite(stVal) || stVal < 0) {
-    showSidebarMsg('Bitte gültige Minute (0–120) und Stack-Anzahl eingeben.');
+    showSidebarMsg('Please enter a valid minute (0–120) and stack count.');
     return;
   }
   draftManualStacks[String(minVal)] = stVal;
@@ -2779,8 +2779,8 @@ if (window.poromac?.onMatchDetailsHydrated) {
     const pill = document.getElementById('sourcePill');
     if (pill) {
       pill.textContent = remaining > 0
-        ? `Archiviere Deep-Stats… (noch ${remaining})`
-        : '✅ Alle Match-Werte gespeichert';
+        ? `Archiving deep stats… (${remaining} remaining)`
+        : '✅ All match stats saved';
     }
 
     const modal = document.getElementById('matchDetailModal');
@@ -2807,9 +2807,9 @@ window.poromac.onAccountsSyncUpdate((update) => {
     renderAccountsList();
   }
   if (update.status === 'syncing') {
-    pill.textContent = `Auto-Sync (${update.completed}/${update.total} Accounts)...`;
+    pill.textContent = `Auto-sync (${update.completed}/${update.total} accounts)...`;
   } else if (update.status === 'done') {
-    pill.textContent = `Auto-Sync fertig (${update.synced}/${update.total} • +${update.newMatchesTotal || 0} Spiele)`;
+    pill.textContent = `Auto-sync done (${update.synced}/${update.total} • +${update.newMatchesTotal || 0} games)`;
     if (appState.selectedAccountId) {
       loadProfileForSelected();
     }
@@ -2852,19 +2852,19 @@ function updateAiSettingsFieldsVisibility(provider, publicCfg = null) {
   if (provider === 'ollama') {
     keyInput?.classList.add('hidden');
     ollamaInput?.classList.remove('hidden');
-    if (modelInput) modelInput.placeholder = 'Modell (z.B. llama3.2, mistral, qwen2.5)';
+    if (modelInput) modelInput.placeholder = 'Model (e.g. llama3.2, mistral, qwen2.5)';
   } else {
     keyInput?.classList.remove('hidden');
     ollamaInput?.classList.add('hidden');
     if (keyInput) {
       const hasKey = provider === 'gemini' ? publicCfg?.hasGeminiKey : publicCfg?.hasOpenaiKey;
       keyInput.placeholder = hasKey
-        ? 'API Key gespeichert (neu eingeben zum Ändern)'
+        ? 'API key saved (enter a new one to replace)'
         : provider === 'gemini'
-        ? 'Gemini API Key (AIza...)'
-        : 'OpenAI API Key (sk-...)';
+        ? 'Gemini API key (AIza...)'
+        : 'OpenAI API key (sk-...)';
     }
-    if (modelInput) modelInput.placeholder = `Modell (z.B. ${AI_MODEL_DEFAULTS[provider]})`;
+    if (modelInput) modelInput.placeholder = `Model (e.g. ${AI_MODEL_DEFAULTS[provider]})`;
   }
 
   if (statusEl && publicCfg) {
@@ -2873,11 +2873,11 @@ function updateAiSettingsFieldsVisibility(provider, publicCfg = null) {
         ? `Ollama: ${publicCfg.ollamaUrl}`
         : provider === 'gemini'
         ? publicCfg.hasGeminiKey
-          ? '✓ Gemini Key hinterlegt'
-          : '⚠️ Noch kein Gemini Key hinterlegt'
+          ? '✓ Gemini key saved'
+          : '⚠️ No Gemini key saved yet'
         : publicCfg.hasOpenaiKey
-        ? '✓ OpenAI Key hinterlegt'
-        : '⚠️ Noch kein OpenAI Key hinterlegt';
+        ? '✓ OpenAI key saved'
+        : '⚠️ No OpenAI key saved yet';
     statusEl.textContent = ready;
   }
 }
@@ -2930,21 +2930,21 @@ async function saveAiSettingsFromInputs() {
 document.getElementById('btnSaveAiConfig')?.addEventListener('click', async () => {
   const res = await saveAiSettingsFromInputs();
   if (res?.ok) {
-    showSidebarMsg(`AI Coach gespeichert (${res.config.provider.toUpperCase()} • ${res.config.model})`);
+    showSidebarMsg(`AI Coach saved (${res.config.provider.toUpperCase()} • ${res.config.model})`);
   }
 });
 
 document.getElementById('btnTestAiConfig')?.addEventListener('click', async () => {
   const statusEl = document.getElementById('aiConfigStatus');
-  if (statusEl) statusEl.textContent = '⏳ Speichere & teste AI-Verbindung...';
+  if (statusEl) statusEl.textContent = '⏳ Saving & testing AI connection...';
   await saveAiSettingsFromInputs();
   const res = await window.poromac.runAiAnalysis({ type: 'ping', payload: {} });
   if (res?.ok) {
-    if (statusEl) statusEl.textContent = `✅ Verbunden (${res.provider} • ${res.model})`;
-    showSidebarMsg(`AI Coach bereit: ${res.provider} (${res.model})`);
+    if (statusEl) statusEl.textContent = `✅ Connected (${res.provider} • ${res.model})`;
+    showSidebarMsg(`AI Coach ready: ${res.provider} (${res.model})`);
   } else {
-    if (statusEl) statusEl.textContent = `❌ ${res?.error || 'Fehler'}`;
-    showSidebarMsg(`AI Test fehlgeschlagen: ${res?.error || 'Unbekannter Fehler'}`);
+    if (statusEl) statusEl.textContent = `❌ ${res?.error || 'Error'}`;
+    showSidebarMsg(`AI test failed: ${res?.error || 'Unknown error'}`);
   }
 });
 
@@ -2975,28 +2975,28 @@ document.getElementById('btnHubAiProfile')?.addEventListener('click', async () =
 
   const filterParts = [];
   if (mhFilters.queue !== 'ALL') filterParts.push(mhFilters.queue);
-  else filterParts.push('Nur Solo/Flex Ranked');
+  else filterParts.push('Solo/Flex Ranked only');
   if (mhFilters.season !== 'ALL') filterParts.push(mhFilters.season);
   if (mhFilters.year !== 'ALL') filterParts.push(mhFilters.year);
-  if (mhFilters.month !== 'ALL') filterParts.push(`Monat ${mhFilters.month}`);
+  if (mhFilters.month !== 'ALL') filterParts.push(`Month ${mhFilters.month}`);
   if (mhFilters.role !== 'ALL') filterParts.push(mhFilters.role);
   if (mhFilters.search) filterParts.push(mhFilters.search);
 
   if (rankedMatches.length === 0) {
     resBox.classList.remove('hidden');
-    resBox.innerHTML = `<div class="ai-hub-result-head"><span>ℹ️ KEINE RANKED-SPIELE GEFUNDEN</span><button type="button" class="btn ghost" style="padding:2px 8px;font-size:10px;" id="btnCloseHubAi">Ausblenden</button></div><div style="color:#cbd5e1;font-size:12px;">In der aktuellen Filterauswahl befinden sich keine <strong>Ranked Solo/Duo-</strong> oder <strong>Ranked Flex-Spiele</strong>. Normals, ARAM, Arena &amp; Clash werden automatisch von der AI-Analyse ausgeschlossen.</div>`;
+    resBox.innerHTML = `<div class="ai-hub-result-head"><span>ℹ️ NO RANKED GAMES FOUND</span><button type="button" class="btn ghost" style="padding:2px 8px;font-size:10px;" id="btnCloseHubAi">Hide</button></div><div style="color:#cbd5e1;font-size:12px;">The current filters contain no <strong>Ranked Solo/Duo</strong> or <strong>Ranked Flex</strong> games. Normals, ARAM, Arena &amp; Clash are automatically excluded from AI analysis.</div>`;
     document.getElementById('btnCloseHubAi')?.addEventListener('click', () => {
       resBox.classList.add('hidden');
     });
     return;
   }
 
-  const excludedNote = excludedCount > 0 ? ` • ${excludedCount} Non-Ranked ignoriert` : '';
+  const excludedNote = excludedCount > 0 ? ` • ${excludedCount} non-ranked excluded` : '';
 
   btn.disabled = true;
-  btn.textContent = '⏳ AI analysiert...';
+  btn.textContent = '⏳ AI analyzing...';
   resBox.classList.remove('hidden');
-  resBox.innerHTML = `<div class="ai-hub-result-head"><span>🤖 AI PROFIL-COACH ANALYSIERT ${rankedMatches.length} RANKED-SPIELE${excludedNote}...</span></div><div style="color:#94a3b8;">Erstelle individuelle Stärken-/Schwächen- &amp; Climb-Analyse...</div>`;
+  resBox.innerHTML = `<div class="ai-hub-result-head"><span>🤖 AI PROFILE COACH ANALYZING ${rankedMatches.length} RANKED GAMES${excludedNote}...</span></div><div style="color:#94a3b8;">Building personalized strengths/weaknesses &amp; climb analysis...</div>`;
 
   let res;
   try {
@@ -3011,16 +3011,16 @@ document.getElementById('btnHubAiProfile')?.addEventListener('click', async () =
       }
     });
   } catch (err) {
-    res = { ok: false, error: err?.message || 'Verbindungsfehler zur AI.' };
+    res = { ok: false, error: err?.message || 'AI connection error.' };
   } finally {
     btn.disabled = false;
-    btn.textContent = '✨ AI Analyse starten';
+    btn.textContent = '✨ Start AI Analysis';
   }
 
   if (!res?.ok) {
-    resBox.innerHTML = `<div class="ai-hub-result-head"><span>⚠️ AI COACH NICHT KONFIGURIERT / FEHLER</span></div><div class="ai-hub-result-err">${formatHubAiMarkdown(res?.error || 'Unbekannter Fehler')}</div>`;
+    resBox.innerHTML = `<div class="ai-hub-result-head"><span>⚠️ AI COACH NOT CONFIGURED / ERROR</span></div><div class="ai-hub-result-err">${formatHubAiMarkdown(res?.error || 'Unknown error')}</div>`;
   } else {
-    resBox.innerHTML = `<div class="ai-hub-result-head"><span>✨ AI PROFIL-COACH (${res.provider} • ${res.model} • ${rankedMatches.length} Ranked-Spiele${excludedNote})</span><button type="button" class="btn ghost" style="padding:2px 8px;font-size:10px;" id="btnCloseHubAi">Ausblenden</button></div><div>${formatHubAiMarkdown(res.text)}</div>`;
+    resBox.innerHTML = `<div class="ai-hub-result-head"><span>✨ AI PROFILE COACH (${res.provider} • ${res.model} • ${rankedMatches.length} ranked games${excludedNote})</span><button type="button" class="btn ghost" style="padding:2px 8px;font-size:10px;" id="btnCloseHubAi">Hide</button></div><div>${formatHubAiMarkdown(res.text)}</div>`;
     document.getElementById('btnCloseHubAi')?.addEventListener('click', () => {
       resBox.classList.add('hidden');
     });

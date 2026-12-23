@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,20 +15,20 @@
           <span class="brand-icon">❄️</span>
           <div>
             <div class="brand-name">PoroMac Hub</div>
-            <div class="brand-sub">Accounts &amp; Match-Historie</div>
+            <div class="brand-sub">Accounts &amp; Match History</div>
           </div>
         </div>
       </div>
 
       <div class="sidebar-section">
-        <div class="sidebar-label">GESPEICHERTE ACCOUNTS</div>
+        <div class="sidebar-label">SAVED ACCOUNTS</div>
         <div class="accounts-list" id="accountsList"></div>
       </div>
 
       <div class="sidebar-section add-form-box">
-        <div class="sidebar-label">ACCOUNT HINZUFÜGEN</div>
+        <div class="sidebar-label">ADD ACCOUNT</div>
         <form id="addAccountForm" class="add-form">
-          <input type="text" id="inputRiotId" placeholder="Riot ID (z.B. Tobias#EUW)" required />
+          <input type="text" id="inputRiotId" placeholder="Riot ID (e.g. Tobias#EUW)" required />
           <div class="form-row-2">
             <select id="inputRegion">
               <option value="EUW1" selected>EUW</option>
@@ -41,32 +41,32 @@
             </select>
             <input type="text" id="inputLabel" placeholder="Label (Main / Smurf)" value="Main" />
           </div>
-          <button type="submit" class="btn primary full">+ Account speichern</button>
+          <button type="submit" class="btn primary full">+ Save Account</button>
         </form>
-        <button class="btn secondary full" id="btnImportLcu" title="Liest deinen aktuell eingeloggten Account aus dem League Client">
-          ⚡ Aus LoL Client importieren
+        <button class="btn secondary full" id="btnImportLcu" title="Imports the account currently signed in to the League Client">
+          ⚡ Import from LoL Client
         </button>
         <details class="api-key-details" id="riotApiKeyDetails">
-          <summary>🔑 Riot API Key (für Ward-Analyse &amp; Offline-Sync)</summary>
+          <summary>🔑 Riot API Key (for Ward Analysis &amp; Offline Sync)</summary>
           <div class="api-key-form">
             <input type="password" id="inputRiotApiKey" placeholder="RGAPI-..." />
-            <button type="button" class="btn secondary full" id="btnSaveApiKey">API Key speichern</button>
+            <button type="button" class="btn secondary full" id="btnSaveApiKey">Save API Key</button>
           </div>
         </details>
         <details class="api-key-details" id="aiSettingsDetails">
           <summary>🤖 AI Coach (Gemini / OpenAI / Ollama)</summary>
           <div class="api-key-form">
             <select id="selectAiProvider">
-              <option value="gemini">Google Gemini (Free-Tier)</option>
+              <option value="gemini">Google Gemini (Free Tier)</option>
               <option value="openai">OpenAI (GPT-4o-mini / GPT-4o)</option>
-              <option value="ollama">Ollama (100% Lokal auf Mac)</option>
+              <option value="ollama">Ollama (100% Local on Mac)</option>
             </select>
-            <input type="text" id="inputAiModel" placeholder="Modell (z.B. gemini-3.5-flash-lite)" />
-            <input type="password" id="inputAiKey" placeholder="API Key (für Gemini / OpenAI)" />
+            <input type="text" id="inputAiModel" placeholder="Model (e.g. gemini-3.5-flash-lite)" />
+            <input type="password" id="inputAiKey" placeholder="API Key (for Gemini / OpenAI)" />
             <input type="text" id="inputOllamaUrl" class="hidden" placeholder="http://127.0.0.1:11434" />
             <div style="display:flex;gap:6px;">
-              <button type="button" class="btn secondary full" id="btnSaveAiConfig">Speichern</button>
-              <button type="button" class="btn ghost full" id="btnTestAiConfig">Testen</button>
+              <button type="button" class="btn secondary full" id="btnSaveAiConfig">Save</button>
+              <button type="button" class="btn ghost full" id="btnTestAiConfig">Test</button>
             </div>
             <div id="aiConfigStatus" style="font-size:10px;color:#94a3b8;"></div>
           </div>
@@ -78,12 +78,12 @@
     <!-- Main Dashboard Content -->
     <main class="main-content">
       <div class="main-topbar-drag">
-        <div class="source-pill" id="sourcePill">Bereit</div>
+        <div class="source-pill" id="sourcePill">Ready</div>
         <div class="topbar-right" style="display:flex;gap:8px;">
-          <button class="btn ghost" id="btnQuickExportCsv" title="Match-Historie als CSV exportieren">📊 CSV</button>
-          <button class="btn ghost" id="btnOpenHubSettings" title="Einstellungen, Hotkeys, Backup & Updates öffnen">⚙️ Einstellungen</button>
-          <button class="btn ghost" id="btnSyncAllAccounts" title="Alle gespeicherten Accounts über die League API synchronisieren">🔄 Alle Accounts syncen</button>
-          <button class="btn secondary" id="btnRefreshProfile">↻ Aktueller Account</button>
+          <button class="btn ghost" id="btnQuickExportCsv" title="Export match history as CSV">📊 CSV</button>
+          <button class="btn ghost" id="btnOpenHubSettings" title="Open settings, hotkeys, backup &amp; updates">⚙️ Settings</button>
+          <button class="btn ghost" id="btnSyncAllAccounts" title="Sync all saved accounts via the League API">🔄 Sync All Accounts</button>
+          <button class="btn secondary" id="btnRefreshProfile">↻ Current Account</button>
         </div>
       </div>
 
@@ -91,12 +91,12 @@
       <div class="empty-state" id="emptyState">
         <div class="empty-card">
           <div class="empty-icon">👤</div>
-          <h2>Trage deine League-Accounts ein</h2>
+          <h2>Add your League accounts</h2>
           <p>
-            Füge links deine <strong>Riot ID</strong> (z. B. <code>Name#EUW</code>) hinzu oder importiere deinen Account mit einem Klick direkt aus dem geöffneten League Client.
+            Add your <strong>Riot ID</strong> (e.g. <code>Name#EUW</code>) on the left or import your account with one click directly from the open League Client.
           </p>
           <div class="empty-actions">
-            <button class="btn primary" id="btnEmptyImport">⚡ Aus LoL Client importieren</button>
+            <button class="btn primary" id="btnEmptyImport">⚡ Import from LoL Client</button>
           </div>
         </div>
       </div>
@@ -134,10 +134,10 @@
         <section class="stat-panel ai-hub-panel">
           <div class="ai-hub-bar">
             <div>
-              <div class="panel-label" style="margin-bottom:2px;color:#c4b5fd;">🤖 AI PROFIL- &amp; TREND-COACH (ON-DEMAND)</div>
-              <div style="font-size:11px;color:var(--text-muted);">Analysiert ausschließlich deine Ranked Solo/Duo- &amp; Flex-Spiele nach Stärken, LP-Lecks &amp; Champion-Pool.</div>
+              <div class="panel-label" style="margin-bottom:2px;color:#c4b5fd;">🤖 AI PROFILE &amp; TREND COACH (ON-DEMAND)</div>
+              <div style="font-size:11px;color:var(--text-muted);">Analyzes only your Ranked Solo/Duo &amp; Flex games for strengths, LP leaks &amp; champion pool.</div>
             </div>
-            <button type="button" class="btn ai-btn" id="btnHubAiProfile">✨ AI Analyse starten</button>
+            <button type="button" class="btn ai-btn" id="btnHubAiProfile">✨ Start AI Analysis</button>
           </div>
           <div class="ai-hub-result hidden" id="hubAiProfileResult"></div>
         </section>
@@ -172,20 +172,20 @@
 
           <!-- Key Averages -->
           <div class="stat-panel metrics-panel">
-            <div class="panel-label">DURCHSCHNITT (LETZTE SPIELE)</div>
+            <div class="panel-label">AVERAGES (RECENT GAMES)</div>
             <div class="mini-metrics-grid">
               <div class="mini-metric">
-                <span>Ø KDA</span>
+                <span>AVG KDA</span>
                 <strong id="avgKdaRatio">3.45</strong>
                 <small id="avgKdaSplit">7.2 / 3.4 / 8.1</small>
               </div>
               <div class="mini-metric">
-                <span>Ø CS / MIN</span>
+                <span>AVG CS / MIN</span>
                 <strong id="avgCsMin">7.6</strong>
-                <small>Farm-Pace</small>
+                <small>Farm Pace</small>
               </div>
               <div class="mini-metric">
-                <span>Ø VISION</span>
+                <span>AVG VISION</span>
                 <strong id="avgVision">24.2</strong>
                 <small>Vision Score</small>
               </div>
@@ -196,13 +196,13 @@
         <!-- Role Distribution % + Top Champions -->
         <section class="mid-grid">
           <div class="stat-panel">
-            <div class="panel-label">ROLLEN-VERTEILUNG (%)</div>
+            <div class="panel-label">ROLE DISTRIBUTION (%)</div>
             <div class="role-stacked-bar" id="profileRoleBar"></div>
             <div class="role-legend-grid" id="profileRoleLegend"></div>
           </div>
 
           <div class="stat-panel">
-            <div class="panel-label">TOP CHAMPIONS (KLICK = FILTER)</div>
+            <div class="panel-label">TOP CHAMPIONS (CLICK = FILTER)</div>
             <div class="top-champs-grid" id="topChampsGrid"></div>
           </div>
         </section>
@@ -210,11 +210,11 @@
         <!-- Long-Term Analytics Tabs (LP History, Stack Benchmarks, Duo Synergy) -->
         <section class="stat-panel analytics-panel">
           <div class="analytics-head">
-            <div class="panel-label" style="margin:0;">LANGZEIT-ANALYTICS &amp; PROGRESSION</div>
+            <div class="panel-label" style="margin:0;">LONG-TERM ANALYTICS &amp; PROGRESSION</div>
             <div class="chip-row" id="analyticsTabsBar">
-              <button type="button" class="chip active" data-atab="lp">📈 LP-Verlauf &amp; Session</button>
-              <button type="button" class="chip" data-atab="stacks">🔥 Stack-Benchmarks</button>
-              <button type="button" class="chip" data-atab="duos">🤝 Duo-Synergie</button>
+              <button type="button" class="chip active" data-atab="lp">📈 LP History &amp; Session</button>
+              <button type="button" class="chip" data-atab="stacks">🔥 Stack Benchmarks</button>
+              <button type="button" class="chip" data-atab="duos">🤝 Duo Synergy</button>
             </div>
           </div>
 
@@ -242,40 +242,40 @@
         <section class="stat-panel history-panel">
           <div class="history-header">
             <div>
-              <div class="panel-label" style="margin-bottom:2px;">DAUERHAFTES MATCH-ARCHIV &amp; HISTORIE</div>
-              <div class="filtered-summary-line" id="mhFilteredSummary">Lade Spiele...</div>
+              <div class="panel-label" style="margin-bottom:2px;">PERSISTENT MATCH ARCHIVE &amp; HISTORY</div>
+              <div class="filtered-summary-line" id="mhFilteredSummary">Loading matches...</div>
             </div>
             <div class="history-filters">
               <div class="chip-row" id="mhQueueFilters">
-                <button class="chip active" data-q="ALL">Alle</button>
+                <button class="chip active" data-q="ALL">All</button>
                 <button class="chip" data-q="SOLO">Ranked Solo/Duo</button>
                 <button class="chip" data-q="FLEX">Ranked Flex</button>
                 <button class="chip" data-q="NORMAL">Normal</button>
                 <button class="chip" data-q="ARAM">ARAM</button>
               </div>
-              <select id="mhSeasonFilter" class="filter-select" title="Nach Season filtern">
-                <option value="ALL">Alle Seasons</option>
+              <select id="mhSeasonFilter" class="filter-select" title="Filter by season">
+                <option value="ALL">All Seasons</option>
               </select>
-              <select id="mhYearFilter" class="filter-select" title="Nach Jahr filtern">
-                <option value="ALL">Alle Jahre</option>
+              <select id="mhYearFilter" class="filter-select" title="Filter by year">
+                <option value="ALL">All Years</option>
               </select>
-              <select id="mhMonthFilter" class="filter-select" title="Nach Monat filtern">
-                <option value="ALL">Alle Monate</option>
-                <option value="1">Januar</option>
-                <option value="2">Februar</option>
-                <option value="3">März</option>
+              <select id="mhMonthFilter" class="filter-select" title="Filter by month">
+                <option value="ALL">All Months</option>
+                <option value="1">January</option>
+                <option value="2">February</option>
+                <option value="3">March</option>
                 <option value="4">April</option>
-                <option value="5">Mai</option>
-                <option value="6">Juni</option>
-                <option value="7">Juli</option>
+                <option value="5">May</option>
+                <option value="6">June</option>
+                <option value="7">July</option>
                 <option value="8">August</option>
                 <option value="9">September</option>
-                <option value="10">Oktober</option>
+                <option value="10">October</option>
                 <option value="11">November</option>
-                <option value="12">Dezember</option>
+                <option value="12">December</option>
               </select>
-              <select id="mhRoleFilter" class="filter-select" title="Nach Rolle filtern">
-                <option value="ALL">Alle Rollen</option>
+              <select id="mhRoleFilter" class="filter-select" title="Filter by role">
+                <option value="ALL">All Roles</option>
                 <option value="TOP">Top</option>
                 <option value="JUNGLE">Jungle</option>
                 <option value="MIDDLE">Mid</option>
@@ -283,9 +283,9 @@
                 <option value="UTILITY">Support</option>
                 <option value="ARAM">ARAM</option>
               </select>
-              <button type="button" id="btnStackChampsOnly" class="chip" title="Nur Stack-Champions (Smolder, Nasus, Veigar, ASol, Senna, Sion, Cho'Gath, Kindred, Thresh, Swain, Bard, Bel'Veth, Syndra, Viktor, Draven) anzeigen">🔥 Stack-Champs</button>
-              <select id="mhStackTimeFilter" class="filter-select" title="Stack-Wert zum gewählten Zeitpunkt auf den Match-Karten anzeigen">
-                <option value="end">⏱️ Stacks: Ende</option>
+              <button type="button" id="btnStackChampsOnly" class="chip" title="Show only stacking champions (Smolder, Nasus, Veigar, ASol, Senna, Sion, Cho'Gath, Kindred, Thresh, Swain, Bard, Bel'Veth, Syndra, Viktor, Draven)">🔥 Stack Champs</button>
+              <select id="mhStackTimeFilter" class="filter-select" title="Show stack count at the selected timestamp on match cards">
+                <option value="end">⏱️ Stacks: End</option>
                 <option value="5">⏱️ Stacks @5m</option>
                 <option value="10">⏱️ Stacks @10m</option>
                 <option value="15">⏱️ Stacks @15m</option>
@@ -293,7 +293,7 @@
                 <option value="25">⏱️ Stacks @25m</option>
                 <option value="30">⏱️ Stacks @30m</option>
               </select>
-              <input type="text" id="mhSearchInput" class="search-input" placeholder="Champion suchen..." />
+              <input type="text" id="mhSearchInput" class="search-input" placeholder="Search champion..." />
             </div>
           </div>
 
@@ -315,23 +315,23 @@
               <h2 id="mdChampTitle">Champion</h2>
               <span class="md-grade-pill" id="mdGradePill">—</span>
             </div>
-            <div class="md-subtitle" id="mdSubtitle">Queue • Dauer • Datum</div>
+            <div class="md-subtitle" id="mdSubtitle">Queue • Duration • Date</div>
           </div>
         </div>
         <div class="md-head-actions">
-          <button type="button" class="btn ghost" id="btnMdRefresh" title="Timeline &amp; Details frisch über LCU/API laden">↻ Neu laden</button>
+          <button type="button" class="btn ghost" id="btnMdRefresh" title="Reload timeline &amp; details fresh via LCU/API">↻ Reload</button>
           <button type="button" class="btn secondary" id="btnMdReplay">▶ Replay</button>
-          <button type="button" class="md-close-btn" id="btnMdClose" title="Schließen (Esc)">✕</button>
+          <button type="button" class="md-close-btn" id="btnMdClose" title="Close (Esc)">✕</button>
         </div>
       </div>
 
       <div class="md-status-banner hidden" id="mdStatusBanner"></div>
 
       <div class="md-tabs" id="mdTabsBar">
-        <button type="button" class="md-tab active" data-md-tab="metrics">📊 Metriken &amp; Kampf</button>
-        <button type="button" class="md-tab" data-md-tab="stacks">🔥 Stacks &amp; Zeitverlauf</button>
-        <button type="button" class="md-tab" data-md-tab="scoreboard">👥 Scoreboard (10 Spieler)</button>
-        <button type="button" class="md-tab" data-md-tab="build">🎒 Build-Order &amp; Notiz</button>
+        <button type="button" class="md-tab active" data-md-tab="metrics">📊 Metrics &amp; Combat</button>
+        <button type="button" class="md-tab" data-md-tab="stacks">🔥 Stacks &amp; Timeline</button>
+        <button type="button" class="md-tab" data-md-tab="scoreboard">👥 Scoreboard (10 Players)</button>
+        <button type="button" class="md-tab" data-md-tab="build">🎒 Build Order &amp; Note</button>
       </div>
 
       <div class="md-body">
@@ -339,13 +339,13 @@
         <div class="md-tab-panel active" id="mdPanel_metrics">
           <div class="md-kpi-grid" id="mdKpiGrid"></div>
           <div class="md-section">
-            <div class="panel-label">SCHADENS-AUFTEILUNG (AN CHAMPIONS)</div>
+            <div class="panel-label">DAMAGE BREAKDOWN (TO CHAMPIONS)</div>
             <div class="md-dmg-bar" id="mdDmgBar"></div>
             <div class="md-dmg-legend" id="mdDmgLegend"></div>
           </div>
           <div class="md-two-col">
             <div class="md-section">
-              <div class="panel-label">KAMPF &amp; ÜBERLEBEN</div>
+              <div class="panel-label">COMBAT &amp; SURVIVAL</div>
               <div class="md-kv-list" id="mdCombatList"></div>
             </div>
             <div class="md-section">
@@ -354,7 +354,7 @@
             </div>
           </div>
           <div class="md-section hidden" id="mdInsightsBox">
-            <div class="panel-label">COACHING-INSIGHTS</div>
+            <div class="panel-label">COACHING INSIGHTS</div>
             <div class="md-insights-list" id="mdInsightsList"></div>
           </div>
         </div>
@@ -369,7 +369,7 @@
               <button type="button" class="chip" data-min="20">@20m</button>
               <button type="button" class="chip" data-min="25">@25m</button>
               <button type="button" class="chip" data-min="30">@30m</button>
-              <button type="button" class="chip" data-min="end">Ende</button>
+              <button type="button" class="chip" data-min="end">End</button>
             </div>
             <div class="md-slider-wrap">
               <label for="mdMinSlider">Minute: <strong id="mdMinSliderLabel">15:00</strong></label>
@@ -381,7 +381,7 @@
 
           <div class="md-section">
             <div class="md-chart-head">
-              <div class="panel-label" style="margin:0;">ZEITVERLAUF</div>
+              <div class="panel-label" style="margin:0;">TIMELINE</div>
               <div class="chip-row" id="mdChartMetricChips">
                 <button type="button" class="chip active" data-metric="stacks">🔥 Stacks</button>
                 <button type="button" class="chip" data-metric="gold">💰 Gold</button>
@@ -394,11 +394,11 @@
 
           <div class="md-section" id="mdStackEditorBox">
             <div class="md-editor-head">
-              <div class="panel-label" style="margin:0;">EXAKTE STACK-WERTE DAUERHAFT SPEICHERN</div>
-              <span class="md-source-legend" id="mdStackSourceHint">✅ Lokal im Archiv gespeichert</span>
+              <div class="panel-label" style="margin:0;">SAVE EXACT STACK VALUES PERMANENTLY</div>
+              <span class="md-source-legend" id="mdStackSourceHint">✅ Saved locally in archive</span>
             </div>
             <p class="md-editor-note">
-              Hinweis: Riot's LCU/Match-V5 API liefert für Smolder/Nasus/etc. keinen rohen Stack-Zähler — daher siehst du automatisch die berechnete <strong>Timeline-Schätzung (~)</strong> (bzw. <strong>Live-API</strong> für Senna/Veigar/Kindred). Hier eingetragene exakte Werte werden <strong>dauerhaft gespeichert</strong> und überschreiben die Schätzung in Karte, Filter &amp; Chart!
+              Note: Riot's LCU/Match-V5 API does not expose raw stack counters for Smolder/Nasus/etc. — so you automatically see a calculated <strong>timeline estimate (~)</strong> (or <strong>Live API</strong> values for Senna/Veigar/Kindred). Exact values entered here are <strong>saved permanently</strong> and override the estimate across cards, filters &amp; charts!
             </p>
             <div class="md-stack-inputs-grid" id="mdStackInputsGrid">
               <label><span>@5m</span><input type="number" min="0" max="9999" data-cp="5" placeholder="—" /></label>
@@ -407,13 +407,13 @@
               <label><span>@20m</span><input type="number" min="0" max="9999" data-cp="20" placeholder="—" /></label>
               <label><span>@25m</span><input type="number" min="0" max="9999" data-cp="25" placeholder="—" /></label>
               <label><span>@30m</span><input type="number" min="0" max="9999" data-cp="30" placeholder="—" /></label>
-              <label><span>Ende</span><input type="number" min="0" max="9999" data-cp="end" placeholder="—" /></label>
+              <label><span>End</span><input type="number" min="0" max="9999" data-cp="end" placeholder="—" /></label>
             </div>
             <div class="md-custom-cp-row">
-              <input type="number" id="mdCustomMin" min="0" max="120" placeholder="Eigene Min." />
+              <input type="number" id="mdCustomMin" min="0" max="120" placeholder="Custom min." />
               <input type="number" id="mdCustomStacks" min="0" max="9999" placeholder="Stacks" />
-              <button type="button" class="btn ghost" id="btnMdAddCustomCp">+ Zeitpunkt</button>
-              <button type="button" class="btn primary" id="btnMdSaveStacks" style="margin-left:auto;">💾 Werte dauerhaft speichern</button>
+              <button type="button" class="btn ghost" id="btnMdAddCustomCp">+ Timestamp</button>
+              <button type="button" class="btn primary" id="btnMdSaveStacks" style="margin-left:auto;">💾 Save values permanently</button>
             </div>
           </div>
         </div>
@@ -426,14 +426,14 @@
         <!-- TAB 4: BUILD ORDER & NOTE -->
         <div class="md-tab-panel" id="mdPanel_build">
           <div class="md-section">
-            <div class="panel-label">CHRONOLOGISCHE BUILD-ORDER</div>
+            <div class="panel-label">CHRONOLOGICAL BUILD ORDER</div>
             <div class="md-build-order" id="mdBuildOrder"></div>
           </div>
           <div class="md-section">
-            <div class="panel-label">PERSÖNLICHE MATCH-NOTIZ (DAUERHAFT GESPEICHERT)</div>
-            <textarea id="mdMatchNoteInput" class="md-note-textarea" maxlength="300" placeholder="z.B. Smolder 125 Stacks @14:20 — gutes Wave-Management gegen Caitlyn..."></textarea>
+            <div class="panel-label">PERSONAL MATCH NOTE (SAVED PERMANENTLY)</div>
+            <textarea id="mdMatchNoteInput" class="md-note-textarea" maxlength="300" placeholder="e.g. Smolder 125 stacks @14:20 — good wave management vs Caitlyn..."></textarea>
             <div style="display:flex;justify-content:flex-end;margin-top:8px;">
-              <button type="button" class="btn primary" id="btnMdSaveNote">💾 Notiz speichern</button>
+              <button type="button" class="btn primary" id="btnMdSaveNote">💾 Save Note</button>
             </div>
           </div>
         </div>
@@ -446,35 +446,35 @@
     <div class="md-modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
       <div class="md-header">
         <div>
-          <h2 id="settingsModalTitle" style="font-size:17px;color:var(--accent-gold);">⚙️ Einstellungen, Backup &amp; Updates</h2>
-          <div class="md-subtitle">Alle Änderungen werden sofort dauerhaft gespeichert.</div>
+          <h2 id="settingsModalTitle" style="font-size:17px;color:var(--accent-gold);">⚙️ Settings, Backup &amp; Updates</h2>
+          <div class="md-subtitle">All changes are saved automatically.</div>
         </div>
-        <button type="button" class="md-close-btn" id="btnSettingsClose" title="Schließen">✕</button>
+        <button type="button" class="md-close-btn" id="btnSettingsClose" title="Close">✕</button>
       </div>
       <div class="md-body settings-body">
         <div class="md-section">
-          <div class="panel-label">VERHALTEN &amp; AUTOMATISIERUNG</div>
+          <div class="panel-label">BEHAVIOR &amp; AUTOMATION</div>
           <div class="settings-checks">
-            <label><input type="checkbox" id="setAutoAccept" /> Auto-Accept Queue (nimmt Ready-Check automatisch an)</label>
-            <label><input type="checkbox" id="setAutoOpenPostGame" checked /> Post-Game Analyse nach Matchende automatisch öffnen</label>
-            <label><input type="checkbox" id="setAutoImportRunes" /> Runen in Champ Select automatisch importieren</label>
-            <label><input type="checkbox" id="setLaunchAtLogin" /> PoroMac beim Systemstart starten (Autostart)</label>
-            <label><input type="checkbox" id="setAutoPingOcr" checked /> 👁 Auto-Ping Summoner-Timer (erkennt Tab-Pings im Chat via macOS Vision)</label>
-            <label><input type="checkbox" id="setOledPixelShift" checked /> 🛡️ OLED Pixel-Shift (verschiebt Overlays sanft gegen Burn-in)</label>
+            <label><input type="checkbox" id="setAutoAccept" /> Auto-accept queue (automatically accepts ready check)</label>
+            <label><input type="checkbox" id="setAutoOpenPostGame" checked /> Automatically open post-game analysis after match ends</label>
+            <label><input type="checkbox" id="setAutoImportRunes" /> Automatically import runes during Champ Select</label>
+            <label><input type="checkbox" id="setLaunchAtLogin" /> Launch PoroMac at login (Autostart)</label>
+            <label><input type="checkbox" id="setAutoPingOcr" checked /> 👁 Auto-Ping Summoner timers (detects tab-pings in chat via macOS Vision)</label>
+            <label><input type="checkbox" id="setOledPixelShift" checked /> 🛡️ OLED Pixel Shift (gently shifts overlays to prevent burn-in)</label>
           </div>
         </div>
 
         <div class="md-section">
-          <div class="panel-label">GLOBALE HOTKEYS (ELECTRON ACCELERATOR)</div>
+          <div class="panel-label">GLOBAL HOTKEYS (ELECTRON ACCELERATOR)</div>
           <div class="hotkeys-grid">
-            <label><span>Overlay Ein/Aus</span><input type="text" id="hkToggleOverlay" placeholder="CommandOrControl+Shift+O" /></label>
+            <label><span>Toggle Overlay</span><input type="text" id="hkToggleOverlay" placeholder="CommandOrControl+Shift+O" /></label>
             <label><span>Accounts &amp; Stats Hub</span><input type="text" id="hkOpenHub" placeholder="CommandOrControl+Shift+P" /></label>
             <label><span>Click-Through Toggle</span><input type="text" id="hkClickThrough" placeholder="CommandOrControl+Shift+L" /></label>
-            <label><span>Nächster Monitor</span><input type="text" id="hkNextMonitor" placeholder="CommandOrControl+Shift+M" /></label>
+            <label><span>Next Monitor</span><input type="text" id="hkNextMonitor" placeholder="CommandOrControl+Shift+M" /></label>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px;">
-            <button type="button" class="btn ghost" id="btnSetResetHud">↺ HUD-Layout zurücksetzen</button>
-            <button type="button" class="btn primary" id="btnSaveHotkeys">💾 Hotkeys speichern</button>
+            <button type="button" class="btn ghost" id="btnSetResetHud">↺ Reset HUD Layout</button>
+            <button type="button" class="btn primary" id="btnSaveHotkeys">💾 Save Hotkeys</button>
           </div>
           <div class="settings-status-line hidden" id="settingsStatusLine"></div>
         </div>
@@ -482,22 +482,22 @@
         <div class="md-section">
           <div class="panel-label">BACKUP, EXPORT &amp; IMPORT</div>
           <p class="md-editor-note" style="margin-bottom:10px;">
-            Sichere dein gesamtes Match-Archiv, Stack-Checkpoints, LP-Verlauf &amp; Einstellungen als JSON (ohne API-Key) oder exportiere die Match-Historie als CSV für Excel/Sheets.
+            Back up your entire match archive, stack checkpoints, LP history &amp; settings as JSON (without API key), or export match history as CSV for Excel/Sheets.
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="btn secondary" id="btnExportJson">💾 JSON-Backup exportieren</button>
-            <button type="button" class="btn secondary" id="btnImportJson">📥 JSON-Backup importieren</button>
-            <button type="button" class="btn secondary" id="btnExportCsv">📊 Match-Historie als CSV</button>
+            <button type="button" class="btn secondary" id="btnExportJson">💾 Export JSON Backup</button>
+            <button type="button" class="btn secondary" id="btnImportJson">📥 Import JSON Backup</button>
+            <button type="button" class="btn secondary" id="btnExportCsv">📊 Export Match History CSV</button>
           </div>
         </div>
 
         <div class="md-section">
           <div class="panel-label">UPDATES &amp; VERSION</div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-            <div style="font-size:12px;color:#cbd5e1;" id="updateStatusText">Installierte Version: <strong>v0.3.0</strong></div>
+            <div style="font-size:12px;color:#cbd5e1;" id="updateStatusText">Installed version: <strong>v0.3.0</strong></div>
             <div style="display:flex;gap:8px;">
-              <button type="button" class="btn ghost hidden" id="btnOpenReleaseUrl">↗ Release öffnen</button>
-              <button type="button" class="btn primary" id="btnCheckUpdates">🔎 Nach Updates suchen</button>
+              <button type="button" class="btn ghost hidden" id="btnOpenReleaseUrl">↗ Open Release</button>
+              <button type="button" class="btn primary" id="btnCheckUpdates">🔎 Check for Updates</button>
             </div>
           </div>
         </div>

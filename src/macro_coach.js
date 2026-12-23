@@ -136,15 +136,15 @@ function computePlatesAndSoul({ gameTime = 0, myTeamKey = 'ORDER', objectives = 
     severity = 'danger';
   } else if (myDragons === 3 && enemyDragons === 3) {
     state = 'BOTH_SOUL_POINT';
-    badge = '🔥 DOPPEL-SOUL-POINT (3-3)';
+    badge = '🔥 DOUBLE SOUL POINT (3-3)';
     severity = 'danger';
   } else if (myDragons === 3) {
     state = 'MY_SOUL_POINT';
-    badge = '🐉 DEIN SOUL-POINT';
+    badge = '🐉 YOUR SOUL POINT';
     severity = 'good';
   } else if (enemyDragons === 3) {
     state = 'ENEMY_SOUL_POINT';
-    badge = '🚨 GEGNER SOUL-POINT';
+    badge = '🚨 ENEMY SOUL POINT';
     severity = 'danger';
   }
 
@@ -197,10 +197,10 @@ function selectTargetObjective({ objectives = {}, soulStatus } = {}) {
 function getCrossMapTarget(targetKey, gameTime) {
   if (targetKey === 'dragon') {
     return gameTime < PLATES_FALL_SEC
-      ? 'Top-Turm / Plates / Voidgrubs'
-      : 'Top-Turm / Gegner-Top-Jungle / Baron-Setup';
+      ? 'Top Tower / Plates / Voidgrubs'
+      : 'Top Tower / Enemy Top Jungle / Baron Setup';
   }
-  return 'Bot-Turm / Dragon / Gegner-Bot-Jungle';
+  return 'Bot Tower / Dragon / Enemy Bot Jungle';
 }
 
 function computeObjectiveDecision({
@@ -246,47 +246,47 @@ function computeObjectiveDecision({
   if (enemyJglDead && enemyJglRespawn >= 10 && diff >= 0 && (targetObj || gt >= 270)) {
     action = 'FORCE';
     severity = 'force';
-    title = `✅ FREE ${objLabel || 'OBJECTIVE'} — Gegner-JGL tot (${enemyJglRespawn}s)`;
+    title = `✅ FREE ${objLabel || 'OBJECTIVE'} — Enemy JGL dead (${enemyJglRespawn}s)`;
     detail = targetObj
-      ? `${alliesAlive}v${enemiesAlive} ohne gegnerischen Smite — sofort setupen & ${objLabel} sichern!`
-      : `${alliesAlive}v${enemiesAlive} ohne Gegner-Smite — Gegner-Jungle invaden oder Objective/Turm forcen!`;
+      ? `${alliesAlive}v${enemiesAlive} with no enemy Smite — set up now & secure ${objLabel}!`
+      : `${alliesAlive}v${enemiesAlive} with no enemy Smite — invade enemy jungle or force objective/tower!`;
   } else if (diff >= 2) {
     action = 'FORCE';
     severity = 'force';
-    title = `✅ ${alliesAlive}v${enemiesAlive} ÜBERZAHL — ${objLabel || 'Objective / Turm'} FORCEN!`;
+    title = `✅ ${alliesAlive}v${enemiesAlive} NUMBERS ADVANTAGE — FORCE ${objLabel || 'Objective / Tower'}!`;
     detail = objLabel
-      ? `Klare Überzahl — Waves crashen & ${objLabel} erzwingen, bevor Gegner respawnen.`
-      : 'Klare Überzahl — jetzt Turm, Plates oder Gegner-Jungle erzwingen!';
+      ? `Clear numbers advantage — crash waves & force ${objLabel} before enemies respawn.`
+      : 'Clear numbers advantage — force a tower, plates, or enemy jungle now!';
   } else if (diff === 1 && !allyJglDead && objActiveOrSoon) {
     action = 'FORCE';
     severity = 'force';
-    title = `✅ ${alliesAlive}v${enemiesAlive} VORTEIL — ${objLabel} kontrollieren`;
+    title = `✅ ${alliesAlive}v${enemiesAlive} ADVANTAGE — control ${objLabel}`;
     detail = targetObj.status === 'ALIVE'
-      ? `${objLabel} ist live — Zone aufbauen, Vision dominieren & Turn abwarten.`
-      : `${objLabel} spawnt in ${fmtMMSS(targetObj.remainingSec)} — Pit & Zugänge sichern.`;
+      ? `${objLabel} is live — zone the pit, dominate vision & wait for the turn.`
+      : `${objLabel} spawns in ${fmtMMSS(targetObj.remainingSec)} — lock down pit & entrances.`;
   }
   // TRADE checks
   else if (diff <= -2) {
     action = 'TRADE';
     severity = 'trade';
-    title = `🔄 ${alliesAlive}v${enemiesAlive} UNTERZAHL — NICHT contesten!`;
-    detail = `Cross-Map traden: ${crossMapTarget}.`;
+    title = `🔄 ${alliesAlive}v${enemiesAlive} OUTNUMBERED — DO NOT contest!`;
+    detail = `Trade cross-map: ${crossMapTarget}.`;
   } else if (allyJglDead && allyJglRespawn >= 12 && diff <= 0 && objActiveOrSoon) {
     action = 'TRADE';
     severity = 'trade';
-    title = `🔄 Eigener JGL tot (${allyJglRespawn}s) — Cross-Map traden!`;
-    detail = `Ohne Smite keinen 50/50 riskieren → ${crossMapTarget}.`;
+    title = `🔄 Ally JGL dead (${allyJglRespawn}s) — trade cross-map!`;
+    detail = `Don't flip a 50/50 without Smite → ${crossMapTarget}.`;
   } else if (diff === -1 && objActiveOrSoon) {
     if (sInfo.state === 'ENEMY_SOUL_POINT' || sInfo.state === 'ELDER') {
       action = 'TRADE';
       severity = 'trade';
-      title = `⚠️ ${alliesAlive}v${enemiesAlive} — Vorsicht (Gegner Soul/Elder!)`;
-      detail = 'Keinen harten 4v5-Engage nehmen — nur auf Poke, Catch oder Smite-Steal spielen.';
+      title = `⚠️ ${alliesAlive}v${enemiesAlive} — Careful (Enemy Soul/Elder!)`;
+      detail = 'Avoid a hard 4v5 engage — play for poke, a catch, or a Smite steal.';
     } else {
       action = 'TRADE';
       severity = 'trade';
-      title = `🔄 ${alliesAlive}v${enemiesAlive} Unterzahl — Cross-Map traden!`;
-      detail = `${objLabel} abgeben & stattdessen Druck holen: ${crossMapTarget}.`;
+      title = `🔄 ${alliesAlive}v${enemiesAlive} Down One — trade cross-map!`;
+      detail = `Give up ${objLabel} & pressure the opposite side: ${crossMapTarget}.`;
     }
   }
   // EVEN checks
@@ -294,18 +294,18 @@ function computeObjectiveDecision({
     action = 'EVEN';
     severity = 'even';
     if (targetObj) {
-      title = `⚖️ ${alliesAlive}v${enemiesAlive} bei ${objLabel}`;
+      title = `⚖️ ${alliesAlive}v${enemiesAlive} at ${objLabel}`;
       detail = targetObj.status === 'ALIVE'
-        ? `${objLabel} live — Mid-Wave pushen & Vision setzen, nur mit Prio/Pick fighten.`
-        : `${objLabel} in ${fmtMMSS(targetObj.remainingSec)} — erst Mid-Prio & tiefe Wards sichern.`;
+        ? `${objLabel} live — push mid wave & ward, only fight with prio or a pick.`
+        : `${objLabel} in ${fmtMMSS(targetObj.remainingSec)} — secure mid prio & deep wards first.`;
     } else if (pInfo.urgent) {
-      title = `🏰 Turret-Plates fallen in ${fmtMMSS(pInfo.remainingSec)}`;
-      detail = 'Waves vor 14:00 crashen & letzte Plates sichern!';
+      title = `🏰 Turret plates fall in ${fmtMMSS(pInfo.remainingSec)}`;
+      detail = 'Crash waves before 14:00 & grab the last plates!';
     } else {
-      title = `⚖️ ${alliesAlive}v${enemiesAlive} — Tempo & Wave-Prio halten`;
+      title = `⚖️ ${alliesAlive}v${enemiesAlive} — hold tempo & wave prio`;
       detail = nextUpcoming
-        ? `Nächstes Objective: ${nextUpcoming.label} in ${fmtMMSS(nextUpcoming.remainingSec)}.`
-        : 'Sauber farmen, Vision pflegen & auf Pick spielen.';
+        ? `Next Objective: ${nextUpcoming.label} in ${fmtMMSS(nextUpcoming.remainingSec)}.`
+        : 'Farm cleanly, maintain vision & look for picks.';
     }
   }
 
@@ -345,7 +345,7 @@ function computeEnemySpikes({ gameTime = 0, allies = [], enemies = [], activePla
 
   for (const enemy of enemyList) {
     if (!enemy) continue;
-    const champ = enemy.championName || 'Gegner';
+    const champ = enemy.championName || 'Enemy';
     const ePos = String(enemy.position || '').toUpperCase();
     const roleTag = ROLE_SHORT[ePos] || '';
     const isLaneOpp = Boolean(myPos && myPos !== 'NONE' && ePos === myPos);
@@ -357,7 +357,7 @@ function computeEnemySpikes({ gameTime = 0, allies = [], enemies = [], activePla
       const isLevelAdvantage = eLevel >= 6 && myLevel < 6;
       const severity = (isLevelAdvantage || isHighImpactUlt) ? 'danger' : 'warn';
       const label = isLevelAdvantage
-        ? `⚠️ ${champ} Lv.${eLevel} (du Lv.${myLevel})`
+        ? `⚠️ ${champ} Lv.${eLevel} (you Lv.${myLevel})`
         : isHighImpactUlt
           ? `⚠️ ${champ} Lv.${eLevel} Ult`
           : `${champ} Lv.${eLevel}`;
@@ -460,26 +460,26 @@ function computeEnemySpikes({ gameTime = 0, allies = [], enemies = [], activePla
 
 function getRoamTip(pos, state, windowSec) {
   if (state === 'STAY') {
-    if (pos === 'UTILITY') return 'Cannon-Wave aktiv — beim ADC bleiben (Dive-/Engage-Gefahr)!';
-    if (pos === 'MIDDLE') return 'Cannon-Wave aktiv — erst Cannon sichern & crashen!';
-    return 'Cannon-Wave aktiv — erst sichern, dann rotieren.';
+    if (pos === 'UTILITY') return 'Cannon wave active — stay with ADC (dive/engage risk)!';
+    if (pos === 'MIDDLE') return 'Cannon wave active — secure cannon & crash first!';
+    return 'Cannon wave active — clear it first, then rotate.';
   }
   if (state === 'OPEN') {
-    if (pos === 'UTILITY') return 'Mid-Roam, Pixel-Busch oder Gegner-Jungle tief warden!';
-    if (pos === 'MIDDLE') return 'River/Raptor tief warden oder Bot/Top-Gank!';
-    if (pos === 'BOTTOM') return 'Reset oder kurzen River-/Drake-Ward setzen.';
-    if (pos === 'TOP') return 'Gegner-Jungle/Grubs warden oder Mid-Hover.';
-    return 'Tempo nutzen: Objective setupen oder Gegner-Camp invaden.';
+    if (pos === 'UTILITY') return 'Roam mid, deep ward pixel brush or enemy jungle!';
+    if (pos === 'MIDDLE') return 'Deep ward river/raptors or roam bot/top!';
+    if (pos === 'BOTTOM') return 'Recall or drop a quick river/drake ward.';
+    if (pos === 'TOP') return 'Ward enemy jungle/grubs or hover mid.';
+    return 'Use your tempo: set up objective or invade an enemy camp.';
   }
   if (state === 'SHORT') {
-    if (pos === 'UTILITY') return 'River-/Tri-Brush oder Gegner-Buff kurz warden.';
-    if (pos === 'MIDDLE') return 'Raptor-Ward setzen oder Seite hovern.';
-    return 'Kurzes Tempo für River-Ward oder Jungle-Hilfe.';
+    if (pos === 'UTILITY') return 'Quick ward on river/tri-brush or enemy buff.';
+    if (pos === 'MIDDLE') return 'Drop a raptor ward or hover a side lane.';
+    return 'Brief tempo window for a river ward or jungle assist.';
   }
   // RETURN
-  if (pos === 'UTILITY') return `Zurück auf Bot in ${windowSec}s — ADC nicht 1v2 lassen!`;
-  if (pos === 'MIDDLE') return `Zurück auf Mid in ${windowSec}s — sonst verlierst du Wave/XP!`;
-  return `Zurück auf Lane in ${windowSec}s — Wave erreicht gleich den Turm.`;
+  if (pos === 'UTILITY') return `Return bot in ${windowSec}s — don't leave ADC 1v2!`;
+  if (pos === 'MIDDLE') return `Return mid in ${windowSec}s — or you'll lose wave/XP!`;
+  return `Return to lane in ${windowSec}s — wave is about to hit tower.`;
 }
 
 function computeRoamWindow({ gameTime = 0, position = 'MIDDLE', waveTimer = null, objectives = null, isDead = false } = {}) {
@@ -492,9 +492,9 @@ function computeRoamWindow({ gameTime = 0, position = 'MIDDLE', waveTimer = null
     return {
       state: 'DEAD',
       severity: 'neutral',
-      badge: '💀 Tot',
+      badge: '💀 Dead',
       windowSec: 0,
-      tip: 'Nach Respawn erst Vision & Wave-Tempo neu aufbauen.'
+      tip: 'On respawn, rebuild vision & wave tempo first.'
     };
   }
 
@@ -506,7 +506,7 @@ function computeRoamWindow({ gameTime = 0, position = 'MIDDLE', waveTimer = null
     return {
       state: 'STAY',
       severity: 'danger',
-      badge: '🔴 NICHT ROAMEN (Cannon)',
+      badge: '🔴 DO NOT ROAM (Cannon)',
       windowSec: 0,
       tip: getRoamTip(pos, 'STAY', 0)
     };
@@ -517,7 +517,7 @@ function computeRoamWindow({ gameTime = 0, position = 'MIDDLE', waveTimer = null
     return {
       state: 'OPEN',
       severity: 'good',
-      badge: `🏃 ROAM / DEEP-WARD (~${windowSec}s)`,
+      badge: `🏃 ROAM / DEEP WARD (~${windowSec}s)`,
       windowSec,
       tip: getRoamTip(pos, 'OPEN', windowSec)
     };
@@ -527,7 +527,7 @@ function computeRoamWindow({ gameTime = 0, position = 'MIDDLE', waveTimer = null
     return {
       state: 'SHORT',
       severity: 'info',
-      badge: `👁️ KURZES FENSTER (~${nextLaneSec}s)`,
+      badge: `👁️ SHORT WINDOW (~${nextLaneSec}s)`,
       windowSec: nextLaneSec,
       tip: getRoamTip(pos, 'SHORT', nextLaneSec)
     };
@@ -536,7 +536,7 @@ function computeRoamWindow({ gameTime = 0, position = 'MIDDLE', waveTimer = null
   return {
     state: 'RETURN',
     severity: 'warn',
-    badge: `↩️ ZURÜCK IN ${nextLaneSec}s`,
+    badge: `↩️ RETURN IN ${nextLaneSec}s`,
     windowSec: nextLaneSec,
     tip: getRoamTip(pos, 'RETURN', nextLaneSec)
   };
@@ -557,7 +557,7 @@ function computeJungleGankTimer({ gameTime = 0, enemies = [], activePlayer = nul
 
   if (!enemyJgl) return null;
 
-  const champ = enemyJgl.championName || 'Gegner-JGL';
+  const champ = enemyJgl.championName || 'Enemy JGL';
   const champKey = normChampKey(champ);
   const level = Number(enemyJgl.level) || 1;
   const cs = Number(enemyJgl.cs || 0);
@@ -566,19 +566,19 @@ function computeJungleGankTimer({ gameTime = 0, enemies = [], activePlayer = nul
   const respawnSec = isDead ? Math.max(0, Math.ceil(Number(enemyJgl.respawnTimer) || 0)) : 0;
 
   let profileKey = 'STANDARD';
-  let profileLabel = 'Standard-Clear';
+  let profileLabel = 'Standard Clear';
   let wardAtSec = 175;
   let gankStartSec = 200;
   let gankPeakEndSec = 235;
   if (EARLY_GANK_JUNGLERS.has(champKey)) {
     profileKey = 'EARLY';
-    profileLabel = 'Early-Ganker (Lv.2–3)';
+    profileLabel = 'Early Ganker (Lv.2–3)';
     wardAtSec = 135;
     gankStartSec = 150;
     gankPeakEndSec = 215;
   } else if (FAST_CLEAR_JUNGLERS.has(champKey)) {
     profileKey = 'FAST';
-    profileLabel = 'Fast Full-Clear';
+    profileLabel = 'Fast Full Clear';
     wardAtSec = 170;
     gankStartSec = 190;
     gankPeakEndSec = 230;
@@ -586,13 +586,13 @@ function computeJungleGankTimer({ gameTime = 0, enemies = [], activePlayer = nul
 
   let csRead = '';
   if (cs >= 28 && gt <= 270) {
-    csRead = `${cs} CS (Full Clear + Scuttle) → geht gleich Recallen!`;
+    csRead = `${cs} CS (Full Clear + Scuttle) → likely to Recall soon!`;
   } else if (cs >= 24 && gt <= 255) {
-    csRead = `${cs} CS (6 Camps / Full Clear) → Scuttle / Gank-Fenster!`;
+    csRead = `${cs} CS (6 Camps / Full Clear) → Scuttle / gank window!`;
   } else if (cs >= 12 && cs < 20 && gt <= 215) {
-    csRead = `${cs} CS (~${camps} Camps) → 3-Camp-Gank! Andere Seite noch up.`;
+    csRead = `${cs} CS (~${camps} camps) → 3-Camp Gank! Opposite side still up.`;
   } else if (cs > 0) {
-    csRead = `${cs} CS (~${camps} Camps)`;
+    csRead = `${cs} CS (~${camps} camps)`;
   }
 
   // Priority 1: Enemy JGL is dead -> guaranteed safe window at ANY game time!
@@ -611,9 +611,9 @@ function computeJungleGankTimer({ gameTime = 0, enemies = [], activePlayer = nul
       state: 'DEAD_SAFE',
       severity: 'safe',
       countdownSec: safeSec,
-      badge: `🟢 JGL TOT — SAFE (~${fmtMMSS(safeSec)})`,
-      title: `${champ} tot (${respawnSec}s Respawn + ~22s Weg)`,
-      detail: 'Kein Gank-Risiko — sicher pushen, traden oder tief warden!'
+      badge: `🟢 JGL DEAD — SAFE (~${fmtMMSS(safeSec)})`,
+      title: `${champ} dead (${respawnSec}s respawn + ~22s walk)`,
+      detail: 'Zero gank threat — safe to push, trade, or drop deep wards!'
     };
   }
 
@@ -633,49 +633,49 @@ function computeJungleGankTimer({ gameTime = 0, enemies = [], activePlayer = nul
     severity = 'safe';
     countdownSec = Math.max(0, Math.ceil(gankStartSec - gt));
     wardInSec = Math.max(0, Math.ceil(wardAtSec - gt));
-    badge = `🟢 ${champ} CLEART (${profileLabel})`;
-    title = `Ward in ${fmtMMSS(wardInSec)} • 1. Gank-Fenster ab ~${fmtMMSS(gankStartSec)}`;
-    detail = csRead || 'Solo-Clear (kein Leash in Season 2026) — Prio spielen, ab Ward-Timer absichern.';
+    badge = `🟢 ${champ} CLEARING (${profileLabel})`;
+    title = `Ward in ${fmtMMSS(wardInSec)} • 1st gank window ~${fmtMMSS(gankStartSec)}`;
+    detail = csRead || 'Solo clear (no leash in Season 2026) — play for prio, ward by timer.';
   } else if (gt < gankStartSec) {
     state = 'WARD_NOW';
     severity = 'warn';
     countdownSec = Math.max(0, Math.ceil(gankStartSec - gt));
-    badge = `🟡 JETZT WARDEN — Gank in ~${fmtMMSS(countdownSec)}`;
-    title = `${champ} (${profileLabel}) nähert sich 1. Gank-Fenster`;
-    detail = csRead || 'River-/Tri-Brush jetzt tief warden & wave sauber managen.';
+    badge = `🟡 WARD NOW — Gank in ~${fmtMMSS(countdownSec)}`;
+    title = `${champ} (${profileLabel}) approaching 1st gank window`;
+    detail = csRead || 'Ward river/tri-brush deeply now & manage your wave cleanly.';
   } else if (gt <= gankPeakEndSec) {
     state = 'GANK_DANGER_1';
     severity = 'danger';
     countdownSec = Math.max(0, Math.ceil(gankPeakEndSec - gt));
-    badge = `🚨 GANK-GEFAHR #1 (${fmtMMSS(countdownSec)})`;
-    title = `${champ} (${profileLabel}) — Scuttle / 1. Gank-Fenster aktiv!`;
-    detail = csRead || 'Achtung auf River/Flanke — nicht blind überextenden.';
+    badge = `🚨 GANK DANGER #1 (${fmtMMSS(countdownSec)})`;
+    title = `${champ} (${profileLabel}) — Scuttle / 1st gank window active!`;
+    detail = csRead || 'Watch river & flank angles — avoid overextending blindly.';
   } else if (gt < 265) {
     state = 'RESET_WINDOW';
     severity = 'info';
     countdownSec = Math.max(0, Math.ceil(265 - gt));
-    badge = `🔵 RESET / 2. CLEAR (~${fmtMMSS(countdownSec)})`;
-    title = `${champ} vermutlich Base / 2. Clear startet`;
-    detail = csRead || 'Gutes Fenster für eigenen Reset, Push oder Vision-Aufbau.';
+    badge = `🔵 RESET / 2ND CLEAR (~${fmtMMSS(countdownSec)})`;
+    title = `${champ} likely recalling / starting 2nd clear`;
+    detail = csRead || 'Good window to Recall, shove wave, or establish vision.';
   } else if (gt <= 330) {
     state = 'GANK_DANGER_2';
     severity = 'warn';
     countdownSec = Math.max(0, Math.ceil(330 - gt));
-    badge = `🟡 2. GANK-WELLE (${fmtMMSS(countdownSec)})`;
-    title = `${champ} — 2. Clear-Ende / Gank-Fenster aktiv`;
-    detail = csRead || 'Frischer Clear abgeschlossen — auf Sidelanes & Mid-Hover achten.';
+    badge = `🟡 2ND GANK WAVE (${fmtMMSS(countdownSec)})`;
+    title = `${champ} — 2nd clear finish / gank window active`;
+    detail = csRead || 'Fresh clear wrapping up — watch side lanes & mid hovers.';
   } else if (level >= 6 && level <= 8 && LV6_GANK_JUNGLERS.has(champKey)) {
     state = 'LV6_SPIKE';
     severity = 'danger';
-    badge = `🚨 ${champ.toUpperCase()} LV.${level} ULT-GANK!`;
-    title = `${champ} hat Ult-Spike — hohe Gank-/Dive-Gefahr!`;
-    detail = csRead || 'Defensive Wards & Flash-Timing beachten, nicht low unter Turm bleiben.';
+    badge = `🚨 ${champ.toUpperCase()} LV.${level} ULT GANK!`;
+    title = `${champ} hit ult spike — high gank/dive threat!`;
+    detail = csRead || 'Respect defensive wards & Flash timers — don’t stay low under tower.';
   } else {
     state = 'MID_TRACK';
     severity = 'info';
-    badge = `🌲 JGL-TRACK: ${champ} (Lv.${level})`;
-    title = csRead || 'Gegner-Jungler aktiv — auf Minimap-Sichtung achten';
-    detail = 'Klicke „Gesehen: Top / Mid / Bot“, sobald er kurz auftaucht.';
+    badge = `🌲 JGL TRACK: ${champ} (Lv.${level})`;
+    title = csRead || 'Enemy jungler active — watch minimap sightings';
+    detail = 'Click "Spotted: Top / Mid / Bot" whenever they show on the map.';
   }
 
   return {

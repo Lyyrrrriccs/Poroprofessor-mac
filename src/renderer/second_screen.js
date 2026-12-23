@@ -89,18 +89,18 @@ function updateTabOcrButton(status) {
   const btn = document.getElementById('ssTabOcrBtn');
   if (!btn) return;
   if (status === 'active') {
-    btn.textContent = '👁 TAB-Klick Tracking: AN';
+    btn.textContent = '👁 TAB-Click Tracking: ON';
     btn.className = 'ss-status-btn active';
-    btn.title = 'Ingame TAB halten + gegnerischen Spell anklicken → Timer startet automatisch!';
+    btn.title = 'Hold TAB in-game + click an enemy spell → timer starts automatically!';
   } else if (status === 'no-permission') {
-    btn.textContent = '🔒 Bildschirmaufnahme erlauben';
+    btn.textContent = '🔒 Allow Screen Recording';
     btn.className = 'ss-status-btn warn';
-    btn.title = 'Klick öffnet macOS Einstellungen → Bildschirmaufnahme für PoroMac';
+    btn.title = 'Click to open macOS Settings → Screen Recording for PoroMac';
   } else if (status === 'disabled') {
-    btn.textContent = '👁 TAB-Klick OCR: AUS';
+    btn.textContent = '👁 TAB-Click OCR: OFF';
     btn.className = 'ss-status-btn';
   } else {
-    btn.textContent = '👁 TAB-Klick: Wartet auf Spiel';
+    btn.textContent = '👁 TAB-Click: Waiting for game';
     btn.className = 'ss-status-btn';
   }
 }
@@ -175,7 +175,7 @@ function renderEnemyCards(state) {
   const now = Date.now();
 
   if (enemies.length === 0) {
-    wrap.innerHTML = '<div style="color:#94a3b8;font-size:13px;padding:12px;">Warte auf Spieler-Daten aus der Live-API...</div>';
+    wrap.innerHTML = '<div style="color:#94a3b8;font-size:13px;padding:12px;">Waiting for player data from Live API...</div>';
     return;
   }
 
@@ -218,7 +218,7 @@ function renderEnemyCards(state) {
         <div class="ss-e-meta">
           <div class="ss-e-top">
             <span class="ss-role-badge">${roleLbl}</span>
-            <span class="ss-e-champ">${p.championName || 'Gegner'}</span>
+            <span class="ss-e-champ">${p.championName || 'Enemy'}</span>
           </div>
           <div class="ss-e-sub">${subParts.join(' • ')}</div>
         </div>
@@ -301,14 +301,14 @@ function renderOcrDebug(state) {
   if (!ocrDebugOpen) return;
 
   const dbg = state?.ocrDebug || {};
-  const disp = dbg.displayLabel || 'Noch kein Scan';
+  const disp = dbg.displayLabel || 'No scan yet';
   const statusTxt = dbg.status === 'active'
-    ? 'AKTIV'
+    ? 'ACTIVE'
     : dbg.status === 'no-permission'
-    ? 'KEINE BILDSCHIRMAUFNAHME'
-    : String(dbg.status || 'wartet').toUpperCase();
-  const timeAgo = dbg.lastScanAt ? ` • vor ${Math.max(0, Math.round((Date.now() - dbg.lastScanAt) / 1000))}s` : '';
-  meta.textContent = `Scanner: ${statusTxt} • ${disp}${timeAgo} (${dbg.lineCount || 0} Zeilen)`;
+    ? 'NO SCREEN RECORDING'
+    : String(dbg.status || 'waiting').toUpperCase();
+  const timeAgo = dbg.lastScanAt ? ` • ${Math.max(0, Math.round((Date.now() - dbg.lastScanAt) / 1000))}s ago` : '';
+  meta.textContent = `Scanner: ${statusTxt} • ${disp}${timeAgo} (${dbg.lineCount || 0} lines)`;
   if (grantBtn) {
     grantBtn.classList.toggle('hidden', dbg.status !== 'no-permission');
   }
@@ -317,7 +317,7 @@ function renderOcrDebug(state) {
   } else if (Array.isArray(dbg.sampleLines) && dbg.sampleLines.length > 0) {
     linesEl.textContent = dbg.sampleLines.join('\n');
   } else {
-    linesEl.textContent = 'Noch keine Chat-Zeilen erkannt (stelle sicher, dass League im Borderless-Modus auf dem gescannten Monitor läuft).';
+    linesEl.textContent = 'No chat lines detected yet (make sure League is running in Borderless mode on the scanned monitor).';
   }
 }
 
@@ -389,34 +389,34 @@ function getWaveCalcLocal(state, elapsedSec = 0) {
   );
 
   const goldVal = Math.floor(Number(state?.activePlayer?.currentGold) || 0);
-  const goldHint = goldVal >= 800 ? ` • 💰 ${goldVal}g bereit!` : '';
+  const goldHint = goldVal >= 800 ? ` • 💰 ${goldVal}g ready!` : '';
   const isDead = Boolean(state?.activePlayer?.isDead);
   const recallWindowMaxSec = Math.min(42, Math.max(26, totalReturnSec));
   const recallWindowMinSec = effectiveLane === 'side' ? 8 : 5;
   const pushWindowMinSec = Math.max(18, recallWindowMaxSec - 6);
   const pushWindowMaxSec = recallWindowMaxSec + intervalSec;
 
-  let recallBadge = '⚪ NORMALE WAVE';
+  let recallBadge = '⚪ NORMAL WAVE';
   let recallSeverity = 'neutral';
-  let recallTip = nextCannonWave ? `Nächstes optimales Cannon-Recall-Fenster in ${fmtMMSS(nextCannonArriveInSec)} (~${totalReturnSec}s Rückweg).` : 'Wave sauber kontrollieren.';
+  let recallTip = nextCannonWave ? `Next optimal cannon recall window in ${fmtMMSS(nextCannonArriveInSec)} (~${totalReturnSec}s return).` : 'Control the wave cleanly.';
 
   if (gt < firstSpawnSec) {
-    recallBadge = '⏱️ VOR DEM SPAWN';
+    recallBadge = '⏱️ PRE-SPAWN';
     recallSeverity = 'info';
-    recallTip = `Erste Wave spawnt in ${Math.max(0, Math.ceil(firstSpawnSec - gt))}s (Ankunft: ${fmtMMSS(firstSpawnSec + travelSec)}).`;
+    recallTip = `First wave spawns in ${Math.max(0, Math.ceil(firstSpawnSec - gt))}s (arrives: ${fmtMMSS(firstSpawnSec + travelSec)}).`;
   } else if (isDead) {
-    recallBadge = '💀 TOT / RESPAWN';
+    recallBadge = '💀 DEAD / RESPAWN';
     recallSeverity = 'neutral';
-    recallTip = nextCannonWave ? `Nächste Cannon-Wave erreicht die Lane in ${fmtMMSS(nextCannonArriveInSec)}.` : 'Nutze die Zeit für Items & Wards.';
+    recallTip = nextCannonWave ? `Next cannon wave reaches lane in ${fmtMMSS(nextCannonArriveInSec)}.` : 'Use downtime to plan items & wards.';
   } else if (
     nextCannonWave &&
     !(currentInLane && currentInLane.isCannon) &&
     nextCannonArriveInSec >= recallWindowMinSec &&
     nextCannonArriveInSec <= recallWindowMaxSec
   ) {
-    recallBadge = '🟢 OPTIMALER RECALL';
+    recallBadge = '🟢 OPTIMAL RECALL';
     recallSeverity = 'good';
-    recallTip = `Cannon kommt in ${nextCannonArriveInSec}s — crashen & sofort basen (Zurück in ~${totalReturnSec}s, 0 CS Verlust)!${goldHint}`;
+    recallTip = `Cannon arrives in ${nextCannonArriveInSec}s — crash & recall now (back in ~${totalReturnSec}s, 0 CS lost)!${goldHint}`;
   } else if (
     waveAfterNext &&
     waveAfterNext.isCannon &&
@@ -424,18 +424,18 @@ function getWaveCalcLocal(state, elapsedSec = 0) {
     waveAfterNext.arriveSec - gt >= pushWindowMinSec &&
     waveAfterNext.arriveSec - gt <= pushWindowMaxSec
   ) {
-    recallBadge = '🟡 JETZT FAST-PUSHEN';
+    recallBadge = '🟡 FAST-PUSH NOW';
     recallSeverity = 'warn';
-    recallTip = `Cannon kommt danach (in ${fmtMMSS(waveAfterNext.arriveSec - gt)}) — jetzt unter den Turm pushen, dann Recallen (~${totalReturnSec}s Rückweg)!`;
+    recallTip = `Cannon arrives after this (in ${fmtMMSS(waveAfterNext.arriveSec - gt)}) — fast-push under tower now, then recall (~${totalReturnSec}s return)!`;
   } else if (
     currentInLane &&
     currentInLane.isCannon &&
     gt - currentInLane.arriveSec <= 22 &&
     !(nextLaneWave && nextLaneWave.isCannon)
   ) {
-    recallBadge = '🔴 NICHT RECALLEN';
+    recallBadge = '🔴 DO NOT RECALL';
     recallSeverity = 'danger';
-    recallTip = 'Cannon-Wave ist aktiv in der Lane — erst Cannon sichern & crashen!';
+    recallTip = 'Cannon wave is active in lane — secure the cannon & crash first!';
   }
 
   const startWaveNum = currentInLane ? currentInLane.waveNum : (nextSpawnWave ? nextSpawnWave.waveNum : 1);
@@ -488,10 +488,10 @@ function renderWavePanel(state) {
   const retEl = document.getElementById('ssWaveReturnBar');
   if (retEl) {
     const badges = [
-      `<span class="ss-ret-badge hg" title="Spart dir ~${w.homeguardSavedSec}s Laufweg durch permanenten Season 2026 Homeguard">${w.homeguardLabel} (-${w.homeguardSavedSec}s)</span>`,
+      `<span class="ss-ret-badge hg" title="Saves ~${w.homeguardSavedSec}s walk time with permanent Season 2026 Homeguard">${w.homeguardLabel} (-${w.homeguardSavedSec}s)</span>`,
       w.hasTeleport ? '<span class="ss-ret-badge tp">🌀 TP</span>' : ''
     ].filter(Boolean).join(' ');
-    retEl.innerHTML = `<span>🏃 Rückweg: <strong>${w.totalReturnSec}s</strong> (10s Base + ${w.walkBackSec}s Lauf • ${w.moveSpeed} MS)</span>${badges ? `<span>${badges}</span>` : ''}`;
+    retEl.innerHTML = `<span>🏃 Return: <strong>${w.totalReturnSec}s</strong> (10s Base + ${w.walkBackSec}s walk • ${w.moveSpeed} MS)</span>${badges ? `<span>${badges}</span>` : ''}`;
   }
   document.getElementById('ssWaveNextLane').textContent = fmtMMSS(w.nextLaneInSec);
   document.getElementById('ssWaveProgressFill').style.width = `${w.nextLaneProgressPct}%`;
@@ -502,7 +502,7 @@ function renderWavePanel(state) {
   if (stripEl) {
     stripEl.innerHTML = w.upcomingWaves
       .map((item) => {
-        const stLabel = item.state === 'in-lane' ? 'LANE' : item.state === 'walking' ? 'läuft' : fmtMMSS(item.arriveSec);
+        const stLabel = item.state === 'in-lane' ? 'LANE' : item.state === 'walking' ? 'walking' : fmtMMSS(item.arriveSec);
         return `<div class="ss-wave-pill ${item.isCannon ? 'cannon' : ''} ${item.state}">
           <strong>#${item.waveNum} ${item.isCannon ? '🛡️' : '•'}</strong>
           <span>${item.isCannon ? 'CANNON' : 'Normal'}</span>
@@ -530,19 +530,19 @@ function renderRoamBar(state, w) {
   roamBar.classList.remove('hidden');
   roamBar.className = `ss-roam-bar ${rw.severity || 'neutral'}`;
 
-  let badge = rw.badge || '🏃 ROAM-FENSTER';
+  let badge = rw.badge || '🏃 ROAM WINDOW';
   let tip = rw.tip || '—';
 
   // Smooth 1s ticking & lane-override alignment
   if (rw.state === 'OPEN' && w) {
     const winSec = Math.max(18, Math.min(38, (Number(w.nextCannonArriveInSec) || 24) + 6));
-    badge = `🏃 ROAM / DEEP-WARD (~${winSec}s)`;
+    badge = `🏃 ROAM / DEEP WARD (~${winSec}s)`;
   } else if (rw.state === 'SHORT' && w) {
     const nextSec = Math.max(0, Math.round(Number(w.nextLaneInSec) || 0));
-    badge = `👁️ KURZES FENSTER (~${nextSec}s)`;
+    badge = `👁️ SHORT WINDOW (~${nextSec}s)`;
   } else if (rw.state === 'RETURN' && w) {
     const nextSec = Math.max(0, Math.round(Number(w.nextLaneInSec) || 0));
-    badge = `↩️ ZURÜCK IN ${nextSec}s`;
+    badge = `↩️ RETURN IN ${nextSec}s`;
     tip = String(tip).replace(/in \d+s/, `in ${nextSec}s`);
   }
 
@@ -622,7 +622,7 @@ function renderMacroCoachPanel(state, elapsedSec = 0) {
     const now = Date.now();
     const alerts = Array.isArray(spikes.alerts) ? spikes.alerts : [];
     if (alerts.length === 0) {
-      spikesBox.innerHTML = '<div class="ss-spike-empty">Keine kritischen Gegner-Spikes (Lv.6 / Core-Items / Zhonya\'s / Anti-Heal) erkannt.</div>';
+      spikesBox.innerHTML = '<div class="ss-spike-empty">No critical enemy spikes (Lv.6 / Core Items / Zhonya\'s / Anti-Heal) detected.</div>';
     } else {
       spikesBox.innerHTML = alerts
         .map((a) => {
@@ -633,7 +633,7 @@ function renderMacroCoachPanel(state, elapsedSec = 0) {
           const firstSeen = key ? (seenSpikeKeys.get(key) || now) : now;
           const isFresh = now - firstSeen < 45000;
           const sev = a.severity || 'info';
-          const freshTag = isFresh ? '<span class="ss-spike-new">NEU</span>' : '';
+          const freshTag = isFresh ? '<span class="ss-spike-new">NEW</span>' : '';
           return `<span class="ss-spike-chip ${sev}${isFresh ? ' fresh' : ''}">${freshTag}${escapeHtmlText(a.label)}</span>`;
         })
         .join('');
@@ -675,24 +675,24 @@ function renderJungleGankBox(state, elapsedSec = 0) {
   if (clearBtn) clearBtn.classList.toggle('hidden', !activeSide);
 
   let severity = jg.severity || 'info';
-  let badge = jg.badge || '🌲 JGL GANK-TIMER';
+  let badge = jg.badge || '🌲 JGL GANK TIMER';
   let title = jg.title || '—';
   let detail = jg.detail || '—';
 
   const liveCd = Math.max(0, Math.ceil((Number(jg.countdownSec) || 0) - elapsedSec));
   if (jg.state === 'DEAD_SAFE') {
-    badge = `🟢 JGL TOT — SAFE (~${fmtMMSS(liveCd)})`;
+    badge = `🟢 JGL DEAD — SAFE (~${fmtMMSS(liveCd)})`;
   } else if (jg.state === 'WARD_NOW') {
-    badge = `🟡 JETZT WARDEN — Gank in ~${fmtMMSS(liveCd)}`;
+    badge = `🟡 WARD NOW — Gank in ~${fmtMMSS(liveCd)}`;
   } else if (jg.state === 'GANK_DANGER_1') {
-    badge = `🚨 GANK-GEFAHR #1 (${fmtMMSS(liveCd)})`;
+    badge = `🚨 GANK DANGER #1 (${fmtMMSS(liveCd)})`;
   } else if (jg.state === 'RESET_WINDOW') {
-    badge = `🔵 RESET / 2. CLEAR (~${fmtMMSS(liveCd)})`;
+    badge = `🔵 RESET / 2ND CLEAR (~${fmtMMSS(liveCd)})`;
   } else if (jg.state === 'GANK_DANGER_2') {
-    badge = `🟡 2. GANK-WELLE (${fmtMMSS(liveCd)})`;
+    badge = `🟡 2ND GANK WAVE (${fmtMMSS(liveCd)})`;
   } else if (jg.state === 'PRE_CLEAR') {
     const liveWard = Math.max(0, Math.ceil((Number(jg.wardInSec) || 0) - elapsedSec));
-    title = `Ward in ${fmtMMSS(liveWard)} • 1. Gank-Fenster ab ~${fmtMMSS((Number(state.gameTime) || 0) + elapsedSec + liveCd)}`;
+    title = `Ward in ${fmtMMSS(liveWard)} • 1st gank window from ~${fmtMMSS((Number(state.gameTime) || 0) + elapsedSec + liveCd)}`;
   }
 
   // Optional 1-click sighting override
@@ -708,19 +708,19 @@ function renderJungleGankBox(state, elapsedSec = 0) {
 
     if (isOpposite) {
       severity = 'safe';
-      badge = `🟢 SAFE (~${remSec}s) — ${jg.championName} ${side} gesehen!`;
-      title = 'Gegner-Jungler auf der anderen Map-Seite';
-      detail = 'Du kannst auf deiner Lane gefahrlos Druck machen, traden oder tief warden!';
+      badge = `🟢 SAFE (~${remSec}s) — ${jg.championName} spotted ${side}!`;
+      title = 'Enemy jungler on the opposite side of the map';
+      detail = 'Safe to pressure lane, trade, or drop deep vision!';
     } else if (isSame) {
       severity = 'danger';
-      badge = `🚨 ACHTUNG (${remSec}s) — ${jg.championName} ${side}!`;
-      title = `Gegner-Jungler direkt auf deiner Seite (${side})`;
-      detail = 'Sofort zurückfallen, Bush/Flanke prüfen & nicht all-in gehen!';
+      badge = `🚨 WARNING (${remSec}s) — ${jg.championName} ${side}!`;
+      title = `Enemy jungler on your side (${side})`;
+      detail = 'Back off immediately, check bushes/flanks & hold your all-in!';
     } else {
       severity = 'info';
-      badge = `👁️ ${jg.championName} ${side} gesehen (${remSec}s)`;
-      title = `Vor Kurzem ${side} gesichtet`;
-      detail = 'River-Übergänge & nächstes Camp im Blick behalten.';
+      badge = `👁️ ${jg.championName} spotted ${side} (${remSec}s)`;
+      title = `Recently spotted ${side}`;
+      detail = 'Keep an eye on river transitions & next camp.';
     }
   }
 
@@ -765,21 +765,21 @@ function renderInGame(state) {
 
   // Personal & Ward status
   const ap = state.activePlayer || {};
-  document.getElementById('ssMeTitle').textContent = `${ap.championName || 'DU'} • LIVE & WARDS`;
+  document.getElementById('ssMeTitle').textContent = `${ap.championName || 'YOU'} • LIVE & WARDS`;
   document.getElementById('ssMeKda').textContent = `${ap.kills || 0}/${ap.deaths || 0}/${ap.assists || 0}`;
   document.getElementById('ssMeKdaRatio').textContent = `${ap.kdaRatio ?? '0.00'} KDA`;
   document.getElementById('ssMeGold').textContent = `${Math.floor(ap.currentGold || 0)}g`;
-  document.getElementById('ssMeGoldHint').textContent = ap.currentGold >= 75 ? 'Reicht für Control Ward!' : '75g = Control Ward';
+  document.getElementById('ssMeGoldHint').textContent = ap.currentGold >= 75 ? 'Enough for a Control Ward!' : '75g = Control Ward';
   document.getElementById('ssMeVision').textContent = `${ap.wardScore ?? 0}`;
   document.getElementById('ssMeCs').textContent = `${ap.creepScore || 0} CS (${ap.csPerMin || 0}/m)`;
 
   const cwPill = document.getElementById('ssControlWardPill');
   if (cwPill) {
     if (ap.hasControlWard) {
-      cwPill.textContent = '🩷 Control Ward: JA';
+      cwPill.textContent = '🩷 Control Ward: YES';
       cwPill.className = 'ss-cw-pill yes';
     } else {
-      cwPill.textContent = '🩷 Control Ward: NEIN';
+      cwPill.textContent = '🩷 Control Ward: NO';
       cwPill.className = 'ss-cw-pill no';
     }
   }
@@ -791,10 +791,10 @@ function renderInGame(state) {
     if (sp) {
       stackBox.classList.remove('hidden');
       document.getElementById('ssStackTitle').textContent = `${sp.champion?.name || ''} • ${sp.currentStacks} ${sp.champion?.unit || 'Stacks'}`;
-      document.getElementById('ssStackRate').textContent = `${sp.stacksPerMin}/m (Ziel ${sp.targetAtNow})`;
+      document.getElementById('ssStackRate').textContent = `${sp.stacksPerMin}/m (Target ${sp.targetAtNow})`;
       document.getElementById('ssStackFill').style.width = `${Math.min(100, Math.max(4, sp.pacePct || 0))}%`;
       const sign = sp.delta >= 0 ? '+' : '';
-      document.getElementById('ssStackSub').textContent = `${sign}${sp.delta} vs Ziel-Pace${sp.nextMilestone ? ` • ${sp.nextMilestone} @~${sp.etaMinute ?? '?'}m` : ''}`;
+      document.getElementById('ssStackSub').textContent = `${sign}${sp.delta} vs Target Pace${sp.nextMilestone ? ` • ${sp.nextMilestone} @~${sp.etaMinute ?? '?'}m` : ''}`;
     } else {
       stackBox.classList.add('hidden');
     }
@@ -828,7 +828,7 @@ function renderBuildAdvisor(build) {
   if (srcPill) {
     const src = build.buildSource;
     if (src && src.name === 'Custom Set') {
-      srcPill.textContent = `🛠️ Eigenes Set${src.title ? `: ${src.title}` : ''}`;
+      srcPill.textContent = `🛠️ Custom Set${src.title ? `: ${src.title}` : ''}`;
       srcPill.classList.remove('fallback', 'hidden');
     } else if (src && src.name === 'Lolalytics') {
       const parts = [`📊 Lolalytics${src.patch ? ` ${src.patch}` : ''}`];
@@ -837,7 +837,7 @@ function renderBuildAdvisor(build) {
       srcPill.textContent = parts.join(' • ');
       srcPill.classList.remove('fallback', 'hidden');
     } else {
-      srcPill.textContent = '⚙️ Lokal (Fallback)';
+      srcPill.textContent = '⚙️ Local (Fallback)';
       srcPill.classList.add('fallback');
       srcPill.classList.remove('hidden');
     }
@@ -849,7 +849,7 @@ function renderBuildAdvisor(build) {
   const apLabel = document.getElementById('ssEnemyApLabel');
   const adBar = document.getElementById('ssEnemyAdBar');
   const apBar = document.getElementById('ssEnemyApBar');
-  if (adLabel) adLabel.textContent = `Gegner AD: ${threat.adPercent}%`;
+  if (adLabel) adLabel.textContent = `Enemy AD: ${threat.adPercent}%`;
   if (apLabel) apLabel.textContent = `AP: ${threat.apPercent}%`;
   if (adBar) adBar.style.width = `${threat.adPercent}%`;
   if (apBar) apBar.style.width = `${threat.apPercent}%`;
@@ -877,7 +877,7 @@ function renderBuildAdvisor(build) {
           `<div class="ss-owned-slot" title="${escapeHtmlText(item.name)} (${item.cost || 0} G)"><img src="${escapeHtmlText(item.icon)}" alt="${escapeHtmlText(item.name)}" />${countBadge}</div>`
         );
       } else {
-        slots.push(`<div class="ss-owned-slot" title="Leerer Slot ${i + 1}"></div>`);
+        slots.push(`<div class="ss-owned-slot" title="Empty Slot ${i + 1}"></div>`);
       }
     }
     const trinket = build.trinketSlot;
@@ -886,7 +886,7 @@ function renderBuildAdvisor(build) {
         `<div class="ss-owned-slot trinket" title="Trinket: ${escapeHtmlText(trinket.name)}"><img src="${escapeHtmlText(trinket.icon)}" alt="${escapeHtmlText(trinket.name)}" /></div>`
       );
     } else {
-      slots.push('<div class="ss-owned-slot trinket" title="Kein Trinket"></div>');
+      slots.push('<div class="ss-owned-slot trinket" title="No Trinket"></div>');
     }
     ownedContainer.innerHTML = slots.join('');
   }
@@ -909,7 +909,7 @@ function renderBuildAdvisor(build) {
     if (rr && (rr.keystoneName || rr.perkPreview)) {
       runesBox.classList.remove('hidden');
       const wrTxt = rr.winrate !== null && rr.winrate !== undefined ? ` • ${rr.winrate}% WR` : '';
-      document.getElementById('ssBuildRunesTitle').textContent = `⚡ ${rr.keystoneName || 'Runen'} (${rr.summary || 'Lolalytics'}${wrTxt})`;
+      document.getElementById('ssBuildRunesTitle').textContent = `⚡ ${rr.keystoneName || 'Runes'} (${rr.summary || 'Lolalytics'}${wrTxt})`;
       document.getElementById('ssBuildSkillOrder').textContent = build.skillOrder ? `Skill: ${build.skillOrder}` : 'Q > W > E';
       document.getElementById('ssBuildRunesPreview').textContent = rr.perkPreview || '';
     } else {
@@ -924,15 +924,15 @@ function renderBuildAdvisor(build) {
       .map((item, idx) => {
         let goldBadgeHtml = '';
         if (item.canAffordFull) {
-          goldBadgeHtml = `<span class="ss-buy-tag ready">JETZT KAUFBAR (${item.remainingCost} G)</span>`;
+          goldBadgeHtml = `<span class="ss-buy-tag ready">BUY NOW (${item.remainingCost} G)</span>`;
         } else if (item.nextComponentBuy && item.nextComponentBuy.canAfford) {
-          goldBadgeHtml = `<span class="ss-buy-tag comp">Teil-Item: ${escapeHtmlText(item.nextComponentBuy.name)} (${item.nextComponentBuy.cost} G)</span>`;
+          goldBadgeHtml = `<span class="ss-buy-tag comp">Component: ${escapeHtmlText(item.nextComponentBuy.name)} (${item.nextComponentBuy.cost} G)</span>`;
         } else {
-          goldBadgeHtml = `<span class="ss-buy-tag missing">Noch ${item.goldNeeded} G (${item.remainingCost} G)</span>`;
+          goldBadgeHtml = `<span class="ss-buy-tag missing">Need ${item.goldNeeded} G (${item.remainingCost} G)</span>`;
         }
         const ownedCompHint =
           item.ownedComponents && item.ownedComponents.length > 0
-            ? `<div class="ss-rec-comp-owned">✓ Im Inventar: ${escapeHtmlText(item.ownedComponents.join(', '))}</div>`
+            ? `<div class="ss-rec-comp-owned">✓ Owned: ${escapeHtmlText(item.ownedComponents.join(', '))}</div>`
             : '';
         return `
           <div class="ss-rec-card ${idx === 0 ? 'primary-rec' : ''} ${item.canAffordFull ? 'affordable' : ''}">
@@ -962,15 +962,15 @@ async function triggerSecondScreenAiCoach(type, payload, btnEl, resultEl) {
   aiRequestInFlight = true;
   const origText = btnEl.textContent;
   btnEl.disabled = true;
-  btnEl.textContent = '⏳ Analysiere...';
+  btnEl.textContent = '⏳ Analyzing...';
   resultEl.classList.remove('hidden');
-  resultEl.innerHTML = '<div class="ss-ai-card-head"><span>🤖 AI COACH DENKT NACH...</span></div><div class="ss-ai-body" style="color:#94a3b8;">Lade Coaching-Analyse...</div>';
+  resultEl.innerHTML = '<div class="ss-ai-card-head"><span>🤖 AI COACH THINKING...</span></div><div class="ss-ai-body" style="color:#94a3b8;">Loading coaching analysis...</div>';
 
   let res;
   try {
     res = await window.poromac.runAiAnalysis({ type, payload });
   } catch (err) {
-    res = { ok: false, error: err?.message || 'Verbindungsfehler zur AI.' };
+    res = { ok: false, error: err?.message || 'AI connection error.' };
   } finally {
     aiRequestInFlight = false;
     btnEl.disabled = false;
@@ -980,10 +980,10 @@ async function triggerSecondScreenAiCoach(type, payload, btnEl, resultEl) {
   if (!res?.ok) {
     resultEl.innerHTML = `
       <div class="ss-ai-card-head">
-        <span>⚠️ AI COACH HINWEIS</span>
-        <button type="button" class="ss-ai-close" title="Ausblenden">✕</button>
+        <span>⚠️ AI COACH NOTICE</span>
+        <button type="button" class="ss-ai-close" title="Hide">✕</button>
       </div>
-      <div class="ss-ai-error">${formatAiMarkdown(res?.error || 'Unbekannter Fehler')}</div>
+      <div class="ss-ai-error">${formatAiMarkdown(res?.error || 'Unknown error')}</div>
     `;
   } else {
     const runeBarHtml = res.aiRunePage
@@ -992,8 +992,8 @@ async function triggerSecondScreenAiCoach(type, payload, btnEl, resultEl) {
           <span style="font-size:11.5px;color:#fde68a;font-weight:700;">⚡ ${formatAiMarkdown(res.aiRunePage.summary || res.aiRunePage.name)}</span>
           ${res.aiRunePage.perkPreview ? `<div class="ss-ai-rune-preview">${formatAiMarkdown(res.aiRunePage.perkPreview)}</div>` : ''}
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <button type="button" class="ss-crb-btn primary ss-ai-import-runes-btn">⚡ AI-Runen in LoL importieren</button>
-            ${res.aiRunePage.spells ? '<button type="button" class="ss-crb-btn secondary ss-ai-import-spells-btn">✨ AI-Spells setzen</button>' : ''}
+            <button type="button" class="ss-crb-btn primary ss-ai-import-runes-btn">⚡ Import AI Runes to LoL</button>
+            ${res.aiRunePage.spells ? '<button type="button" class="ss-crb-btn secondary ss-ai-import-spells-btn">✨ Set AI Spells</button>' : ''}
           </div>
           <div class="ss-ai-import-feedback" style="width:100%;font-size:11px;color:#6ee7b7;display:none;"></div>
         </div>
@@ -1003,7 +1003,7 @@ async function triggerSecondScreenAiCoach(type, payload, btnEl, resultEl) {
     resultEl.innerHTML = `
       <div class="ss-ai-card-head">
         <span>✨ AI COACH (${escapeHtmlText(res.provider)} • ${escapeHtmlText(res.model)})</span>
-        <button type="button" class="ss-ai-close" title="Ausblenden">✕</button>
+        <button type="button" class="ss-ai-close" title="Hide">✕</button>
       </div>
       <div class="ss-ai-body">${formatAiMarkdown(res.text)}</div>
       ${runeBarHtml}
@@ -1018,22 +1018,22 @@ async function triggerSecondScreenAiCoach(type, payload, btnEl, resultEl) {
         fbEl.textContent = msg;
       };
       resultEl.querySelector('.ss-ai-import-runes-btn')?.addEventListener('click', async () => {
-        showFb('⏳ Importiere AI-Runenseite in den League Client...');
+        showFb('⏳ Importing AI rune page into League Client...');
         const imp = await window.poromac.importRunes(res.aiRunePage);
         if (imp?.ok) {
-          showFb(`✅ "${res.aiRunePage.name}" direkt in League of Legends importiert & aktiviert!`);
+          showFb(`✅ "${res.aiRunePage.name}" imported & activated in League of Legends!`);
         } else {
-          showFb(`❌ Import fehlgeschlagen: ${imp?.error || 'League Client nicht bereit'}`, true);
+          showFb(`❌ Import failed: ${imp?.error || 'League Client not ready'}`, true);
         }
       });
       if (res.aiRunePage.spells) {
         resultEl.querySelector('.ss-ai-import-spells-btn')?.addEventListener('click', async () => {
-          showFb('⏳ Setze Summoner Spells...');
+          showFb('⏳ Setting Summoner Spells...');
           const sp = await window.poromac.importSpells(res.aiRunePage.spells);
           if (sp?.ok) {
-            showFb('✅ AI Summoner Spells direkt in der Champ Select gesetzt!');
+            showFb('✅ AI Summoner Spells set in Champ Select!');
           } else {
-            showFb(`❌ Spells konnten nicht gesetzt werden: ${sp?.error || 'Fehler'}`, true);
+            showFb(`❌ Could not set spells: ${sp?.error || 'Error'}`, true);
           }
         });
       }
@@ -1084,9 +1084,9 @@ function renderDraftAdvisor(data) {
   const metaEl = document.getElementById('ssDraftMetaStrip');
   if (metaEl) {
     const pills = [];
-    pills.push(`<span class="ss-draft-pill">Rolle: <strong>${roleNames[effectiveRole] || effectiveRole}</strong></span>`);
-    pills.push(`<span class="ss-draft-pill">Team: ${(draft.allyChamps || []).length ? escapeHtmlText(draft.allyChamps.join(', ')) : 'noch keine Picks'}</span>`);
-    pills.push(`<span class="ss-draft-pill">Gegner: ${(draft.enemyChamps || []).length ? escapeHtmlText(draft.enemyChamps.join(', ')) : 'noch keine Picks'}</span>`);
+    pills.push(`<span class="ss-draft-pill">Role: <strong>${roleNames[effectiveRole] || effectiveRole}</strong></span>`);
+    pills.push(`<span class="ss-draft-pill">Team: ${(draft.allyChamps || []).length ? escapeHtmlText(draft.allyChamps.join(', ')) : 'no picks yet'}</span>`);
+    pills.push(`<span class="ss-draft-pill">Enemy: ${(draft.enemyChamps || []).length ? escapeHtmlText(draft.enemyChamps.join(', ')) : 'no picks yet'}</span>`);
     if ((draft.bannedChamps || []).length) {
       pills.push(`<span class="ss-draft-pill">Bans: ${escapeHtmlText(draft.bannedChamps.slice(0, 6).join(', '))}${draft.bannedChamps.length > 6 ? '…' : ''}</span>`);
     }
@@ -1097,9 +1097,9 @@ function renderDraftAdvisor(data) {
   }
 
   const cSub = document.getElementById('ssDraftCounterSub');
-  if (cSub) cSub.textContent = draft.modeCounter === 'blind' ? 'Sichere Blind-Picks' : `vs ${draft.enemyChamps.length} Gegner-Pick(s)`;
+  if (cSub) cSub.textContent = draft.modeCounter === 'blind' ? 'Safe blind picks' : `vs ${draft.enemyChamps.length} enemy pick(s)`;
   const sSub = document.getElementById('ssDraftSynergySub');
-  if (sSub) sSub.textContent = draft.modeSynergy === 'blind' ? 'Flexible Team-Picks' : `mit ${draft.allyChamps.length} Ally-Pick(s)`;
+  if (sSub) sSub.textContent = draft.modeSynergy === 'blind' ? 'Flexible team picks' : `with ${draft.allyChamps.length} ally pick(s)`;
 
   const cList = document.getElementById('ssDraftCountersList');
   if (cList) cList.innerHTML = (draft.topCounters || []).map((it, i) => renderDraftCard(it, i)).join('');
@@ -1110,7 +1110,7 @@ function renderDraftAdvisor(data) {
 function updateAutoAiButtonUi() {
   const btn = document.getElementById('ssAutoAiToggle');
   if (!btn) return;
-  btn.textContent = autoChampSelectAi ? '🤖 Auto-AI: AN' : '🤖 Auto-AI: AUS';
+  btn.textContent = autoChampSelectAi ? '🤖 Auto-AI: ON' : '🤖 Auto-AI: OFF';
   btn.classList.toggle('on', autoChampSelectAi);
 }
 
@@ -1141,7 +1141,7 @@ function scheduleAutoChampSelectAi(state) {
         const resultEl = document.getElementById('ssAiChampResult');
         if (resultEl) {
           resultEl.classList.remove('hidden');
-          resultEl.innerHTML = '<div class="ss-ai-card-head"><span>🤖 AUTO-AI BEREIT</span></div><div class="ss-ai-body" style="color:#94a3b8;">Trage unter <b>⚙️ Einstellungen</b> einen Gemini-/OpenAI-Key oder lokales Ollama ein — dann analysiert PoroMac jede Champ Select automatisch.</div>';
+          resultEl.innerHTML = '<div class="ss-ai-card-head"><span>🤖 AUTO-AI READY</span></div><div class="ss-ai-body" style="color:#94a3b8;">Add a Gemini/OpenAI API key or local Ollama under <b>⚙️ Settings</b> — PoroMac will then analyze every Champ Select automatically.</div>';
         }
         lastAutoAiSig = draftSig;
         return;
@@ -1183,10 +1183,10 @@ function renderChampSelect(state) {
         ? ` • 📊 Lolalytics${bp.patch ? ` ${bp.patch}` : ''}${bp.runeWinrate ? ` (${bp.runeWinrate}% WR)` : ''}`
         : '';
       document.getElementById('ssCrbTitle').textContent = `⚡ ${bp.championName} • ${bp.keystoneName} (${bp.summary})${srcSuffix}`;
-      document.getElementById('ssCrbMeta').textContent = `Skill-Order: ${bp.skillOrder} • Spells: ${(bp.spellNames || []).join(' + ')}${bp.perkPreview ? ` • ${bp.perkPreview}` : bp.tips ? ` • ${bp.tips}` : ''}`;
+      document.getElementById('ssCrbMeta').textContent = `Skill Order: ${bp.skillOrder} • Spells: ${(bp.spellNames || []).join(' + ')}${bp.perkPreview ? ` • ${bp.perkPreview}` : bp.tips ? ` • ${bp.tips}` : ''}`;
       const tags = [];
       if (bp.source === 'Lolalytics') {
-        tags.push(`<span class="ss-crb-tag tip">📊 Live-Meta${bp.tier ? ` • Tier ${escapeHtmlText(bp.tier)}` : ''}${bp.winrate ? ` • ${bp.winrate}% WR` : ''}</span>`);
+        tags.push(`<span class="ss-crb-tag tip">📊 Live Meta${bp.tier ? ` • Tier ${escapeHtmlText(bp.tier)}` : ''}${bp.winrate ? ` • ${bp.winrate}% WR` : ''}</span>`);
       }
       const bans = state.counterAdvice?.suggestedBans || bp.bans || [];
       if (bans.length) tags.push(`<span class="ss-crb-tag">🚫 Bans: ${escapeHtmlText(bans.slice(0, 3).join(', '))}</span>`);
@@ -1242,7 +1242,7 @@ function renderChampSelect(state) {
     const names = state.enemyTeamChamps || [];
     enemyEl.innerHTML = names.length
       ? names.map((n) => `<div class="ss-cs-row"><div class="ss-cs-name">⚔️ ${escapeHtmlText(n)}</div></div>`).join('')
-      : '<div style="color:#94a3b8;font-size:13px;">Warte auf gegnerische Picks...</div>';
+      : '<div style="color:#94a3b8;font-size:13px;">Waiting for enemy picks...</div>';
   }
 
   const bansEl = document.getElementById('ssCsBansRow');
@@ -1266,21 +1266,21 @@ function renderWaiting(state) {
   document.getElementById('ssViewInGame').classList.add('hidden');
   document.getElementById('ssViewWaiting').classList.remove('hidden');
   document.getElementById('ssWardBanner').classList.add('hidden');
-  document.getElementById('ssPhasePill').textContent = state?.connected ? (state.phase || 'LOBBY') : 'BEREIT';
+  document.getElementById('ssPhasePill').textContent = state?.connected ? (state.phase || 'LOBBY') : 'READY';
   const titleEl = document.getElementById('ssWaitTitle');
   const subEl = document.getElementById('ssWaitSub');
   if (state?.connected) {
-    if (titleEl) titleEl.textContent = `League Client erkannt (${state.summoner || 'Verbunden'})`;
-    if (subEl) subEl.textContent = `Aktuelle Phase: ${state.phase || 'Lobby'}. Sobald du in die Champion-Auswahl gehst, erscheinen hier automatisch Scouting, Draft Advisor, Runen-Import & AI Coach — und im Match schaltet alles direkt auf Summoner-Timer, Macro Coach & Build Advisor um.`;
+    if (titleEl) titleEl.textContent = `League Client detected (${state.summoner || 'Connected'})`;
+    if (subEl) subEl.textContent = `Current phase: ${state.phase || 'Lobby'}. Once you enter Champion Select, scouting, Draft Advisor, rune import & AI Coach will appear here — and in-game it switches to summoner timers, Macro Coach & Build Advisor.`;
   } else {
-    if (titleEl) titleEl.textContent = '2. Bildschirm Live Companion bereit';
-    if (subEl) subEl.textContent = 'Starte League of Legends — sobald du in die Lobby, Champ Select oder ins Match gehst, schaltet dieses Dashboard automatisch um.';
+    if (titleEl) titleEl.textContent = '2nd Screen Live Companion Ready';
+    if (subEl) subEl.textContent = 'Launch League of Legends — once you enter a lobby, Champ Select, or a match, this dashboard switches automatically.';
   }
   const meta = document.getElementById('ssWaitMeta');
   if (meta) {
     meta.textContent = state?.connected
-      ? `Verbunden mit League Client (${state.summoner || state.phase || 'Lobby'})`
-      : 'Warte auf League Client / Live-Match...';
+      ? `Connected to League Client (${state.summoner || state.phase || 'Lobby'})`
+      : 'Waiting for League Client / Live Match...';
   }
 }
 
@@ -1322,8 +1322,8 @@ window.poromac.onSummonerTimersSync((timers) => {
 });
 
 window.poromac.onEnemySpellPingDetected((ping) => {
-  const copySuffix = ping.copiedCallout ? ` • 📋 Kopiert: ${ping.copiedCallout}` : '';
-  lastPingText = `👁 TAB-Klick erkannt: ${ping.championName} ${ping.spellName} (${ping.effectiveCdSec}s CD)${copySuffix}`;
+  const copySuffix = ping.copiedCallout ? ` • 📋 Copied: ${ping.copiedCallout}` : '';
+  lastPingText = `👁 TAB-Click detected: ${ping.championName} ${ping.spellName} (${ping.effectiveCdSec}s CD)${copySuffix}`;
   lastPingUntil = Date.now() + 9000;
   const pingBox = document.getElementById('ssLastPingBox');
   if (pingBox) {
@@ -1335,7 +1335,7 @@ window.poromac.onEnemySpellPingDetected((ping) => {
 function updateAutoCopyButtonUi() {
   const btn = document.getElementById('ssAutoCopyToggle');
   if (!btn) return;
-  btn.textContent = autoCopyEnabled ? '📋 Auto-Copy: AN' : '📋 Auto-Copy: AUS';
+  btn.textContent = autoCopyEnabled ? '📋 Auto-Copy: ON' : '📋 Auto-Copy: OFF';
   btn.classList.toggle('on', autoCopyEnabled);
 }
 
@@ -1343,7 +1343,7 @@ window.poromac.onSettingsUpdated((settings) => {
   if (typeof settings?.wardBaseSound === 'boolean') {
     soundEnabled = settings.wardBaseSound;
     const btn = document.getElementById('ssSoundToggle');
-    if (btn) btn.textContent = soundEnabled ? '🔔 Sound: AN' : '🔕 Sound: AUS';
+    if (btn) btn.textContent = soundEnabled ? '🔔 Sound: ON' : '🔕 Sound: OFF';
   }
   if (typeof settings?.autoCopySpellCallout === 'boolean') {
     autoCopyEnabled = settings.autoCopySpellCallout;
@@ -1368,7 +1368,7 @@ document.getElementById('ssTabOcrBtn')?.addEventListener('click', () => {
 
 document.getElementById('ssSoundToggle')?.addEventListener('click', () => {
   soundEnabled = !soundEnabled;
-  document.getElementById('ssSoundToggle').textContent = soundEnabled ? '🔔 Sound: AN' : '🔕 Sound: AUS';
+  document.getElementById('ssSoundToggle').textContent = soundEnabled ? '🔔 Sound: ON' : '🔕 Sound: OFF';
   window.poromac.saveSettings({ wardBaseSound: soundEnabled });
 });
 
@@ -1419,7 +1419,7 @@ document.getElementById('ssBtnImportRunes')?.addEventListener('click', async () 
   if (!currentChampSelectPreset?.runePage) return;
   const res = await window.poromac.importRunes?.(currentChampSelectPreset.runePage);
   if (fb) {
-    fb.textContent = res?.ok ? '✅ Runen importiert!' : `⚠️ ${res?.error || 'Fehler'}`;
+    fb.textContent = res?.ok ? '✅ Runes imported!' : `⚠️ ${res?.error || 'Error'}`;
     fb.style.color = res?.ok ? '#6ee7b7' : '#f87171';
     fb.classList.remove('hidden');
     clearTimeout(fb._t);
@@ -1433,7 +1433,7 @@ document.getElementById('ssBtnImportSpells')?.addEventListener('click', async ()
   const [spell1Id, spell2Id] = currentChampSelectPreset.spells;
   const res = await window.poromac.importSpells?.({ spell1Id, spell2Id });
   if (fb) {
-    fb.textContent = res?.ok ? '✅ Spells gesetzt!' : `⚠️ ${res?.error || 'Fehler'}`;
+    fb.textContent = res?.ok ? '✅ Spells set!' : `⚠️ ${res?.error || 'Error'}`;
     fb.style.color = res?.ok ? '#6ee7b7' : '#f87171';
     fb.classList.remove('hidden');
     clearTimeout(fb._t);
@@ -1512,8 +1512,8 @@ document.getElementById('ssCopySpellsBtn')?.addEventListener('click', async () =
   await window.poromac.copyToClipboard(text);
   const btn = document.getElementById('ssCopySpellsBtn');
   if (btn) {
-    btn.textContent = '✅ Kopiert!';
-    setTimeout(() => { btn.textContent = '📋 Kopieren'; }, 1600);
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => { btn.textContent = '📋 Copy'; }, 1600);
   }
 });
 
@@ -1553,7 +1553,7 @@ window.poromac.getSettings().then((s) => {
   if (typeof s?.wardBaseSound === 'boolean') {
     soundEnabled = s.wardBaseSound;
     const btn = document.getElementById('ssSoundToggle');
-    if (btn) btn.textContent = soundEnabled ? '🔔 Sound: AN' : '🔕 Sound: AUS';
+    if (btn) btn.textContent = soundEnabled ? '🔔 Sound: ON' : '🔕 Sound: OFF';
   }
   if (typeof s?.autoCopySpellCallout === 'boolean') {
     autoCopyEnabled = s.autoCopySpellCallout;
@@ -1575,6 +1575,6 @@ window.poromac.getSettings().then((s) => {
 window.poromac.getDisplaysInfo().then((info) => {
   const meta = document.getElementById('ssWaitMeta');
   if (meta && info?.count >= 2 && !latestState?.connected) {
-    meta.textContent = `${info.count} Monitore erkannt • Dashboard auf 2. Bildschirm aktiv`;
+    meta.textContent = `${info.count} monitors detected • 2nd-screen dashboard active`;
   }
 }).catch(() => {});

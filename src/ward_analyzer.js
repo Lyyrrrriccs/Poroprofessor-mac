@@ -24,7 +24,7 @@ const WARD_TYPE_META = {
   YELLOW_TRINKET: { label: 'Stealth Ward (Trinket)', short: 'Trinket', icon: '🟡' },
   SIGHT_WARD: { label: 'Support Ward (Stealth)', short: 'Support Ward', icon: '🟢' },
   CONTROL_WARD: { label: 'Control Ward (Pink)', short: 'Control Ward', icon: '🩷' },
-  BLUE_TRINKET: { label: 'Farsight Ward (Blau)', short: 'Farsight', icon: '🔵' }
+  BLUE_TRINKET: { label: 'Farsight Alteration (Blue)', short: 'Farsight', icon: '🔵' }
 };
 
 /**
@@ -35,7 +35,7 @@ const WARD_SPOTS = [
   // River & Objective Pits
   {
     id: 'bot_river_bush',
-    name: 'Bot River-Busch',
+    name: 'Bot River Brush',
     x: 10580,
     y: 4450,
     zone: 'Bot River',
@@ -44,7 +44,7 @@ const WARD_SPOTS = [
     phases: ['early', 'mid'],
     controlFriendly: true,
     objective: 'DRAGON',
-    tip: 'Standard Bot-Gank- & Drake-Vision. Deckt River-Zugang früh ab.'
+    tip: 'Standard bot gank & Drake vision. Covers the river entrance early.'
   },
   {
     id: 'bot_tri_brush',
@@ -57,11 +57,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid'],
     controlFriendly: true,
     objective: 'DRAGON',
-    tip: 'Perfekt für Control Wards auf Blue-Side (oder Deep-Dive-Check für Red-Side).'
+    tip: 'Ideal for Control Wards on Blue Side (or deep dive check for Red Side).'
   },
   {
     id: 'dragon_pit',
-    name: 'Dragon-Pit Eingang',
+    name: 'Dragon Pit Entrance',
     x: 9850,
     y: 4450,
     zone: 'Dragon Pit',
@@ -70,11 +70,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: true,
     objective: 'DRAGON',
-    tip: 'Zeigt Dragon-Starts und gegnerische Setups direkt im Pit.'
+    tip: 'Spots Dragon starts and enemy setups directly inside the pit.'
   },
   {
     id: 'bot_pixel_bush',
-    name: 'Bot Pixel-Busch',
+    name: 'Bot Pixel Brush',
     x: 8450,
     y: 6250,
     zone: 'River',
@@ -83,11 +83,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid'],
     controlFriendly: true,
     objective: 'DRAGON',
-    tip: 'Starker Pixel-Busch gegen Mid-Roams, Jungle-Pathing und Drake-Rotationen.'
+    tip: 'High-value pixel brush against mid roams, jungle pathing, and Drake rotations.'
   },
   {
     id: 'bot_lane_bush',
-    name: 'Bot Lane-Busch',
+    name: 'Bot Lane Brush',
     x: 12950,
     y: 2750,
     zone: 'Bot Lane',
@@ -96,11 +96,11 @@ const WARD_SPOTS = [
     phases: ['early'],
     controlFriendly: false,
     objective: null,
-    tip: 'Nützlich gegen Lane-Ganks oder Engage-Supports im Busch.'
+    tip: 'Useful against lane ganks or engage supports camping brush.'
   },
   {
     id: 'top_river_bush',
-    name: 'Top River-Busch',
+    name: 'Top River Brush',
     x: 4350,
     y: 10550,
     zone: 'Top River',
@@ -109,7 +109,7 @@ const WARD_SPOTS = [
     phases: ['early', 'mid'],
     controlFriendly: true,
     objective: 'BARON',
-    tip: 'Deckt Top-Ganks, Voidgrubs/Herald und Baron-Annäherungen ab.'
+    tip: 'Covers top ganks, Voidgrubs/Herald, and Baron approaches.'
   },
   {
     id: 'top_tri_brush',
@@ -122,11 +122,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid'],
     controlFriendly: true,
     objective: 'BARON',
-    tip: 'Schlüsselsport für Top-Control-Wards und Schutz vor Tower-Dives.'
+    tip: 'Key spot for top Control Wards and spotting tower dives.'
   },
   {
     id: 'baron_pit',
-    name: 'Baron/Herald-Pit Eingang',
+    name: 'Baron/Herald Pit Entrance',
     x: 5050,
     y: 10450,
     zone: 'Baron Pit',
@@ -135,11 +135,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: true,
     objective: 'BARON',
-    tip: 'Essentiell vor Voidgrubs, Herald und Baron Nashor.'
+    tip: 'Essential ahead of Voidgrubs, Herald, and Baron Nashor.'
   },
   {
     id: 'top_pixel_bush',
-    name: 'Top Pixel-Busch',
+    name: 'Top Pixel Brush',
     x: 6500,
     y: 8650,
     zone: 'River',
@@ -148,11 +148,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: true,
     objective: 'BARON',
-    tip: 'Hochwertiger Pixel-Busch für Jungle-Tracking und River-Kontrolle.'
+    tip: 'High-value pixel brush for jungle tracking and river control.'
   },
   {
     id: 'top_lane_bush',
-    name: 'Top Lane-Busch',
+    name: 'Top Lane Brush',
     x: 2050,
     y: 12250,
     zone: 'Top Lane',
@@ -161,12 +161,12 @@ const WARD_SPOTS = [
     phases: ['early'],
     controlFriendly: false,
     objective: null,
-    tip: 'Hilft gegen Lane-Ganks und Busch-Tricks im Top-Matchup.'
+    tip: 'Helps spot lane ganks and brush cheese in the top matchup.'
   },
   // Mid River / Banana Bushes
   {
     id: 'mid_top_river_bush',
-    name: 'Mid Top River-Busch',
+    name: 'Mid Top River Brush',
     x: 6200,
     y: 8150,
     zone: 'Mid River',
@@ -175,11 +175,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: true,
     objective: 'BARON',
-    tip: 'Sichert Mid gegen Top-Side-Ganks und zeigt Baron-Rotationen früh.'
+    tip: 'Protects mid from topside ganks and catches Baron rotations early.'
   },
   {
     id: 'mid_bot_river_bush',
-    name: 'Mid Bot River-Busch',
+    name: 'Mid Bot River Brush',
     x: 8650,
     y: 6750,
     zone: 'Mid River',
@@ -188,11 +188,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: true,
     objective: 'DRAGON',
-    tip: 'Deckt Mid-Ganks aus dem Bot-River und Drake-Wege zuverlässig ab.'
+    tip: 'Reliably covers mid ganks from bot river and Drake paths.'
   },
   {
     id: 'mid_center',
-    name: 'Mid Lane Zentrum',
+    name: 'Mid Lane Center',
     x: 7450,
     y: 7450,
     zone: 'Mid Lane',
@@ -201,12 +201,12 @@ const WARD_SPOTS = [
     phases: ['mid', 'late'],
     controlFriendly: false,
     objective: null,
-    tip: 'Zeigt Wave-Push & Rotation des gegnerischen Midlaners.'
+    tip: 'Shows wave push & which side the enemy mid laner rotates toward.'
   },
   // Blue-Side Jungle Spots
   {
     id: 'blue_raptor_entrance',
-    name: 'Blue Raptor-Eingang',
+    name: 'Blue Raptor Entrance',
     x: 7050,
     y: 5400,
     zone: 'Blue Jungle',
@@ -215,11 +215,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: false,
     objective: 'DRAGON',
-    tip: 'Top-Spot für Deep-Vision: zeigt Jungler bei Raptors, Red und Mid-Ganks.'
+    tip: 'Top-tier deep vision: spots the jungler at Raptors, Red, and mid ganks.'
   },
   {
     id: 'blue_mid_raptor_bush',
-    name: 'Blue Mid/Raptor-Busch',
+    name: 'Blue Mid/Raptor Brush',
     x: 6550,
     y: 4700,
     zone: 'Blue Jungle',
@@ -228,11 +228,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: true,
     objective: 'DRAGON',
-    tip: 'Sicherer Control-Ward-Busch zwischen Mid und Blue-Red-Buff.'
+    tip: 'Safe Control Ward brush between mid and Blue-side Red Buff.'
   },
   {
     id: 'blue_red_bush',
-    name: 'Blue Red/Krugs-Busch',
+    name: 'Blue Red/Krugs Brush',
     x: 7800,
     y: 4000,
     zone: 'Blue Jungle',
@@ -241,11 +241,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: true,
     objective: 'DRAGON',
-    tip: 'Deckt den Zugang zum Red-Buff und Flanken vor Dragon-Fights ab.'
+    tip: 'Covers Red Buff access and flanks before Dragon fights.'
   },
   {
     id: 'blue_gromp_crossroad',
-    name: 'Blue-Buff / Gromp Kreuzung',
+    name: 'Blue Buff / Gromp Crossroads',
     x: 3800,
     y: 7900,
     zone: 'Blue Jungle',
@@ -254,11 +254,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: false,
     objective: 'BARON',
-    tip: 'Zeigt Invades und Top-Side-Jungler-Rotationen extrem früh.'
+    tip: 'Spots invades and topside jungler rotations very early.'
   },
   {
     id: 'blue_wolves_crossroad',
-    name: 'Blue Wolves Kreuzung',
+    name: 'Blue Wolves Crossroads',
     x: 4350,
     y: 6450,
     zone: 'Blue Jungle',
@@ -267,38 +267,38 @@ const WARD_SPOTS = [
     phases: ['mid', 'late'],
     controlFriendly: false,
     objective: null,
-    tip: 'Wichtige Defensiv-/Invade-Kreuzung im Blue-Side Top-Jungle.'
+    tip: 'Important defensive/invade crossroads in Blue-side top jungle.'
   },
   {
     id: 'blue_dragon_ramp',
-    name: 'Blue Dragon-Ramp',
+    name: 'Blue Dragon Ramp',
     x: 9450,
     y: 5550,
-    zone: 'Dragon Zugang (Blue)',
+    zone: 'Dragon Approach (Blue)',
     teamSide: 'BLUE',
     roles: ['UTILITY', 'JUNGLE', 'MIDDLE', 'BOTTOM'],
     phases: ['mid', 'late'],
     controlFriendly: true,
     objective: 'DRAGON',
-    tip: 'Kontrolliert den kurzen Weg zwischen Mid/Blue-Jungle und Dragon Pit.'
+    tip: 'Controls the short path between mid/Blue jungle and Dragon Pit.'
   },
   {
     id: 'blue_baron_ramp',
-    name: 'Blue Baron-Ramp',
+    name: 'Blue Baron Ramp',
     x: 3950,
     y: 9750,
-    zone: 'Baron Zugang (Blue)',
+    zone: 'Baron Approach (Blue)',
     teamSide: 'BLUE',
     roles: ['UTILITY', 'JUNGLE', 'TOP', 'MIDDLE'],
     phases: ['mid', 'late'],
     controlFriendly: true,
     objective: 'BARON',
-    tip: 'Schützt vor Flanken & Pick-Fallen beim Blue-Side-Zugang zum Baron.'
+    tip: 'Prevents flanks & pick traps at the Blue-side entrance to Baron.'
   },
   // Red-Side Jungle Spots
   {
     id: 'red_raptor_entrance',
-    name: 'Red Raptor-Eingang',
+    name: 'Red Raptor Entrance',
     x: 7850,
     y: 9550,
     zone: 'Red Jungle',
@@ -307,11 +307,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: false,
     objective: 'BARON',
-    tip: 'Starke Mid-/Jungle-Vision: fängt gegnerische Raptors & Top-Pathing ab.'
+    tip: 'Strong mid/jungle vision: tracks enemy Raptors & topside pathing.'
   },
   {
     id: 'red_mid_raptor_bush',
-    name: 'Red Mid/Raptor-Busch',
+    name: 'Red Mid/Raptor Brush',
     x: 8350,
     y: 10200,
     zone: 'Red Jungle',
@@ -320,11 +320,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: true,
     objective: 'BARON',
-    tip: 'Defensiver Control-Ward-Busch zum Absichern des Red-Side Mid-Übergangs.'
+    tip: 'Defensive Control Ward brush securing Red-side mid transition.'
   },
   {
     id: 'red_red_bush',
-    name: 'Red Red/Krugs-Busch',
+    name: 'Red Red/Krugs Brush',
     x: 7100,
     y: 10950,
     zone: 'Red Jungle',
@@ -333,11 +333,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: true,
     objective: 'BARON',
-    tip: 'Deckt Red-Buff und Baron-Flanken aus dem Red-Jungle zuverlässig ab.'
+    tip: 'Reliably covers Red Buff and Baron flanks from Red jungle.'
   },
   {
     id: 'red_gromp_crossroad',
-    name: 'Red Blue-Buff / Gromp Kreuzung',
+    name: 'Red Blue-Buff / Gromp Crossroads',
     x: 11050,
     y: 7050,
     zone: 'Red Jungle',
@@ -346,11 +346,11 @@ const WARD_SPOTS = [
     phases: ['early', 'mid', 'late'],
     controlFriendly: false,
     objective: 'DRAGON',
-    tip: 'Deep-Vision für Blue-Side-Bot/Supp: trackt den gegnerischen Jungler früh.'
+    tip: 'Deep vision for Blue-side bot/supp: tracks the enemy jungler early.'
   },
   {
     id: 'red_wolves_crossroad',
-    name: 'Red Wolves Kreuzung',
+    name: 'Red Wolves Crossroads',
     x: 10550,
     y: 8550,
     zone: 'Red Jungle',
@@ -359,33 +359,33 @@ const WARD_SPOTS = [
     phases: ['mid', 'late'],
     controlFriendly: false,
     objective: null,
-    tip: 'Deckt Rotationen zwischen Mid, Red-Blue-Buff und Bot-Side ab.'
+    tip: 'Covers rotations between mid, Red-side Blue Buff, and botside.'
   },
   {
     id: 'red_dragon_ramp',
-    name: 'Red Dragon-Ramp',
+    name: 'Red Dragon Ramp',
     x: 10950,
     y: 5150,
-    zone: 'Dragon Zugang (Red)',
+    zone: 'Dragon Approach (Red)',
     teamSide: 'RED',
     roles: ['UTILITY', 'JUNGLE', 'MIDDLE', 'BOTTOM'],
     phases: ['mid', 'late'],
     controlFriendly: true,
     objective: 'DRAGON',
-    tip: 'Sichert den Red-Side-Aufgang zum Dragon Pit gegen Picks & Steals.'
+    tip: 'Secures the Red-side ramp to Dragon Pit against picks & steals.'
   },
   {
     id: 'red_baron_ramp',
-    name: 'Red Baron-Ramp',
+    name: 'Red Baron Ramp',
     x: 5450,
     y: 9350,
-    zone: 'Baron Zugang (Red)',
+    zone: 'Baron Approach (Red)',
     teamSide: 'RED',
     roles: ['UTILITY', 'JUNGLE', 'TOP', 'MIDDLE'],
     phases: ['mid', 'late'],
     controlFriendly: true,
     objective: 'BARON',
-    tip: 'Zentrale Baron-Ramp-Vision für Mid-/Late-Game-Fights.'
+    tip: 'Core Baron ramp vision for mid/late game fights.'
   }
 ];
 
@@ -449,9 +449,9 @@ function resolveZoneName(pos, myTeamId, nearestSpot) {
     return nearestSpot.spot.name;
   }
   const ownFountain = getFountain(myTeamId);
-  if (dist(pos, ownFountain) < 3400) return 'Eigene Base';
+  if (dist(pos, ownFountain) < 3400) return 'Own Base';
   const enemyFountain = getFountain(Number(myTeamId) === 200 ? 100 : 200);
-  if (dist(pos, enemyFountain) < 3400) return 'Gegner-Base';
+  if (dist(pos, enemyFountain) < 3400) return 'Enemy Base';
 
   const { x, y } = pos;
   // River diagonal runs approximately x + y ≈ 15000
@@ -469,7 +469,7 @@ function resolveZoneName(pos, myTeamId, nearestSpot) {
 
   const isBlueSide = x + y < MAP_MAX;
   const ownIsBlue = Number(myTeamId) !== 200;
-  return isBlueSide === ownIsBlue ? 'Eigener Jungle' : 'Gegner-Jungle';
+  return isBlueSide === ownIsBlue ? 'Own Jungle' : 'Enemy Jungle';
 }
 
 function findNearestSpots(pos, filterFn = null) {
@@ -861,57 +861,57 @@ function analyzeMatchWards({
 
     if (nearGoodSpot) {
       score += 18;
-      positives.push(`Starker Standard-Spot (${nearestSpot.spot.name})`);
-      tags.push('Starker Spot');
+      positives.push(`Strong standard spot (${nearestSpot.spot.name})`);
+      tags.push('Strong Spot');
     } else if (nearestSpot && nearestSpot.dist <= 1350) {
       score += 4;
     } else {
       score -= 10;
-      issues.push('Offener / unüblicher Ward-Spot mit geringerer Sichtlinie');
+      issues.push('Exposed / unusual ward spot with weaker sightlines');
     }
 
     if (wardType === 'CONTROL_WARD' && nearestControlFriendly && nearestControlFriendly.dist <= 750) {
       score += 8;
-      positives.push('Control Ward schwer zu clearen im Busch/Choke');
-      tags.push('Defensiver Pink');
+      positives.push('Control Ward hard to clear in brush/choke');
+      tags.push('Defensive Pink');
     }
 
     if (upcomingObj && dist(pos, upcomingObj.pit) <= 2800) {
       score += 12;
-      positives.push(`Gute Objective-Vision vor ${upcomingObj.label} (${formatMMSS(upcomingObj.timeSec)})`);
-      tags.push(`${upcomingObj.label}-Vision`);
+      positives.push(`Good objective vision before ${upcomingObj.label} (${formatMMSS(upcomingObj.timeSec)})`);
+      tags.push(`${upcomingObj.label} Vision`);
     }
 
     if (nearbyFight) {
       score += 6;
-      positives.push('Vision deckte kurz danach einen Fight ab');
-      tags.push('Fight-Vision');
+      positives.push('Vision covered a fight shortly afterward');
+      tags.push('Fight Vision');
     }
 
     if (inOwnBase) {
       score -= 34;
-      issues.push('Ward in der eigenen Base platziert (im Early/Mid kaum Mehrwert)');
-      tags.push('Base-Ward');
+      issues.push('Ward placed in own base (little value in early/mid game)');
+      tags.push('Base Ward');
     }
     if (duplicateNear) {
       score -= 22;
-      issues.push(`Überlappt mit Ward #${prevWard.index} (${formatMMSS(prevWard.timeSec)}) im selben Bereich`);
-      tags.push('Doppelt/Überlappend');
+      issues.push(`Overlaps with ward #${prevWard.index} (${formatMMSS(prevWard.timeSec)}) in the same area`);
+      tags.push('Overlapping');
     }
     if (upcomingObjectiveMissed) {
       score -= 20;
-      issues.push(`${upcomingObj.label} fiel bei ${formatMMSS(upcomingObj.timeSec)} — zu weit vom Pit entfernt`);
-      tags.push(`${upcomingObj.label} verpasst`);
+      issues.push(`${upcomingObj.label} fell at ${formatMMSS(upcomingObj.timeSec)} — too far from the pit`);
+      tags.push(`${upcomingObj.label} Missed`);
     }
     if (diedShortlyAfter) {
       score -= 24;
-      issues.push('Kurz nach dem Place gestorben (Facecheck-Risiko)');
-      tags.push('Facecheck-Tod');
+      issues.push('Died shortly after warding (facecheck risk)');
+      tags.push('Facecheck Death');
     }
     if (exposedControlWard) {
       score -= 16;
-      issues.push('Control Ward steht zu offen und wird leicht gecleart');
-      tags.push('Offener Pink');
+      issues.push('Control Ward too exposed and easy to clear');
+      tags.push('Exposed Pink');
     }
 
     score = Math.round(clamp(score, 15, 100));
@@ -951,40 +951,40 @@ function analyzeMatchWards({
       betterSpotObj = formatSpot(chosen);
     }
 
-    // Build concrete German reason & tip
+    // Build concrete English reason & tip
     let reason = '';
     let tip = '';
     if (rating === 'optimal') {
-      reason = positives[0] || `Solider Ward-Spot (${zoneName}).`;
+      reason = positives[0] || `Solid ward spot (${zoneName}).`;
       tip = nearGoodSpot
         ? nearestSpot.spot.tip
-        : 'Timing und Position haben gut zum Spielverlauf gepasst.';
+        : 'Timing and placement fit the game state well.';
     } else if (issues.length > 0) {
       reason = issues[0];
       if (betterSpotObj) {
         if (upcomingObjectiveMissed) {
-          tip = `60–90 Sek. vor ${upcomingObj.label} lieber an „${betterSpotObj.name}“ warden. ${betterSpotObj.tip}`;
+          tip = `60–90s before ${upcomingObj.label}, prefer warding "${betterSpotObj.name}". ${betterSpotObj.tip}`;
         } else if (duplicateNear) {
-          tip = `Zweite Ward lieber versetzt an „${betterSpotObj.name}“ setzen, um mehr Map zu öffnen.`;
+          tip = `Spread your second ward over to "${betterSpotObj.name}" to open more map control.`;
         } else if (diedShortlyAfter) {
-          tip = `Sicherere Variante ohne Facecheck: „${betterSpotObj.name}“ (oder kurz mit dem Team warten).`;
+          tip = `Safer option without facechecking: "${betterSpotObj.name}" (or wait for team backup).`;
         } else if (inOwnBase) {
-          tip = `Spare den Ward für River-/Jungle-Eingänge wie „${betterSpotObj.name}“.`;
+          tip = `Save the ward for river/jungle entrances like "${betterSpotObj.name}".`;
         } else if (exposedControlWard) {
-          tip = `Control Ward tiefer in „${betterSpotObj.name}“ verstecken, damit er länger steht.`;
+          tip = `Tuck your Control Ward deeper into "${betterSpotObj.name}" so it stays up longer.`;
         } else {
-          tip = `Besserer Spot in der Nähe: „${betterSpotObj.name}“. ${betterSpotObj.tip}`;
+          tip = `Better spot nearby: "${betterSpotObj.name}". ${betterSpotObj.tip}`;
         }
       } else {
-        tip = 'Nächsten Ward enger an Jungle-Kreuzungen oder Objective-Zugängen platzieren.';
+        tip = 'Place your next ward tighter to jungle crossroads or objective entrances.';
       }
     } else {
-      reason = `Brauchbar, aber bei „${betterSpotObj?.name || 'River/Choke'}“ hättest du mehr Info bekommen.`;
-      tip = betterSpotObj?.tip || 'Richte Wards gezielt auf Chokes und aktive Objectives aus.';
+      reason = `Decent, though "${betterSpotObj?.name || 'River/Choke'}" would have given more information.`;
+      tip = betterSpotObj?.tip || 'Aim wards specifically at chokes and active objectives.';
     }
 
     if (rating !== 'optimal' && tags.length === 0) {
-      tags.push(rating === 'ok' ? 'Optimierbar' : 'Verbesserbar');
+      tags.push(rating === 'ok' ? 'Optimizable' : 'Improvable');
     }
 
     const typeMeta = WARD_TYPE_META[wardType] || { label: wardType, short: wardType, icon: '🟡' };
@@ -1026,37 +1026,37 @@ function analyzeMatchWards({
   // Build 2–3 concise takeaways
   const takeaways = [];
   if (totalWards === 0) {
-    takeaways.push('Keine platzierten Wards in der Timeline gefunden.');
+    takeaways.push('No wards placed found in timeline.');
   } else {
-    const facechecks = wards.filter((w) => w.tags.includes('Facecheck-Tod')).length;
-    const missedObjs = wards.filter((w) => w.tags.some((t) => t.endsWith('verpasst'))).length;
-    const dupes = wards.filter((w) => w.tags.includes('Doppelt/Überlappend')).length;
-    const baseWards = wards.filter((w) => w.tags.includes('Base-Ward')).length;
-    const openPinks = wards.filter((w) => w.tags.includes('Offener Pink')).length;
+    const facechecks = wards.filter((w) => w.tags.includes('Facecheck Death')).length;
+    const missedObjs = wards.filter((w) => w.tags.some((t) => t.endsWith('Missed'))).length;
+    const dupes = wards.filter((w) => w.tags.includes('Overlapping')).length;
+    const baseWards = wards.filter((w) => w.tags.includes('Base Ward')).length;
+    const openPinks = wards.filter((w) => w.tags.includes('Exposed Pink')).length;
 
     if (optimalCount / totalWards >= 0.6) {
-      takeaways.push(`Starkes Placement: ${optimalCount} von ${totalWards} Wards standen auf Top-Spots.`);
+      takeaways.push(`Strong placement: ${optimalCount} of ${totalWards} wards were on top-tier spots.`);
     }
     if (missedObjs > 0) {
-      takeaways.push(`${missedObjs}× vor Dragon/Baron/Herald zu weit vom Objective entfernt gewardet.`);
+      takeaways.push(`${missedObjs}× warded too far from Dragon/Baron/Herald ahead of spawn.`);
     }
     if (facechecks > 0) {
-      takeaways.push(`${facechecks}× kurz nach dem Warden gestorben — häufiger auf Team-Backup achten.`);
+      takeaways.push(`${facechecks}× died shortly after warding — wait for team backup more often.`);
     }
     if (dupes > 0) {
-      takeaways.push(`${dupes}× kurz hintereinander fast den gleichen Spot gewardet.`);
+      takeaways.push(`${dupes}× warded nearly the same spot back-to-back.`);
     }
     if (openPinks > 0) {
-      takeaways.push(`${openPinks}× Control Ward zu offen platziert statt defensiv in Büschen/Chokes.`);
+      takeaways.push(`${openPinks}× placed a Control Ward too openly instead of defensively in brush/chokes.`);
     }
     if (baseWards > 0) {
-      takeaways.push(`${baseWards}× Ward in der eigenen Base verschwendet.`);
+      takeaways.push(`${baseWards}× wasted a ward in own base.`);
     }
     if (controlWards === 0 && (durationSec || 0) >= 900) {
-      takeaways.push('Kein einziger Control Ward gesetzt — 1–2 Pinks pro Back sichern Objectives.');
+      takeaways.push('Zero Control Wards placed — 1–2 pinks per recall lock down objectives.');
     }
     if (takeaways.length === 0) {
-      takeaways.push(`Durchschnittliche Ward-Qualität: ${avgScore}/100 (${optimalCount} optimal, ${okCount} OK, ${suboptimalCount} verbesserbar).`);
+      takeaways.push(`Average ward quality: ${avgScore}/100 (${optimalCount} optimal, ${okCount} OK, ${suboptimalCount} improvable).`);
     }
   }
 

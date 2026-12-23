@@ -376,7 +376,7 @@ class ChatPingWatcher {
     if (!this.running || this.inFlight) return;
     if (!this.checkScreenPermission()) {
       this.status = 'no-permission';
-      this.lastDebug = { ...this.lastDebug, status: 'no-permission', lastError: 'Bildschirmaufnahme nicht erlaubt' };
+      this.lastDebug = { ...this.lastDebug, status: 'no-permission', lastError: 'Screen recording permission denied' };
       return;
     }
     const ctx = this.getContextFn ? this.getContextFn() : null;
@@ -385,7 +385,7 @@ class ChatPingWatcher {
     }
 
     if (!this.ensureWorker()) {
-      this.lastDebug = { ...this.lastDebug, status: this.status, lastError: 'OCR-Helper nicht bereit' };
+      this.lastDebug = { ...this.lastDebug, status: this.status, lastError: 'OCR helper not ready' };
       return;
     }
 
@@ -406,7 +406,7 @@ class ChatPingWatcher {
           bounds: ctx.bounds || null,
           lastScanAt: Date.now(),
           captureMethod,
-          lastError: 'Screenshot fehlgeschlagen (Bildschirmaufnahme prüfen)'
+          lastError: 'Screenshot failed (check Screen Recording permission)'
         };
         return;
       }
@@ -419,7 +419,7 @@ class ChatPingWatcher {
           bounds: ctx.bounds || null,
           lastScanAt: Date.now(),
           captureMethod,
-          lastError: ocrRes?.error || 'OCR-Fehler'
+          lastError: ocrRes?.error || 'OCR error'
         };
         return;
       }

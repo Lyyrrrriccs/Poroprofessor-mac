@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PoroMac — Champion &amp; Item-WR (Lolalytics)</title>
+  <title>PoroMac — Champion &amp; Item WR (Lolalytics)</title>
   <link rel="stylesheet" href="meta_builds.css" />
 </head>
 <body>
@@ -12,37 +12,37 @@
     <header class="meta-topbar">
       <div class="meta-brand">
         <span class="meta-logo">📊</span>
-        <span class="meta-title">Champion &amp; Item-WR</span>
+        <span class="meta-title">Champion &amp; Item WR</span>
         <span class="meta-subtitle">Lolalytics Live Explorer</span>
         <span class="meta-pill patch" id="metaPatchPill">Patch —</span>
-        <span class="meta-pill sync" id="metaSyncPill">Lade Cache...</span>
+        <span class="meta-pill sync" id="metaSyncPill">Loading cache...</span>
       </div>
       <div class="meta-topbar-actions">
         <div class="meta-view-tabs" id="metaViewTabs">
           <button type="button" class="meta-vtab active" data-view="meta">📊 Meta &amp; WR</button>
-          <button type="button" class="meta-vtab" data-view="editor">🛠️ Item-Editor</button>
-          <button type="button" class="meta-vtab" data-view="runes">⚡ Runen-Editor</button>
+          <button type="button" class="meta-vtab" data-view="editor">🛠️ Item Editor</button>
+          <button type="button" class="meta-vtab" data-view="runes">⚡ Rune Editor</button>
         </div>
-        <button type="button" class="meta-btn small ghost" id="btnOpenWrPopup" title="Separates Fenster mit Item-WR &amp; Runen-WR für den aktuellen Champion öffnen">
-          📊 WR-Fenster
+        <button type="button" class="meta-btn small ghost" id="btnOpenWrPopup" title="Open a separate window with item WR &amp; rune WR for the selected champion">
+          📊 WR Window
         </button>
-        <select id="metaEloSelect" class="meta-elo-select" title="Elo-Filter für Winrates, Items &amp; Counters">
+        <select id="metaEloSelect" class="meta-elo-select" title="Rank filter for winrates, items &amp; counters">
           <option value="emerald_plus">Emerald+</option>
-          <option value="all">Alle Ränge</option>
-          <option value="iron">Eisen</option>
+          <option value="all">All Ranks</option>
+          <option value="iron">Iron</option>
           <option value="bronze">Bronze</option>
-          <option value="silver">Silber</option>
+          <option value="silver">Silver</option>
           <option value="gold">Gold</option>
           <option value="gold_plus">Gold+</option>
-          <option value="platinum">Platin</option>
-          <option value="platinum_plus">Platin+</option>
+          <option value="platinum">Platinum</option>
+          <option value="platinum_plus">Platinum+</option>
           <option value="emerald">Emerald</option>
-          <option value="diamond">Diamant</option>
-          <option value="diamond_plus">Diamant+</option>
+          <option value="diamond">Diamond</option>
+          <option value="diamond_plus">Diamond+</option>
           <option value="master_plus">Master+</option>
         </select>
-        <select id="metaRegionSelect" class="meta-elo-select region" title="Server / Region filtern">
-          <option value="all">🌐 Alle Server</option>
+        <select id="metaRegionSelect" class="meta-elo-select region" title="Filter by server / region">
+          <option value="all">🌐 All Servers</option>
           <option value="euw">EUW</option>
           <option value="eune">EUNE</option>
           <option value="na">NA</option>
@@ -57,8 +57,8 @@
           <option value="vn">VN</option>
           <option value="tw">TW</option>
         </select>
-        <button type="button" class="meta-btn" id="btnMetaRefreshAll" title="Alle Champions frisch von Lolalytics laden und lokal speichern">
-          🔄 Alle aktualisieren
+        <button type="button" class="meta-btn" id="btnMetaRefreshAll" title="Fetch all champions fresh from Lolalytics and cache locally">
+          🔄 Refresh All
         </button>
       </div>
     </header>
@@ -68,9 +68,9 @@
       <!-- Left Sidebar: Champion Tier List -->
       <aside class="meta-sidebar">
         <div class="meta-filters">
-          <input type="text" id="metaSearchInput" class="meta-search" placeholder="Champion suchen..." autocomplete="off" />
+          <input type="text" id="metaSearchInput" class="meta-search" placeholder="Search champion..." autocomplete="off" />
           <div class="meta-lane-chips" id="metaLaneChips">
-            <button type="button" class="meta-chip active" data-lane="all">Alle</button>
+            <button type="button" class="meta-chip active" data-lane="all">All</button>
             <button type="button" class="meta-chip" data-lane="top">Top</button>
             <button type="button" class="meta-chip" data-lane="jungle">Jgl</button>
             <button type="button" class="meta-chip" data-lane="middle">Mid</button>
@@ -79,10 +79,10 @@
           </div>
           <div class="meta-sort-row">
             <span class="meta-count" id="metaChampCount">0 Champions</span>
-            <select id="metaSortSelect" class="meta-select" title="Champions sortieren">
+            <select id="metaSortSelect" class="meta-select" title="Sort champions">
               <option value="wr">Winrate ↓</option>
               <option value="tier">Tier</option>
-              <option value="games">Spiele ↓</option>
+              <option value="games">Games ↓</option>
               <option value="pr">Pickrate ↓</option>
               <option value="name">A–Z</option>
             </select>
@@ -95,8 +95,8 @@
       <main class="meta-detail" id="metaDetail">
         <div class="meta-empty" id="metaEmptyState">
           <div class="meta-empty-icon">🛡️</div>
-          <h2>Wähle einen Champion</h2>
-          <p>Links einen Champion anklicken, um Live-Winrates für Schuhe, 1.–5. Item, Core-Builds, Runen und Matchups anzuzeigen.</p>
+          <h2>Select a Champion</h2>
+          <p>Click a champion on the left to view live winrates for boots, 1st–5th item slots, core builds, runes, and matchups.</p>
         </div>
 
         <div class="meta-content hidden" id="metaContent">
@@ -124,13 +124,13 @@
                 </div>
               </div>
               <div class="meta-hero-actions">
-                <button type="button" class="meta-btn primary small" id="btnHeroOpenEditor" title="Eigenes Item-Set für diesen Champion im Item-Editor bearbeiten">
-                  🛠️ Item-Editor
+                <button type="button" class="meta-btn primary small" id="btnHeroOpenEditor" title="Edit a custom item set for this champion in the Item Editor">
+                  🛠️ Item Editor
                 </button>
-                <button type="button" class="meta-btn small" id="btnHeroRefreshChamp" title="Diesen Champion frisch von Lolalytics neu laden">
-                  🔄 Neu laden
+                <button type="button" class="meta-btn small" id="btnHeroRefreshChamp" title="Reload this champion fresh from Lolalytics">
+                  🔄 Reload
                 </button>
-                <button type="button" class="meta-btn small ghost" id="btnHeroOpenExternal" title="Auf lolalytics.com im Browser öffnen">
+                <button type="button" class="meta-btn small ghost" id="btnHeroOpenExternal" title="Open on lolalytics.com in browser">
                   ↗ Lolalytics
                 </button>
               </div>
@@ -150,7 +150,7 @@
                 <strong id="kpiBr">—</strong>
               </div>
               <div class="meta-kpi">
-                <span class="lbl">Analysierte Spiele</span>
+                <span class="lbl">Games Analyzed</span>
                 <strong id="kpiGames">—</strong>
               </div>
             </div>
@@ -160,7 +160,7 @@
 
           <!-- Loading Indicator inside Detail -->
           <div class="meta-loading hidden" id="metaDetailLoading">
-            ⏳ Lade detaillierte Item-Winrates von Lolalytics...
+            ⏳ Loading detailed item winrates from Lolalytics...
           </div>
 
           <!-- Core Builds Row -->
@@ -184,10 +184,10 @@
           <!-- Item Winrates Section -->
           <section class="meta-card meta-items-section">
             <div class="meta-section-head">
-              <h2>🛡️ Item-Winrates</h2>
+              <h2>🛡️ Item Winrates</h2>
               <div class="meta-tabs" id="metaItemViewTabs">
-                <button type="button" class="meta-tab active" data-tab="slots">Nach Slot (Schuhe &amp; 1.–5. Item)</button>
-                <button type="button" class="meta-tab" data-tab="popular">🔥 Beliebte &amp; Höchste WR</button>
+                <button type="button" class="meta-tab active" data-tab="slots">By Slot (Boots &amp; 1st–5th Item)</button>
+                <button type="button" class="meta-tab" data-tab="popular">🔥 Popular &amp; Highest WR</button>
               </div>
             </div>
 
@@ -207,21 +207,21 @@
                   <button type="button" class="meta-mini-tab" data-clane="bottom">Bot</button>
                   <button type="button" class="meta-mini-tab" data-clane="support">Sup</button>
                 </div>
-                <input type="text" id="counterSearchInput" class="meta-counter-search" placeholder="Gegner filtern..." autocomplete="off" />
+                <input type="text" id="counterSearchInput" class="meta-counter-search" placeholder="Filter opponent..." autocomplete="off" />
                 <div class="meta-tabs" id="counterModeTabs">
-                  <button type="button" class="meta-tab active" data-cmode="split">Counter &amp; Stark gegen</button>
-                  <button type="button" class="meta-tab" data-cmode="common">🔥 Häufigste</button>
+                  <button type="button" class="meta-tab active" data-cmode="split">Weak &amp; Strong vs</button>
+                  <button type="button" class="meta-tab" data-cmode="common">🔥 Most Common</button>
                 </div>
               </div>
             </div>
 
             <div class="meta-counter-split" id="counterSplitView">
               <div class="meta-counter-col weak">
-                <div class="mu-label weak">⚠️ Counter (Schwach gegen — niedrigstes Δ)</div>
+                <div class="mu-label weak">⚠️ Counters (Weak Against — lowest Δ)</div>
                 <div class="meta-mu-grid" id="countersWeakList"></div>
               </div>
               <div class="meta-counter-col strong">
-                <div class="mu-label strong">💪 Stark gegen (Du counterst — höchstes Δ)</div>
+                <div class="mu-label strong">💪 Strong Against (You Counter — highest Δ)</div>
                 <div class="meta-mu-grid" id="countersStrongList"></div>
               </div>
             </div>
@@ -232,11 +232,11 @@
           <!-- Runes Card -->
           <section class="meta-card meta-runes-card">
             <div class="meta-section-head">
-              <h2>⚡ Runen-Setup</h2>
+              <h2>⚡ Rune Setup</h2>
               <div class="meta-rune-head-right">
                 <span class="meta-rune-wr" id="runeWrBadge">—</span>
                 <button type="button" class="meta-btn primary small" id="btnImportRunes">
-                  ⚡ Runen importieren
+                  ⚡ Import Runes
                 </button>
               </div>
             </div>
@@ -252,24 +252,24 @@
       <!-- Left: Shop Item Browser -->
       <aside class="ed-browser">
         <div class="ed-browser-head">
-          <input type="text" id="edItemSearch" class="meta-search" placeholder="Item suchen (DE / EN / Stat)..." autocomplete="off" />
+          <input type="text" id="edItemSearch" class="meta-search" placeholder="Search items (name / stat)..." autocomplete="off" />
           <div class="ed-cat-chips" id="edCatChips">
-            <button type="button" class="meta-chip active" data-cat="all">Alle</button>
+            <button type="button" class="meta-chip active" data-cat="all">All</button>
             <button type="button" class="meta-chip" data-cat="ad">AD</button>
             <button type="button" class="meta-chip" data-cat="ap">AP</button>
             <button type="button" class="meta-chip" data-cat="tank">Tank</button>
             <button type="button" class="meta-chip" data-cat="crit">AS/Crit</button>
-            <button type="button" class="meta-chip" data-cat="boots">Schuhe</button>
+            <button type="button" class="meta-chip" data-cat="boots">Boots</button>
             <button type="button" class="meta-chip" data-cat="support">Sup</button>
             <button type="button" class="meta-chip" data-cat="start">Start</button>
           </div>
           <div class="meta-sort-row">
             <label class="ed-check-inline">
               <input type="checkbox" id="edOnlyWithWr" />
-              <span>Nur mit Champ-WR</span>
+              <span>Only with Champ WR</span>
             </label>
-            <select id="edItemSort" class="meta-select" title="Items sortieren">
-              <option value="wr">Champ-WR ↓</option>
+            <select id="edItemSort" class="meta-select" title="Sort items">
+              <option value="wr">Champ WR ↓</option>
               <option value="pr">Pickrate ↓</option>
               <option value="cost">Gold ↓</option>
               <option value="name">A–Z</option>
@@ -284,27 +284,27 @@
       <section class="ed-builder">
         <div class="meta-card ed-toolbar-card">
           <div class="ed-toolbar-row">
-            <select id="edSavedSetsSelect" class="meta-select ed-sets-select" title="Gespeichertes Item-Set laden">
-              <option value="">— Neues ungespeichertes Set —</option>
+            <select id="edSavedSetsSelect" class="meta-select ed-sets-select" title="Load saved item set">
+              <option value="">— New unsaved set —</option>
             </select>
-            <button type="button" class="meta-btn small" id="btnEdNewSet">+ Neu</button>
-            <button type="button" class="meta-btn small primary" id="btnEdFillLolalytics" title="Start, Schuhe, Core &amp; Situativ aus dem aktuellen Lolalytics-Build übernehmen">
-              ⚡ Aus Lolalytics füllen
+            <button type="button" class="meta-btn small" id="btnEdNewSet">+ New</button>
+            <button type="button" class="meta-btn small primary" id="btnEdFillLolalytics" title="Fill starters, boots, core &amp; situational items from the current Lolalytics build">
+              ⚡ Fill from Lolalytics
             </button>
           </div>
           <div class="ed-toolbar-row fields">
-            <input type="text" id="edSetTitle" class="meta-search ed-title-input" placeholder="Name des Item-Sets (z. B. Wukong Bruiser Build)" maxlength="60" />
-            <select id="edSetChampSelect" class="meta-select ed-champ-select" title="Champion für WR-Anzeige &amp; Export"></select>
+            <input type="text" id="edSetTitle" class="meta-search ed-title-input" placeholder="Item set name (e.g. Wukong Bruiser Build)" maxlength="60" />
+            <select id="edSetChampSelect" class="meta-select ed-champ-select" title="Champion for WR display &amp; export"></select>
           </div>
           <div class="ed-toolbar-row actions">
-            <label class="ed-check-inline advisor" title="Überschreibt die Standard-Empfehlung im 2.-Bildschirm In-Game Build Advisor für diesen Champion">
+            <label class="ed-check-inline advisor" title="Overrides the default recommendation in the 2nd screen in-game Build Advisor for this champion">
               <input type="checkbox" id="edUseInAdvisor" />
-              <span>🛡️ Im In-Game Build-Advisor nutzen</span>
+              <span>🛡️ Use in In-Game Build Advisor</span>
             </label>
             <div class="ed-action-btns">
-              <button type="button" class="meta-btn small primary" id="btnEdSaveSet">💾 Speichern</button>
-              <button type="button" class="meta-btn small ghost" id="btnEdExportLcu" title="Dieses Item-Set direkt in deinen League of Legends Client exportieren">📤 In LoL Client</button>
-              <button type="button" class="meta-btn small danger" id="btnEdDeleteSet" title="Gespeichertes Item-Set löschen">🗑️</button>
+              <button type="button" class="meta-btn small primary" id="btnEdSaveSet">💾 Save</button>
+              <button type="button" class="meta-btn small ghost" id="btnEdExportLcu" title="Export this item set directly to your League of Legends client">📤 Export to LoL Client</button>
+              <button type="button" class="meta-btn small danger" id="btnEdDeleteSet" title="Delete saved item set">🗑️</button>
             </div>
           </div>
           <div class="ed-feedback hidden" id="edFeedback"></div>
@@ -315,7 +315,7 @@
         <div class="ed-blocks-scroll" id="edBlocksScroll">
           <div class="ed-blocks-list" id="edBlocksList"></div>
           <button type="button" class="meta-btn ed-add-block-btn" id="btnEdAddBlock">
-            + Block hinzufügen
+            + Add Block
           </button>
         </div>
       </section>
@@ -324,7 +324,7 @@
       <aside class="ed-inspector" id="edInspector">
         <div class="meta-empty ed-insp-empty" id="edInspEmpty">
           <div class="meta-empty-icon">🔍</div>
-          <p>Wähle links oder in einem Block ein Item, um Beschreibung, Werte, Rezeptbaum und Live-Winrate zu sehen.</p>
+          <p>Select an item on the left or inside a block to inspect its description, stats, build path, and live winrate.</p>
         </div>
         <div class="ed-insp-body hidden" id="edInspBody">
           <div class="ed-insp-head">
@@ -337,58 +337,58 @@
           </div>
           <div id="edInspPlaintext" class="ed-insp-plain hidden"></div>
           <button type="button" class="meta-btn primary ed-insp-add-btn" id="btnEdInspAdd">
-            ➕ In aktiven Block hinzufügen
+            ➕ Add to Active Block
           </button>
 
           <!-- Live Lolalytics Item WR Card -->
           <div class="ed-insp-section" id="edInspWrCard">
-            <div class="ed-insp-sec-title" id="edInspWrTitle">📊 Live Item-WR</div>
+            <div class="ed-insp-sec-title" id="edInspWrTitle">📊 Live Item WR</div>
             <div id="edInspWrBody" class="ed-insp-wr-body"></div>
           </div>
 
           <!-- Formatted Data Dragon Description -->
           <div class="ed-insp-section">
-            <div class="ed-insp-sec-title">📖 Beschreibung &amp; Werte</div>
+            <div class="ed-insp-sec-title">📖 Description &amp; Stats</div>
             <div id="edInspDesc" class="ed-insp-desc"></div>
           </div>
 
           <!-- Build Tree -->
           <div class="ed-insp-section hidden" id="edInspFromSec">
-            <div class="ed-insp-sec-title">🧩 Baut aus (Rezept)</div>
+            <div class="ed-insp-sec-title">🧩 Builds From (Recipe)</div>
             <div id="edInspFromList" class="ed-tree-list"></div>
           </div>
 
           <div class="ed-insp-section hidden" id="edInspIntoSec">
-            <div class="ed-insp-sec-title">⬆️ Baut zu (Upgrades)</div>
+            <div class="ed-insp-sec-title">⬆️ Builds Into (Upgrades)</div>
             <div id="edInspIntoList" class="ed-tree-list"></div>
           </div>
         </div>
       </aside>
     </div>
 
-    <!-- Runen-Editor Workspace (2 Columns: Rune Page Builder | Rune Inspector) -->
+    <!-- Rune Editor Workspace (2 Columns: Rune Page Builder | Rune Inspector) -->
     <div class="re-layout hidden" id="metaRuneEditorView">
       <section class="re-builder">
         <div class="meta-card ed-toolbar-card">
           <div class="ed-toolbar-row">
-            <select id="reSavedPagesSelect" class="meta-select ed-sets-select" title="Gespeicherte Runen-Seite laden">
-              <option value="">— Neue ungespeicherte Runen-Seite —</option>
+            <select id="reSavedPagesSelect" class="meta-select ed-sets-select" title="Load saved rune page">
+              <option value="">— New unsaved rune page —</option>
             </select>
-            <button type="button" class="meta-btn small" id="btnReNewPage">+ Neu</button>
-            <button type="button" class="meta-btn small primary" id="btnReFillLolalytics" title="Aktuelle Lolalytics-Runen für diesen Champion übernehmen">
-              ⚡ Aus Lolalytics füllen
+            <button type="button" class="meta-btn small" id="btnReNewPage">+ New</button>
+            <button type="button" class="meta-btn small primary" id="btnReFillLolalytics" title="Load current Lolalytics runes for this champion">
+              ⚡ Fill from Lolalytics
             </button>
           </div>
           <div class="ed-toolbar-row fields">
-            <input type="text" id="rePageTitle" class="meta-search ed-title-input" placeholder="Name der Runen-Seite (z. B. Wukong Conqueror)" maxlength="40" />
-            <select id="reChampSelect" class="meta-select ed-champ-select" title="Champion für Live Runen-WR"></select>
+            <input type="text" id="rePageTitle" class="meta-search ed-title-input" placeholder="Rune page name (e.g. Wukong Conqueror)" maxlength="40" />
+            <select id="reChampSelect" class="meta-select ed-champ-select" title="Champion for live rune WR"></select>
           </div>
           <div class="ed-toolbar-row actions">
-            <span class="meta-hint" id="reStatusHint">Klicke auf Runen, um sie auszuwählen &amp; die deutsche Beschreibung + WR zu sehen.</span>
+            <span class="meta-hint" id="reStatusHint">Click runes to select them and inspect their description and live WR.</span>
             <div class="ed-action-btns">
-              <button type="button" class="meta-btn small primary" id="btnReSavePage">💾 Speichern</button>
-              <button type="button" class="meta-btn small ghost" id="btnReExportLcu" title="Diese Runen-Seite direkt in deinen League Client importieren">📤 In LoL Client</button>
-              <button type="button" class="meta-btn small danger" id="btnReDeletePage" title="Gespeicherte Runen-Seite löschen">🗑️</button>
+              <button type="button" class="meta-btn small primary" id="btnReSavePage">💾 Save</button>
+              <button type="button" class="meta-btn small ghost" id="btnReExportLcu" title="Import this rune page directly into your League Client">📤 Import to LoL Client</button>
+              <button type="button" class="meta-btn small danger" id="btnReDeletePage" title="Delete saved rune page">🗑️</button>
             </div>
           </div>
           <div class="ed-feedback hidden" id="reFeedback"></div>
@@ -397,7 +397,7 @@
         <div class="re-trees-grid">
           <div class="meta-card re-tree-card">
             <div class="re-tree-head">
-              <strong>Primärer Pfad</strong>
+              <strong>Primary Tree</strong>
               <span id="rePrimaryLabel" class="re-tree-label">—</span>
             </div>
             <div class="re-style-bar" id="rePrimaryStyles"></div>
@@ -406,13 +406,13 @@
 
           <div class="meta-card re-tree-card">
             <div class="re-tree-head">
-              <strong>Sekundärer Pfad &amp; Stat-Shards</strong>
+              <strong>Secondary Tree &amp; Stat Shards</strong>
               <span id="reSecondaryLabel" class="re-tree-label">—</span>
             </div>
             <div class="re-style-bar" id="reSecondaryStyles"></div>
             <div class="re-slots-col" id="reSecondarySlots"></div>
             <div class="re-shards-wrap">
-              <div class="re-shards-title">💎 Stat-Shards (3 wählen)</div>
+              <div class="re-shards-title">💎 Stat Shards (Choose 3)</div>
               <div class="re-slots-col" id="reShardsGrid"></div>
             </div>
           </div>
@@ -422,7 +422,7 @@
       <aside class="ed-inspector" id="reInspector">
         <div class="meta-empty ed-insp-empty" id="reInspEmpty">
           <div class="meta-empty-icon">⚡</div>
-          <p>Wähle eine Rune oder einen Shard, um deutsche Beschreibung und Live-Winrate zu sehen.</p>
+          <p>Select a rune or stat shard to inspect its description and live winrate.</p>
         </div>
         <div class="ed-insp-body hidden" id="reInspBody">
           <div class="ed-insp-head">
@@ -434,12 +434,12 @@
           </div>
 
           <div class="ed-insp-section">
-            <div class="ed-insp-sec-title" id="reInspWrTitle">📊 Live Runen-WR</div>
+            <div class="ed-insp-sec-title" id="reInspWrTitle">📊 Live Rune WR</div>
             <div id="reInspWrBody" class="ed-insp-wr-body"></div>
           </div>
 
           <div class="ed-insp-section">
-            <div class="ed-insp-sec-title">📖 Beschreibung</div>
+            <div class="ed-insp-sec-title">📖 Description</div>
             <div id="reInspDesc" class="ed-insp-desc"></div>
           </div>
         </div>

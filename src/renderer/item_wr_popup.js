@@ -1,23 +1,23 @@
 /* PoroMac — Separate Champion Item-WR & Rune-WR Companion Window */
 
 const ELO_LABELS = {
-  all: 'Alle Ränge',
-  iron: 'Eisen',
+  all: 'All Ranks',
+  iron: 'Iron',
   bronze: 'Bronze',
-  silver: 'Silber',
+  silver: 'Silver',
   gold: 'Gold',
   gold_plus: 'Gold+',
-  platinum: 'Platin',
-  platinum_plus: 'Platin+',
+  platinum: 'Platinum',
+  platinum_plus: 'Platinum+',
   emerald: 'Emerald',
   emerald_plus: 'Emerald+',
-  diamond: 'Diamant',
-  diamond_plus: 'Diamant+',
+  diamond: 'Diamond',
+  diamond_plus: 'Diamond+',
   master_plus: 'Master+'
 };
 
 const REGION_LABELS = {
-  all: 'Alle',
+  all: 'All',
   euw: 'EUW',
   eune: 'EUNE',
   na: 'NA',
@@ -34,13 +34,13 @@ const REGION_LABELS = {
 };
 
 const SHARD_META = {
-  5008: { name: 'Adaptive Kraft', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
-  5005: { name: 'Angriffstempo', icon: 'perk-images/StatMods/StatModsAttackSpeedIcon.png' },
-  5007: { name: 'Fähigkeitstempo', icon: 'perk-images/StatMods/StatModsCDRScalingIcon.png' },
-  5010: { name: 'Lauftempo', icon: 'perk-images/StatMods/StatModsMovementSpeedIcon.png' },
-  5001: { name: 'Leben (skalierend)', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' },
-  5011: { name: 'Leben (flach)', icon: 'perk-images/StatMods/StatModsHealthPlusIcon.png' },
-  5013: { name: 'Zähigkeit & Slow-Res.', icon: 'perk-images/StatMods/StatModsTenacityIcon.png' }
+  5008: { name: 'Adaptive Force', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
+  5005: { name: 'Attack Speed', icon: 'perk-images/StatMods/StatModsAttackSpeedIcon.png' },
+  5007: { name: 'Ability Haste', icon: 'perk-images/StatMods/StatModsCDRScalingIcon.png' },
+  5010: { name: 'Move Speed', icon: 'perk-images/StatMods/StatModsMovementSpeedIcon.png' },
+  5001: { name: 'Health Scaling', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' },
+  5011: { name: 'Health Flat', icon: 'perk-images/StatMods/StatModsHealthPlusIcon.png' },
+  5013: { name: 'Tenacity & Slow Resist', icon: 'perk-images/StatMods/StatModsTenacityIcon.png' }
 };
 
 let pState = {
@@ -88,7 +88,7 @@ function itemIcon(id) {
 
 function itemName(id) {
   const m = pState.itemCatalog[String(id)];
-  return m?.nameDe || m?.name || `Item #${id}`;
+  return m?.name || m?.nameDe || `Item #${id}`;
 }
 
 function runeIcon(relPath) {
@@ -123,8 +123,8 @@ function updateHeader() {
   const sum = document.getElementById('popSummary');
   if (sum) {
     sum.innerHTML = b
-      ? `Patch <strong>${esc(b.patch || '—')}</strong> • ${esc((b.lane || '').toUpperCase())} • Tier <strong>${esc(b.tier || '—')}</strong> • <strong class="${wrCls(b.winrate)}">${b.winrate !== null ? `${b.winrate}% WR` : '—'}</strong> • ${fmtNum(b.games)} Spiele`
-      : 'Lade Daten...';
+      ? `Patch <strong>${esc(b.patch || '—')}</strong> • ${esc((b.lane || '').toUpperCase())} • Tier <strong>${esc(b.tier || '—')}</strong> • <strong class="${wrCls(b.winrate)}">${b.winrate !== null ? `${b.winrate}% WR` : '—'}</strong> • ${fmtNum(b.games)} Games`
+      : 'Loading data...';
   }
 }
 
@@ -134,13 +134,13 @@ function renderItemRow(it) {
       <img src="${esc(itemIcon(it.id))}" alt="${esc(itemName(it.id))}" loading="lazy" />
       <div class="pr-mid">
         <span class="pr-name">${esc(itemName(it.id))}</span>
-        <span class="pr-sub">${fmtNum(it.n)} Spiele${it.time ? ` • Ø ${it.time}m` : ''}</span>
+        <span class="pr-sub">${fmtNum(it.n)} games${it.time ? ` • Avg ${it.time}m` : ''}</span>
       </div>
       <div class="pr-right">
         <div class="pr-wr ${wrCls(it.wr)}">${it.wr !== null ? `${Number(it.wr).toFixed(2)}%` : '—'}</div>
         <div class="pr-pr">PR ${it.pr !== null ? `${Number(it.pr).toFixed(1)}%` : '—'}</div>
       </div>
-      <button type="button" class="pr-add" data-add-item="${it.id}" title="In den Item-Editor übernehmen">+</button>
+      <button type="button" class="pr-add" data-add-item="${it.id}" title="Add to Item Editor">+</button>
     </div>
   `;
 }
@@ -150,7 +150,7 @@ function renderItemsView() {
   if (!el) return;
   const b = pState.build;
   if (!b?.itemStats) {
-    el.innerHTML = '<div class="pop-empty">Keine Item-WR Daten vorhanden.</div>';
+    el.innerHTML = '<div class="pop-empty">No item WR data available.</div>';
     return;
   }
 
@@ -173,13 +173,13 @@ function renderItemsView() {
   html += coreBlock('⚡ Highest Winrate Core', b.highestWinCore);
 
   const sections = [
-    ['boots', '🥾 Schuhe'],
-    ['item1', '1️⃣ 1. Item'],
-    ['item2', '2️⃣ 2. Item'],
-    ['item3', '3️⃣ 3. Item'],
-    ['item4', '4️⃣ 4. Item'],
-    ['item5', '5️⃣ 5. Item'],
-    ['winning', '🏆 Höchste WR Items']
+    ['boots', '🥾 Boots'],
+    ['item1', '1️⃣ 1st Item'],
+    ['item2', '2️⃣ 2nd Item'],
+    ['item3', '3️⃣ 3rd Item'],
+    ['item4', '4️⃣ 4th Item'],
+    ['item5', '5️⃣ 5th Item'],
+    ['winning', '🏆 Highest WR Items']
   ];
   for (const [k, label] of sections) {
     const arr = Array.isArray(b.itemStats[k]) ? b.itemStats[k] : [];
@@ -205,7 +205,7 @@ function renderRunesView() {
   if (!el) return;
   const rs = pState.build?.runeStats;
   if (!rs) {
-    el.innerHTML = '<div class="pop-empty">Keine Runen-WR Daten vorhanden.</div>';
+    el.innerHTML = '<div class="pop-empty">No rune WR data available.</div>';
     return;
   }
 
@@ -231,7 +231,7 @@ function renderRunesView() {
       <img src="${esc(runeIcon(r.meta.icon))}" alt="${esc(r.meta.name)}" loading="lazy" />
       <div class="pr-mid">
         <span class="pr-name">${esc(r.meta.name)}</span>
-        <span class="pr-sub">${esc(r.meta.tree)} • ${fmtNum(r.n)} Spiele</span>
+        <span class="pr-sub">${esc(r.meta.tree)} • ${fmtNum(r.n)} games</span>
       </div>
       <div class="pr-right">
         <div class="pr-wr ${wrCls(r.wr)}">${r.wr !== null ? `${r.wr}%` : '—'}</div>
@@ -242,15 +242,15 @@ function renderRunesView() {
 
   el.innerHTML = `
     <div>
-      <div class="pop-section-title">★ Keystones (nach Pickrate)</div>
+      <div class="pop-section-title">★ Keystones (by Pickrate)</div>
       <div class="pop-list">${keystones.slice(0, 8).map(rowHtml).join('')}</div>
     </div>
     <div>
-      <div class="pop-section-title">⚡ Beste Runen (nach Winrate)</div>
+      <div class="pop-section-title">⚡ Best Minor Runes (by Winrate)</div>
       <div class="pop-list">${minors.filter((m) => m.n >= 200).slice(0, 12).map(rowHtml).join('')}</div>
     </div>
     <div>
-      <div class="pop-section-title">💎 Stat-Shards</div>
+      <div class="pop-section-title">💎 Stat Shards</div>
       <div class="pop-list">${shards.map(rowHtml).join('')}</div>
     </div>
   `;

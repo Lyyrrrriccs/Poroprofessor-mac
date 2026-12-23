@@ -275,7 +275,7 @@ test('draft_advisor: top 3 counter, top 3 synergy, exclusions, AP balance & empt
     myRole: 'MIDDLE',
     allyChamps: ['Darius', 'Lee Sin', 'Jinx']
   });
-  assert.ok(adHeavy.teamWarnings.some((w) => w.includes('AP-Pick')));
+  assert.ok(adHeavy.teamWarnings.some((w) => w.includes('AP Pick')));
   assert.ok(adHeavy.topSynergies.some((c) => c.dmg === 'AP'));
 
   // Empty lobby blind fallback
@@ -464,7 +464,7 @@ test('ward_analyzer: recall guard, objective timing, dupes, facecheck, exposed p
   assert.equal(w1.positionSource, 'exact');
 
   // Ward #2: duplicate within 45s
-  assert.ok(w2.tags.includes('Doppelt/Überlappend'));
+  assert.ok(w2.tags.includes('Overlapping'));
   assert.ok(w2.betterSpot);
 
   // Ward #3: recall discontinuity guard keeps position near Dragon (9850, 4450), NOT fountain or mid
@@ -472,16 +472,16 @@ test('ward_analyzer: recall guard, objective timing, dupes, facecheck, exposed p
   assert.ok(w3.x > 8000 && w3.y < 6000, `Expected near Dragon, got (${w3.x}, ${w3.y})`);
 
   // Ward #4: missed Dragon objective -> suggests a Dragon approach spot
-  assert.ok(w4.tags.includes('Dragon verpasst'));
+  assert.ok(w4.tags.includes('Dragon Missed'));
   assert.ok(w4.betterSpot);
   assert.ok(w4.betterSpot.name.toLowerCase().includes('dragon') || w4.betterSpot.name.toLowerCase().includes('bot'));
 
   // Ward #5: exposed Control Ward
-  assert.ok(w5.tags.includes('Offener Pink'));
+  assert.ok(w5.tags.includes('Exposed Pink'));
   assert.ok(w5.betterSpot);
 
   // Ward #6: facecheck death within 20s
-  assert.ok(w6.tags.includes('Facecheck-Tod'));
+  assert.ok(w6.tags.includes('Facecheck Death'));
   assert.ok(w6.betterSpot);
 
   // Ward #7: optimal Raptor Entrance
@@ -610,7 +610,7 @@ test('objective_notifier: BASE_NOW, WARD_NOW, PREPARE_SOON, CONTEST_NOW, CALM & 
     activePlayer: { hasControlWard: true, currentGold: 300, isDead: false }
   });
   assert.equal(baseHasPink.phase, 'BASE_NOW');
-  assert.ok(baseHasPink.detail.includes('bereits im Inventar'));
+  assert.ok(baseHasPink.detail.includes('already in inventory'));
 
   // BASE_NOW (75s) - dead
   const baseDead = objectiveNotifier.computeObjectiveWardAlert({
@@ -905,7 +905,7 @@ test('macro_coach: contest vs trade, plates & soul-point, lv6 & item spikes, roa
   });
   assert.equal(forceRes.action, 'FORCE');
   assert.equal(forceRes.severity, 'force');
-  assert.ok(forceRes.title.includes('Gegner-JGL tot'));
+  assert.ok(forceRes.title.includes('Enemy JGL dead'));
 
   // 4. Contest TRADE (ally JGL dead during live Dragon -> Top cross-map; 3v5 during Baron -> Bot cross-map)
   const tradeJgl = macroCoach.computeObjectiveDecision({
@@ -916,7 +916,7 @@ test('macro_coach: contest vs trade, plates & soul-point, lv6 & item spikes, roa
     objectives: { dragon: { status: 'ALIVE', remainingSec: 0 }, dragonKills: { ORDER: 0, CHAOS: 1 } }
   });
   assert.equal(tradeJgl.action, 'TRADE');
-  assert.ok(tradeJgl.crossMapTarget.includes('Top-Turm'));
+  assert.ok(tradeJgl.crossMapTarget.includes('Top Tower'));
 
   const trade3v5 = macroCoach.computeObjectiveDecision({
     gameTime: 1300,
@@ -928,7 +928,7 @@ test('macro_coach: contest vs trade, plates & soul-point, lv6 & item spikes, roa
     objectives: { baron: { status: 'ALIVE', remainingSec: 0 }, dragon: { status: 'RESPAWNING', remainingSec: 120 }, dragonKills: { ORDER: 1, CHAOS: 2 } }
   });
   assert.equal(trade3v5.action, 'TRADE');
-  assert.ok(trade3v5.crossMapTarget.includes('Bot-Turm'));
+  assert.ok(trade3v5.crossMapTarget.includes('Bot Tower'));
 
   // 5. Plates & Soul-Point states
   const psUrgent = macroCoach.computePlatesAndSoul({
@@ -1004,7 +1004,7 @@ test('macro_coach: contest vs trade, plates & soul-point, lv6 & item spikes, roa
   });
   assert.equal(roamOpen.state, 'OPEN');
   assert.equal(roamOpen.severity, 'good');
-  assert.ok(roamOpen.tip.includes('Mid-Roam'));
+  assert.ok(roamOpen.tip.includes('Roam mid'));
 
   const roamStay = macroCoach.computeRoamWindow({
     gameTime: 420,
@@ -1121,7 +1121,7 @@ test('lolalytics_client & build_advisor: Qwik SSR parsing, slug/lane mapping, li
     enemyTeam: []
   });
   assert.equal(wukongLocal.archetype, 'BRUISER');
-  assert.equal(wukongLocal.buildSource.name, 'Lokal');
+  assert.equal(wukongLocal.buildSource.name, 'Local');
   const wukongLocalIds = wukongLocal.nextItems.map((i) => i.id);
   assert.equal(wukongLocalIds.includes(3020), false);
   assert.equal(wukongLocalIds.includes(3118), false);
@@ -1244,9 +1244,9 @@ test('ai_coach & lcu_connector: ADC vs Support role disambiguation (roaming supp
 
   const prompt = ai.buildPrompt('singleMatch', { match: smolderAdcMatch });
   assert.ok(prompt.userPrompt.includes('ADC (BOTTOM)'), 'Prompt must label Smolder as ADC (BOTTOM)');
-  assert.ok(prompt.userPrompt.includes('80% (4/5 Team-Kills)'), 'KP must be exact 80% (4/5)');
-  assert.ok(prompt.userPrompt.includes('Frühe Aufgabe / einseitiger Stomp'), 'Prompt must note early stomp context');
-  assert.ok(prompt.userPrompt.includes('NICHT Support'), 'Prompt must forbid treating ADC as Support');
+  assert.ok(prompt.userPrompt.includes('80% (4/5 Team Kills)'), 'KP must be exact 80% (4/5)');
+  assert.ok(prompt.userPrompt.includes('Early surrender / one-sided stomp'), 'Prompt must note early stomp context');
+  assert.ok(prompt.userPrompt.includes('NOT Support'), 'Prompt must forbid treating ADC as Support');
 
   // 2. Senna Support preservation (holds support quest item 3877)
   const sennaSupMatch = {
@@ -1297,7 +1297,7 @@ test('macro_coach: No-Leash Jungle Gank-Timer (clear profiles, CS camps, DEAD_SA
   });
   assert.equal(shacoGank.state, 'GANK_DANGER_1');
   assert.equal(shacoGank.severity, 'danger');
-  assert.ok(shacoGank.csRead.includes('3-Camp-Gank'));
+  assert.ok(shacoGank.csRead.includes('3-Camp Gank'));
 
   // 2. Fast Full-Clear (Lillia)
   const lilliaFull = macroCoach.computeJungleGankTimer({
@@ -1312,7 +1312,7 @@ test('macro_coach: No-Leash Jungle Gank-Timer (clear profiles, CS camps, DEAD_SA
     enemies: [{ championName: 'Lillia', position: 'JUNGLE', level: 4, cs: 28, isDead: false, respawnTimer: 0 }]
   });
   assert.equal(lilliaReset.state, 'RESET_WINDOW');
-  assert.ok(lilliaReset.csRead.includes('Recallen'));
+  assert.ok(lilliaReset.csRead.includes('Recall'));
 
   const lilliaWave2 = macroCoach.computeJungleGankTimer({
     gameTime: 290,
@@ -1635,8 +1635,8 @@ test('Item Editor: DE/EN item descriptions, Lolalytics allItems, custom item set
   const tf = ba.liveCatalog[3078];
   assert.equal(tf.name, 'Trinity Force');
   assert.equal(tf.nameDe, 'Stärke der Dreieinigkeit');
-  assert.equal(tf.plaintext, 'Tonnenweise Schaden');
-  assert.ok(tf.description.includes('Angriffsschaden'));
+  assert.equal(tf.plaintext, 'Tons of Damage');
+  assert.ok(tf.description.includes('EN desc'));
   assert.equal(tf.srMap, true);
   assert.equal(tf.purchasable, true);
   assert.deepEqual(tf.tags, ['Damage', 'AttackSpeed', 'Health']);

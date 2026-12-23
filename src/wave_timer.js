@@ -200,23 +200,23 @@ function computeWaveTimer({
   const pushWindowMinSec = Math.max(18, recallWindowMaxSec - 6);
   const pushWindowMaxSec = recallWindowMaxSec + intervalSec;
   let recallPhase = 'NORMAL';
-  let recallBadge = '⚪ NORMALE WAVE';
+  let recallBadge = '⚪ NORMAL WAVE';
   let recallSeverity = 'neutral';
   const goldVal = Math.floor(Number(currentGold) || 0);
-  const goldHint = goldVal >= 800 ? ` • 💰 ${goldVal}g bereit!` : '';
+  const goldHint = goldVal >= 800 ? ` • 💰 ${goldVal}g ready!` : '';
 
   if (gt < firstSpawnSec) {
     recallPhase = 'PRE_SPAWN';
-    recallBadge = '⏱️ VOR DEM SPAWN';
+    recallBadge = '⏱️ PRE-SPAWN';
     recallSeverity = 'info';
-    var recallTip = `Erste Wave spawnt in ${Math.max(0, Math.ceil(firstSpawnSec - gt))}s (Ankunft in der Lane: ${formatMMSS(firstSpawnSec + travelSec)}).`;
+    var recallTip = `First wave spawns in ${Math.max(0, Math.ceil(firstSpawnSec - gt))}s (arrives in lane: ${formatMMSS(firstSpawnSec + travelSec)}).`;
   } else if (isDead) {
     recallPhase = 'NORMAL';
-    recallBadge = '💀 TOT / RESPAWN';
+    recallBadge = '💀 DEAD / RESPAWN';
     recallSeverity = 'neutral';
     var recallTip = nextCannonWave
-      ? `Nächste Cannon-Wave erreicht die Lane in ${formatMMSS(nextCannonArriveInSec)}.`
-      : 'Nutze die Zeit für deinen Item- & Ward-Kauf.';
+      ? `Next cannon wave reaches lane in ${formatMMSS(nextCannonArriveInSec)}.`
+      : 'Use this time to plan your next item & ward buys.';
   } else if (
     nextCannonWave &&
     !(currentInLane && currentInLane.isCannon) &&
@@ -224,9 +224,9 @@ function computeWaveTimer({
     nextCannonArriveInSec <= recallWindowMaxSec
   ) {
     recallPhase = 'RECALL_NOW';
-    recallBadge = '🟢 OPTIMALER RECALL';
+    recallBadge = '🟢 OPTIMAL RECALL';
     recallSeverity = 'good';
-    var recallTip = `Cannon kommt in ${nextCannonArriveInSec}s — crashen & sofort basen (Zurück in ~${returnTiming.totalReturnSec}s, 0 CS Verlust)!${goldHint}`;
+    var recallTip = `Cannon arrives in ${nextCannonArriveInSec}s — crash & recall now (back in ~${returnTiming.totalReturnSec}s, 0 CS lost)!${goldHint}`;
   } else if (
     waveAfterNext &&
     waveAfterNext.isCannon &&
@@ -235,9 +235,9 @@ function computeWaveTimer({
     waveAfterNext.arriveSec - gt <= pushWindowMaxSec
   ) {
     recallPhase = 'PUSH_NOW';
-    recallBadge = '🟡 JETZT FAST-PUSHEN';
+    recallBadge = '🟡 FAST-PUSH NOW';
     recallSeverity = 'warn';
-    var recallTip = `Cannon kommt danach (in ${formatMMSS(waveAfterNext.arriveSec - gt)}) — jetzt unter den Turm pushen, dann Recallen (~${returnTiming.totalReturnSec}s Rückweg)!`;
+    var recallTip = `Cannon comes next (in ${formatMMSS(waveAfterNext.arriveSec - gt)}) — shove under tower now, then recall (~${returnTiming.totalReturnSec}s return)!`;
   } else if (
     currentInLane &&
     currentInLane.isCannon &&
@@ -245,16 +245,16 @@ function computeWaveTimer({
     !(nextLaneWave && nextLaneWave.isCannon)
   ) {
     recallPhase = 'HOLD_CANNON';
-    recallBadge = '🔴 NICHT RECALLEN';
+    recallBadge = '🔴 DO NOT RECALL';
     recallSeverity = 'danger';
-    var recallTip = 'Cannon-Wave ist aktiv in der Lane — erst Cannon sichern & crashen, sonst verlierst du massiv Gold/XP!';
+    var recallTip = 'Cannon wave is active in lane — secure the cannon & crash first or lose massive gold/XP!';
   } else {
     recallPhase = 'NORMAL';
-    recallBadge = '⚪ NORMALE WAVE';
+    recallBadge = '⚪ NORMAL WAVE';
     recallSeverity = 'neutral';
     var recallTip = nextCannonWave
-      ? `Nächstes optimales Cannon-Recall-Fenster in ${formatMMSS(nextCannonArriveInSec)} (~${returnTiming.totalReturnSec}s Rückweg).`
-      : 'Wave sauber kontrollieren und vor dem nächsten Objective basen.';
+      ? `Next optimal cannon recall window in ${formatMMSS(nextCannonArriveInSec)} (~${returnTiming.totalReturnSec}s return).`
+      : 'Control the wave cleanly and recall before the next objective.';
   }
 
   // 4-wave visual cycle strip starting at currentInLane (or nextSpawnWave before first arrival)

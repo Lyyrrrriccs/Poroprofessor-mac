@@ -31,120 +31,120 @@ const DRAFT_ROSTER = [
     tags: ['tank', 'frontline', 'engage', 'knockup', 'cc', 'wombo', 'anti_ad'],
     counters: ['Renekton', 'Jax', 'Riven', 'Jayce'],
     synergies: ['Yasuo', 'Orianna', 'MissFortune', 'Jinx', 'Smolder', 'KaiSa'],
-    counterReason: 'Skaliert sicher mit Team-Upgrades & gewinnt kurze Brittle-Trades.',
-    synergyReason: 'Langstrecken-Knockup-Engage + kostenlose Masterwork-Items für Carries.'
+    counterReason: 'Scales safely with Masterwork upgrades & wins short Brittle trades.',
+    synergyReason: 'Long-range knockup engage + free Masterwork items for carries.'
   },
   {
     id: 'Malphite', name: 'Malphite', roles: ['TOP'], dmg: 'AP', blindSafe: false,
     tags: ['tank', 'frontline', 'engage', 'knockup', 'cc', 'wombo', 'anti_ad'],
     counters: ['Jax', 'Tryndamere', 'Jayce', 'Quinn', 'Fiora', 'Irelia', 'Teemo', 'Vayne'],
     synergies: ['Yasuo', 'Orianna', 'MissFortune', 'Samira', 'Jinx', 'Smolder'],
-    counterReason: 'Stackt Rüstung & schaltet AD-Autoattack-Carries mit R sofort aus.',
-    synergyReason: 'Einer der stärksten Wombo-Combo-Knockups im gesamten Spiel.'
+    counterReason: 'Stacks Armor & shuts down AD auto-attack carries immediately with R.',
+    synergyReason: 'One of the strongest wombo-combo knockups in the game.'
   },
   {
     id: 'Gwen', name: 'Gwen', roles: ['TOP'], dmg: 'AP', blindSafe: false,
     tags: ['bruiser', 'anti_tank', 'mobile'],
     counters: ['Sion', 'Ornn', 'Chogath', 'Malphite', 'KSante', 'DrMundo', 'TahmKench', 'Mordekaiser'],
     synergies: ['JarvanIV', 'Sejuani', 'Nautilus', 'Leona', 'Yuumi'],
-    counterReason: 'Schmilzt Tanks mit prozentualem True-Damage-Q und immuner W-Kuppel.',
-    synergyReason: 'Bringt starken AP-Schaden in AD-lastige Teams und räumt Frontlines ab.'
+    counterReason: 'Melts tanks with % max HP true damage Q and immune W mist.',
+    synergyReason: 'Adds strong AP damage to AD-heavy comps & shreds frontlines.'
   },
   {
     id: 'Vayne', name: 'Vayne', roles: ['TOP', 'BOTTOM'], dmg: 'AD', blindSafe: false,
     tags: ['hypercarry', 'anti_tank', 'mobile', 'peel'],
     counters: ['Sion', 'Ornn', 'Chogath', 'Garen', 'Darius', 'Mordekaiser', 'DrMundo', 'Sett', 'Nasus'],
     synergies: ['Lulu', 'Milio', 'Braum', 'Thresh', 'Nami', 'Sejuani'],
-    counterReason: 'True-Damage-W (Silberbolzen) zerreißt langsame Tanks & Juggernauts.',
-    synergyReason: 'Skaliert mit Peel/Enchantern zum unaufhaltsamen Late-Game-Carry.'
+    counterReason: 'True damage Silver Bolts (W) shred slow tanks & juggernauts.',
+    synergyReason: 'Scales into an unstoppable late-game carry with enchanter peel.'
   },
   {
     id: 'Mordekaiser', name: 'Mordekaiser', roles: ['TOP'], dmg: 'AP', blindSafe: true,
     tags: ['bruiser', 'frontline', 'anti_tank', 'cc'],
     counters: ['Sion', 'Ornn', 'Malphite', 'Chogath', 'KSante', 'Illaoi', 'Nasus', 'Poppy'],
     synergies: ['Yuumi', 'Lulu', 'Sejuani', 'JarvanIV', 'Amumu'],
-    counterReason: 'Stiehlt Tank-Stats im Death Realm (R) und isoliert Carries/Frontline.',
-    synergyReason: 'Starker AP-Bruiser für AD-lastige Teams & objektive Kontrolle.'
+    counterReason: 'Steals tank stats in Death Realm (R) & isolates carries or frontline.',
+    synergyReason: 'Strong AP bruiser for AD-heavy teams & objective control.'
   },
   {
     id: 'Darius', name: 'Darius', roles: ['TOP'], dmg: 'AD', blindSafe: false,
     tags: ['bruiser', 'frontline', 'anti_ad'],
     counters: ['Nasus', 'Sion', 'Garen', 'Irelia', 'KSante', 'Yasuo', 'Yone', 'Camille', 'Sett'],
     synergies: ['Sejuani', 'JarvanIV', 'Lulu', 'Karma', 'Zilean'],
-    counterReason: 'Zwingt Melee-Gegner aus dem Farm & dominiert lange All-In-Trades.',
-    synergyReason: 'Glänzt mit Speed-Buffs/Engage, um schnell 5-Stack-Resets zu erreichen.'
+    counterReason: 'Zones melee enemies off CS & dominates extended all-in trades.',
+    synergyReason: 'Thrives with speed buffs/engage to chain 5-stack resets.'
   },
   {
     id: 'Renekton', name: 'Renekton', roles: ['TOP'], dmg: 'AD', blindSafe: true,
     tags: ['bruiser', 'frontline', 'anti_dash', 'cc'],
     counters: ['Yasuo', 'Yone', 'Riven', 'Irelia', 'Jax', 'Camille', 'Akali', 'Ambessa'],
     synergies: ['Nidalee', 'Elise', 'Taliyah', 'LeeSin', 'Sejuani', 'Ahri'],
-    counterReason: 'Point-and-Click-Stun & Schildbruch stoppen mobile Fighter zuverlässig.',
-    synergyReason: 'Perfekter Topside-Dive-Setup für aggressive Early-Game-Jungler.'
+    counterReason: 'Point-and-click stun & shield break reliably stop mobile fighters.',
+    synergyReason: 'Ideal topside dive setup for aggressive early-game junglers.'
   },
   {
     id: 'Jax', name: 'Jax', roles: ['TOP', 'JUNGLE'], dmg: 'MIXED', blindSafe: false,
     tags: ['bruiser', 'anti_ad', 'mobile', 'cc'],
     counters: ['Tryndamere', 'Yasuo', 'Yone', 'Irelia', 'Fiora', 'Camille', 'Nasus', 'MasterYi'],
     synergies: ['Lulu', 'Orianna', 'Sejuani', 'Ahri', 'Thresh'],
-    counterReason: 'Counter Strike (E) blockt Autoattacks & kontert AA-Fighter im Duell.',
-    synergyReason: 'Starker Side-Lane-Druck mit starkem Leap-Follow-up zu Ball/Shields.'
+    counterReason: 'Counter Strike (E) blocks autos & beats AA-based fighters in duels.',
+    synergyReason: 'Strong sidelane pressure with leap follow-up for Ball/shields.'
   },
   {
     id: 'Fiora', name: 'Fiora', roles: ['TOP'], dmg: 'AD', blindSafe: false,
     tags: ['bruiser', 'anti_tank', 'mobile'],
     counters: ['Ornn', 'Sion', 'Chogath', 'Mordekaiser', 'Aatrox', 'KSante', 'Camille', 'Kled'],
     synergies: ['Sejuani', 'Gragas', 'TwistedFate', 'Galio', 'Ezreal'],
-    counterReason: 'True-Damage-Vitals + Riposte (W) kontern vorhersehbare CC & Tanks.',
-    synergyReason: 'Unaufhaltsamer Split-Push mit defensiven Waveclear-Teammates.'
+    counterReason: 'True damage vitals + Riposte (W) counter predictable CC & tanks.',
+    synergyReason: 'Unstoppable split-push with safe waveclear teammates.'
   },
   {
     id: 'Sion', name: 'Sion', roles: ['TOP'], dmg: 'AD', blindSafe: true,
     tags: ['tank', 'frontline', 'engage', 'knockup', 'cc', 'stack'],
     counters: ['Jayce', 'Kennen', 'Teemo', 'Malphite'],
     synergies: ['Yasuo', 'Jinx', 'Smolder', 'Senna', 'KogMaw', 'Azir'],
-    counterReason: 'Enorme HP-Skalierung (W) absorbiert Poke-Lanes & hält die Sideline.',
-    synergyReason: 'Massive Frontline-Wand zum Schutz von Hypercarries & Stack-Champs.'
+    counterReason: 'Massive HP scaling (W) absorbs poke lanes & anchors the sidelane.',
+    synergyReason: 'Huge frontline wall protecting hypercarries & stackers.'
   },
   {
     id: 'KSante', name: "K'Sante", roles: ['TOP'], dmg: 'AD', blindSafe: true,
     tags: ['tank', 'frontline', 'peel', 'knockup', 'cc', 'anti_ad'],
     counters: ['Jayce', 'Aatrox', 'Riven', 'Renekton', 'Quinn'],
     synergies: ['Yasuo', 'Orianna', 'KaiSa', 'Aphelios', 'Jinx', 'Smolder'],
-    counterReason: 'Flexibler Tank mit enormer Zähigkeit und All-Out-Isolation gegen Carries.',
-    synergyReason: 'Starker Peel & Knockup-Setup für Backline-Carries und Yasuo.'
+    counterReason: 'Flexible tank with high durability & All Out carry isolation.',
+    synergyReason: 'Strong peel & knockup setup for backline carries and Yasuo.'
   },
   {
     id: 'Camille', name: 'Camille', roles: ['TOP'], dmg: 'AD', blindSafe: true,
     tags: ['bruiser', 'mobile', 'cc', 'engage'],
     counters: ['Garen', 'Chogath', 'Yone', 'Yasuo', 'Kayle', 'Gangplank'],
     synergies: ['Galio', 'TwistedFate', 'Orianna', 'Nocturne', 'Sejuani'],
-    counterReason: 'Hextech Ultimatum sperrt mobile/squishy Ziele sicher für Picks ein.',
-    synergyReason: 'Tödliche Combo mit globalen Follow-ups (Galio/TF/Nocturne).'
+    counterReason: 'Hextech Ultimatum locks down mobile/squishy targets for guaranteed picks.',
+    synergyReason: 'Deadly combo with global follow-ups (Galio/TF/Nocturne).'
   },
   {
     id: 'Aatrox', name: 'Aatrox', roles: ['TOP'], dmg: 'AD', blindSafe: true,
     tags: ['bruiser', 'frontline', 'knockup', 'healer', 'cc'],
     counters: ['Sion', 'Chogath', 'Darius', 'Sett', 'Vladimir', 'Gnar'],
     synergies: ['Yasuo', 'Orianna', 'JarvanIV', 'Yuumi', 'Karma'],
-    counterReason: 'Starker Mid-Game-Drain-Tank mit mehrfachen Knockup-Interrupts.',
-    synergyReason: 'Dreifacher Q-Knockup speist Yasuo-Ults & dominiert Chokepoints.'
+    counterReason: 'Strong mid-game drain tank with multiple knockup interrupts.',
+    synergyReason: 'Triple Q knockup feeds Yasuo ult & dominates chokepoints.'
   },
   {
     id: 'Nasus', name: 'Nasus', roles: ['TOP'], dmg: 'AD', blindSafe: false,
     tags: ['bruiser', 'frontline', 'stack', 'anti_ad'],
     counters: ['Tryndamere', 'Yasuo', 'Kayle', 'Fiora', 'Irelia'],
     synergies: ['Yuumi', 'Lulu', 'Zilean', 'Sejuani', 'Amumu'],
-    counterReason: 'Wither (W) legt Attack-Speed-Carries lahm; Q skaliert ins Unendliche.',
-    synergyReason: 'Speed-Buffs/Shields machen den geslowten Raidboss unaufhaltbar.'
+    counterReason: 'Wither (W) cripples attack-speed carries; Q scales infinitely.',
+    synergyReason: 'Speed buffs & shields turn this slowed raid boss unstoppable.'
   },
   {
     id: 'Chogath', name: "Cho'Gath", roles: ['TOP', 'MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['tank', 'frontline', 'knockup', 'cc', 'stack', 'anti_ap'],
     counters: ['Akali', 'Katarina', 'Yasuo', 'Renekton', 'Jax'],
     synergies: ['Yasuo', 'Orianna', 'Jinx', 'Smolder', 'Senna', 'KaiSa'],
-    counterReason: 'Silence (W) + Feast-Execute stoppen Assassinen & sichern Objectives.',
-    synergyReason: 'Riesige AP-Frontline mit Objektiv-Sicherheit & Knockup.'
+    counterReason: 'Silence (W) + Feast execute stop assassins & secure objectives.',
+    synergyReason: 'Massive AP frontline with objective security & knockup.'
   },
 
   // ======================== JUNGLE ========================
@@ -153,104 +153,104 @@ const DRAFT_ROSTER = [
     tags: ['tank', 'frontline', 'engage', 'cc', 'peel'],
     counters: ['MasterYi', 'KhaZix', 'Talon', 'Zed', 'LeeSin'],
     synergies: ['Yasuo', 'Yone', 'Irelia', 'Jax', 'Renekton', 'Camille', 'Smolder', 'Jinx'],
-    counterReason: 'Ketten-CC & Tankiness stoppen Assassinen & schützen eigene Carries.',
-    synergyReason: 'Melee-Verbündete stacken ihren E-Stun blitzschnell für Picks.'
+    counterReason: 'Chain CC & tankiness shut down assassins and protect carries.',
+    synergyReason: 'Melee allies stack her E stun almost instantly for picks.'
   },
   {
     id: 'JarvanIV', name: 'Jarvan IV', roles: ['JUNGLE'], dmg: 'AD', blindSafe: true,
     tags: ['bruiser', 'frontline', 'engage', 'knockup', 'cc', 'wombo'],
     counters: ['Karthus', 'Kindred', 'Fiddlesticks', 'Nidalee', 'Graves'],
     synergies: ['Orianna', 'Yasuo', 'MissFortune', 'Rumble', 'Galio', 'Lux', 'Brand', 'AurelionSol'],
-    counterReason: 'E-Q + Cataclysm sperrt immobile Carries ohne Dash im Käfig ein.',
-    synergyReason: 'Einer der besten Teamfight-Setups für Orianna/MF/Yasuo-Kombos.'
+    counterReason: 'E-Q + Cataclysm traps immobile carries with no dash.',
+    synergyReason: 'One of the best teamfight setups for Orianna/MF/Yasuo combos.'
   },
   {
     id: 'Amumu', name: 'Amumu', roles: ['JUNGLE', 'UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['tank', 'frontline', 'engage', 'cc', 'wombo', 'anti_ad'],
     counters: ['Zed', 'Yasuo', 'Samira', 'Viego', 'MasterYi', 'Jinx'],
     synergies: ['MissFortune', 'Orianna', 'Brand', 'Swain', 'Katarina', 'Lux', 'AurelionSol'],
-    counterReason: 'Doppel-Q + riesige AoE-Stun-Ult friert komplette Engage/Assassin-Comps ein.',
-    synergyReason: 'Verstärkt AP-Team-Schaden (Passive) und eröffnet perfekte AoE-Ults.'
+    counterReason: 'Double Q + massive AoE stun ult freezes engage/assassin comps.',
+    synergyReason: 'Amps team magic damage (Passive) and opens free AoE ults.'
   },
   {
     id: 'Poppy', name: 'Poppy', roles: ['JUNGLE', 'TOP', 'UTILITY'], dmg: 'AD', blindSafe: false,
     tags: ['tank', 'frontline', 'anti_dash', 'peel', 'cc'],
     counters: ['LeeSin', 'Kayn', 'Belveth', 'Riven', 'Irelia', 'Camille', 'Yasuo', 'Yone', 'Zac', 'Akali', 'LeBlanc', 'Rengar', 'KhaZix'],
     synergies: ['Smolder', 'Jinx', 'KogMaw', 'Senna', 'Orianna', 'Syndra'],
-    counterReason: 'Steadfast Presence (W) stoppt jeden Dash sofort und dreht Fights.',
-    synergyReason: 'Weltklasse-Disengage & Peel für fragile Scaling-Carries.'
+    counterReason: 'Steadfast Presence (W) stops every dash instantly & flips fights.',
+    synergyReason: 'World-class disengage & peel for fragile scaling carries.'
   },
   {
     id: 'Rammus', name: 'Rammus', roles: ['JUNGLE'], dmg: 'AP', blindSafe: false,
     tags: ['tank', 'frontline', 'engage', 'cc', 'anti_ad'],
     counters: ['MasterYi', 'Belveth', 'Viego', 'Yasuo', 'Yone', 'Tryndamere', 'Graves', 'Kindred', 'Jinx', 'Draven'],
     synergies: ['Orianna', 'Ahri', 'Lux', 'Smolder', 'Senna'],
-    counterReason: 'Reflektiert Autoattack-Schaden & erzwingt Taunt gegen AD-Hypercarries.',
-    synergyReason: 'Zuverlässiger Pick-Engage für Burst-Mages & Scaling-ADCs.'
+    counterReason: 'Reflects auto damage & forces taunts on AD hypercarries.',
+    synergyReason: 'Reliable pick engage for burst mages & scaling ADCs.'
   },
   {
     id: 'LeeSin', name: 'Lee Sin', roles: ['JUNGLE'], dmg: 'AD', blindSafe: true,
     tags: ['bruiser', 'mobile', 'engage', 'knockup'],
     counters: ['Kindred', 'Karthus', 'Viego', 'Evelynn', 'Lillia', 'Kayn'],
     synergies: ['Yasuo', 'Renekton', 'LeBlanc', 'Ahri', 'Syndra', 'Lissandra'],
-    counterReason: 'Starke Early-Invades & Dragon’s Rage-Kick gegen schwache Early-Jungler.',
-    synergyReason: 'Ult-Kick dient direkt als Yasuo-Setup & sichert frühes Snowball-Tempo.'
+    counterReason: 'Strong early invades & Dragon’s Rage kick vs weak early junglers.',
+    synergyReason: 'Ult kick sets up Yasuo directly & drives early snowball tempo.'
   },
   {
     id: 'Viego', name: 'Viego', roles: ['JUNGLE'], dmg: 'AD', blindSafe: true,
     tags: ['bruiser', 'mobile', 'anti_tank'],
     counters: ['Graves', 'Sejuani', 'Amumu', 'Kayn', 'Karthus'],
     synergies: ['Nautilus', 'Leona', 'Ahri', 'Galio', 'Lissandra', 'Renekton'],
-    counterReason: 'Hoher Sustained-DPS + %HP-Passive & unberechenbare Possession-Resets.',
-    synergyReason: 'Braucht nur einen schnellen Pick durch CC-Teammates für den Fight-Reset.'
+    counterReason: 'High sustained DPS + %HP passive & unpredictable possession resets.',
+    synergyReason: 'Needs just one fast pick from CC allies to chain fight resets.'
   },
   {
     id: 'Diana', name: 'Diana', roles: ['JUNGLE', 'MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['assassin', 'engage', 'knockup', 'wombo', 'mobile'],
     counters: ['Katarina', 'Akali', 'Karthus', 'Ekko', 'Nocturne'],
     synergies: ['Yasuo', 'Orianna', 'MissFortune', 'Amumu', 'Galio', 'Leona'],
-    counterReason: 'Schneller Jungle-Clear & explosiver Teamfight-Pull.',
-    synergyReason: 'Eines der stärksten Yasuo/Orianna-Combo-Setups im Spiel.'
+    counterReason: 'Fast jungle clear & explosive teamfight pull.',
+    synergyReason: 'One of the strongest Yasuo/Orianna combo setups in the game.'
   },
   {
     id: 'Wukong', name: 'Wukong', roles: ['JUNGLE', 'TOP'], dmg: 'AD', blindSafe: true,
     tags: ['bruiser', 'frontline', 'engage', 'knockup', 'wombo', 'anti_ad'],
     counters: ['Viego', 'LeeSin', 'KhaZix', 'Riven', 'Jayce'],
     synergies: ['Yasuo', 'Orianna', 'MissFortune', 'Ahri', 'Lulu'],
-    counterReason: 'Hohe Rüstungspassive & Doppel-Knockup-Ult dominieren AD-Skirmishes.',
-    synergyReason: 'Zwei AoE-Knockups in Folge perfekt für Yasuo & AoE-Mages.'
+    counterReason: 'High armor passive & double-knockup ult dominate AD skirmishes.',
+    synergyReason: 'Back-to-back AoE knockups tailor-made for Yasuo & AoE mages.'
   },
   {
     id: 'Lillia', name: 'Lillia', roles: ['JUNGLE'], dmg: 'AP', blindSafe: false,
     tags: ['mobile', 'anti_tank', 'wombo', 'cc'],
     counters: ['Sion', 'Ornn', 'Chogath', 'Sejuani', 'Zac', 'Maokai', 'Rammus', 'DrMundo'],
     synergies: ['Yasuo', 'MissFortune', 'Jhin', 'Ornn', 'Malphite', 'Swain'],
-    counterReason: 'True-Damage-Q & extreme Laufschnelligkeit kiten jeden Tank zu Tode.',
-    synergyReason: 'Schlaf-Ult (R) bereitet kostenlose Teamfight-Wombos vor.'
+    counterReason: 'True damage Q & extreme move speed kite every tank to death.',
+    synergyReason: 'Sleep ult (R) sets up free teamfight wombo combos.'
   },
   {
     id: 'Vi', name: 'Vi', roles: ['JUNGLE'], dmg: 'AD', blindSafe: true,
     tags: ['bruiser', 'engage', 'knockup', 'anti_dash', 'cc'],
     counters: ['Zeri', 'Kalista', 'Ezreal', 'Vayne', 'Ahri', 'Katarina', 'Akali', 'MasterYi'],
     synergies: ['Ahri', 'Syndra', 'Yasuo', 'KaiSa', 'Galio', 'Viktor'],
-    counterReason: 'Unaufhaltsame Point-and-Click-Ult sperrt mobile Hypercarries sicher fest.',
-    synergyReason: 'Garantiert Burst-Mages & Kai’Sa einen freien Lock-On-Kill.'
+    counterReason: 'Unstoppable point-and-click ult locks down mobile hypercarries.',
+    synergyReason: 'Gives burst mages & Kai’Sa a free lock-on kill.'
   },
   {
     id: 'Nocturne', name: 'Nocturne', roles: ['JUNGLE'], dmg: 'AD', blindSafe: true,
     tags: ['assassin', 'engage', 'spellshield'],
     counters: ['Jhin', 'MissFortune', 'Lux', 'Xerath', 'VelKoz', 'Karthus', 'Ashe', 'Caitlyn'],
     synergies: ['Orianna', 'Shen', 'Galio', 'TwistedFate', 'KaiSa', 'Neeko'],
-    counterReason: 'Paranoia-Dive schaltet immobile Poke-Mages & ADCs isoliert aus.',
-    synergyReason: 'Globale Paranoia + Orianna-Ball / Galio-Ult / Shen-Ult.'
+    counterReason: 'Paranoia dive isolates immobile poke mages & ADCs.',
+    synergyReason: 'Global Paranoia combos with Orianna Ball, Galio R, and Shen R.'
   },
   {
     id: 'Graves', name: 'Graves', roles: ['JUNGLE'], dmg: 'AD', blindSafe: true,
     tags: ['bruiser', 'anti_ad', 'mobile'],
     counters: ['Kindred', 'Kayn', 'LeeSin', 'Rengar', 'Viego', 'Belveth'],
     synergies: ['Nautilus', 'Leona', 'TwistedFate', 'Lissandra', 'Renekton'],
-    counterReason: 'Stackt Rüstung (E) und kontert Melee-AD-Jungler durch Invades.',
-    synergyReason: 'Follow-up auf harte Lane-CC sichert schnelles Snowballing.'
+    counterReason: 'Stacks armor (E) & bullies melee AD junglers via invades.',
+    synergyReason: 'Follow-up on hard lane CC enables fast snowballing.'
   },
 
   // ======================== MIDDLE ========================
@@ -259,120 +259,120 @@ const DRAFT_ROSTER = [
     tags: ['anti_dash', 'cc', 'engage', 'burst'],
     counters: ['Yasuo', 'Yone', 'Akali', 'Irelia', 'Katarina', 'Ahri', 'LeBlanc', 'Zed', 'Kalista', 'Sylas', 'Qiyana'],
     synergies: ['JarvanIV', 'Vi', 'Nocturne', 'Sejuani', 'Nautilus'],
-    counterReason: 'Gloom-Passive bestraft jeden gegnerischen Dash mit Fear & Bonus-DMG.',
-    synergyReason: 'Schneller Reset-Follow-up in aggressive Dive-Skirmishes.'
+    counterReason: 'Gloom passive punishes every enemy dash with fear & bonus damage.',
+    synergyReason: 'Fast reset follow-up into aggressive dive skirmishes.'
   },
   {
     id: 'Lissandra', name: 'Lissandra', roles: ['MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['anti_dash', 'cc', 'engage', 'peel', 'wombo'],
     counters: ['Yasuo', 'Yone', 'Akali', 'Zed', 'Fizz', 'Katarina', 'LeBlanc', 'Talon', 'Sylas'],
     synergies: ['Viego', 'Graves', 'LeeSin', 'JarvanIV', 'KaiSa', 'Jinx', 'MissFortune'],
-    counterReason: 'Point-and-Click-Ult + Root (W) legen Assassinen komplett still.',
-    synergyReason: 'Perfekter Engage/Lockdown für Jungler-Ganks & Teamfight-Resets.'
+    counterReason: 'Point-and-click ult + root (W) completely lock down assassins.',
+    synergyReason: 'Ideal engage/lockdown for jungler ganks & teamfight resets.'
   },
   {
     id: 'Galio', name: 'Galio', roles: ['MIDDLE', 'UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['tank', 'frontline', 'anti_ap', 'cc', 'peel', 'knockup', 'engage'],
     counters: ['Akali', 'Fizz', 'Katarina', 'LeBlanc', 'Sylas', 'Ahri', 'Diana', 'Ekko', 'Evelynn'],
     synergies: ['Camille', 'JarvanIV', 'Vi', 'Nocturne', 'Yasuo', 'KaiSa', 'Jinx'],
-    counterReason: 'Magieschild + AoE-Taunt ersticken AP-Assassinen & AP-Comps.',
-    synergyReason: 'Hero’s Entrance (R) dreht jeden Diver-Engage in ein Wombo.'
+    counterReason: 'Magic shield + AoE taunt suffocate AP assassins & AP comps.',
+    synergyReason: 'Hero’s Entrance (R) turns every diver engage into a wombo.'
   },
   {
     id: 'Orianna', name: 'Orianna', roles: ['MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['wombo', 'peel', 'poke', 'cc'],
     counters: ['Syndra', 'Viktor', 'Ryze', 'Cassiopeia', 'Annie', 'Malzahar'],
     synergies: ['Malphite', 'JarvanIV', 'Diana', 'Wukong', 'Nocturne', 'Vi', 'Rengar', 'Zac', 'Camille'],
-    counterReason: 'Sichere Blind-Pick-Lane mit starker Kontrolle & konstantem Teamfight-DPS.',
-    synergyReason: 'Shockwave auf tauchenden Engage-Junglern gewinnt Teamfights sofort.'
+    counterReason: 'Safe blind-pick lane with strong zone control & steady DPS.',
+    synergyReason: 'Shockwave on diving engage junglers wins teamfights on the spot.'
   },
   {
     id: 'Malzahar', name: 'Malzahar', roles: ['MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['anti_dash', 'cc', 'spellshield', 'anti_tank'],
     counters: ['Zed', 'Yasuo', 'Akali', 'Fizz', 'Katarina', 'LeBlanc', 'Qiyana', 'Sylas', 'Vladimir'],
     synergies: ['Vi', 'JarvanIV', 'LeeSin', 'MissFortune', 'Caitlyn', 'Viego'],
-    counterReason: 'Unterdrückung (R) erzwingt QSS und neutralisiert den gefährlichsten Carry.',
-    synergyReason: 'Sicherer Waveclear & punktgenaues Gank-Setup für jeden Jungler.'
+    counterReason: 'Suppression (R) forces QSS and neutralizes the main carry threat.',
+    synergyReason: 'Safe waveclear & pinpoint gank setup for any jungler.'
   },
   {
     id: 'Sylas', name: 'Sylas', roles: ['MIDDLE'], dmg: 'AP', blindSafe: false,
     tags: ['bruiser', 'mobile', 'healer', 'cc'],
     counters: ['Malphite', 'Swain', 'Amumu', 'Chogath', 'Ornn', 'TwistedFate', 'Alistar', 'Ashe'],
     synergies: ['Sejuani', 'JarvanIV', 'Renekton', 'Nautilus', 'Leona'],
-    counterReason: 'Stiehlt spielentscheidende Gegner-Ults (Malphite/Swain/Alistar) mit AP-Skalierung.',
-    synergyReason: 'Gewinnt frühe Skirmishes mit hartem CC-Follow-up.'
+    counterReason: 'Hijacks game-changing enemy ults (Malphite/Swain/Alistar) with AP scaling.',
+    synergyReason: 'Wins early skirmishes alongside hard CC follow-up.'
   },
   {
     id: 'Yasuo', name: 'Yasuo', roles: ['MIDDLE', 'BOTTOM'], dmg: 'AD', blindSafe: false,
     tags: ['mobile', 'hypercarry', 'wombo', 'knockup'],
     counters: ['Lux', 'Zoe', 'Ahri', 'Veigar', 'Syndra', 'Orianna', 'VelKoz', 'Xerath', 'AurelionSol'],
     synergies: ['Malphite', 'Diana', 'JarvanIV', 'Wukong', 'Alistar', 'Nautilus', 'Ornn', 'Gragas', 'Yone', 'Aatrox', 'LeeSin'],
-    counterReason: 'Wind Wall (W) löscht gegnerische Skillshot-Ults & Projektile aus.',
-    synergyReason: 'Verwandelt jeden Team-Knockup sofort in Last Breath (R).'
+    counterReason: 'Wind Wall (W) erases enemy skillshot ults & projectiles.',
+    synergyReason: 'Turns every team knockup into an instant Last Breath (R).'
   },
   {
     id: 'Yone', name: 'Yone', roles: ['MIDDLE', 'TOP'], dmg: 'MIXED', blindSafe: false,
     tags: ['mobile', 'hypercarry', 'knockup', 'engage', 'wombo'],
     counters: ['Veigar', 'Lux', 'AurelionSol', 'Azir', 'Xerath', 'Viktor', 'Syndra'],
     synergies: ['Ornn', 'Malphite', 'Lillia', 'Sejuani', 'Orianna', 'MissFortune'],
-    counterReason: 'E-Snapback + hoher Mixed-DPS strafen immobile Scaling-Mages.',
-    synergyReason: 'Starker AoE-Knockup-Teamfight & konstante Side-Lane-Bedrohung.'
+    counterReason: 'E snapback + high mixed DPS punish immobile scaling mages.',
+    synergyReason: 'Strong AoE knockup teamfight & constant sidelane threat.'
   },
   {
     id: 'Ahri', name: 'Ahri', roles: ['MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['mobile', 'cc', 'engage'],
     counters: ['VelKoz', 'Xerath', 'Syndra', 'TwistedFate', 'Viktor', 'Ziggs'],
     synergies: ['Vi', 'JarvanIV', 'LeeSin', 'Sejuani', 'Nocturne', 'Nautilus'],
-    counterReason: 'Sichere Blind-Pick-Lane mit starker Mobilität & Pick-Potenzial.',
-    synergyReason: 'Charm + Spirit Rush folgen mühelos auf Dive-Jungler.'
+    counterReason: 'Safe blind-pick lane with strong mobility & pick potential.',
+    synergyReason: 'Charm + Spirit Rush effortlessly follow up on dive junglers.'
   },
   {
     id: 'Syndra', name: 'Syndra', roles: ['MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['poke', 'cc', 'stack', 'disengage'],
     counters: ['Azir', 'Viktor', 'Orianna', 'AurelionSol', 'Malzahar', 'TwistedFate'],
     synergies: ['LeeSin', 'JarvanIV', 'Vi', 'Sejuani', 'Nautilus', 'Leona'],
-    counterReason: 'Hoher Lane-Druck + E-Stun-Disengage & 100-Splinter-Execute.',
-    synergyReason: 'Starkes Pick-Setup durch Scatter the Weak über lange Distanz.'
+    counterReason: 'Strong lane pressure + E stun disengage & 100-splinter execute.',
+    synergyReason: 'Long-range pick setup via Scatter the Weak (E).'
   },
   {
     id: 'Viktor', name: 'Viktor', roles: ['MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['poke', 'stack', 'anti_tank', 'disengage'],
     counters: ['Azir', 'Ryze', 'Malzahar', 'Cassiopeia', 'Vex', 'Annie'],
     synergies: ['Ornn', 'Sejuani', 'JarvanIV', 'Nautilus', 'Braum', 'Sion'],
-    counterReason: 'Beherrscht Kontrollzonen & skaliert mit E-Upgrade extrem sicher.',
-    synergyReason: 'Mit stabiler Frontline fast unangreifbarer Late-Game-Control-Mage.'
+    counterReason: 'Dominates control zones & scales reliably with E upgrade.',
+    synergyReason: 'Nearly untouchable late-game control mage behind a solid frontline.'
   },
   {
     id: 'AurelionSol', name: 'Aurelion Sol', roles: ['MIDDLE'], dmg: 'AP', blindSafe: false,
     tags: ['stack', 'anti_tank', 'wombo', 'poke'],
     counters: ['Malzahar', 'Ornn', 'Sion', 'Chogath', 'Galio', 'Viktor'],
     synergies: ['Amumu', 'JarvanIV', 'Ornn', 'Sejuani', 'Nautilus', 'Maokai'],
-    counterReason: 'Zerreißt langsame Frontlines mit %Max-HP-Q und Stardust-Skalierung.',
-    synergyReason: 'Harte Team-CC hält Gegner perfekt im E+R-Stardust-Zentrum.'
+    counterReason: 'Shreds slow frontlines with % max HP Q and Stardust scaling.',
+    synergyReason: 'Hard team CC holds enemies right inside the E+R Stardust zone.'
   },
   {
     id: 'Cassiopeia', name: 'Cassiopeia', roles: ['MIDDLE'], dmg: 'AP', blindSafe: false,
     tags: ['anti_dash', 'anti_tank', 'hypercarry', 'cc'],
     counters: ['Yasuo', 'Yone', 'Irelia', 'Sylas', 'Katarina', 'Ryze', 'Sion', 'Chogath'],
     synergies: ['Amumu', 'Sejuani', 'Ornn', 'Sion', 'Lulu', 'Braum'],
-    counterReason: 'Miasma (W) verbietet Dashes/Flash komplett & schmilzt Tanks mit E-Spam.',
-    synergyReason: 'Hoher AP-DPS ergänzt AD-lastige Frontline-Comps ideal.'
+    counterReason: 'Miasma (W) denies dashes/Flash completely & melts tanks with E spam.',
+    synergyReason: 'High sustained AP DPS rounds out AD-heavy frontline comps.'
   },
   {
     id: 'TwistedFate', name: 'Twisted Fate', roles: ['MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['cc', 'anti_dash', 'engage'],
     counters: ['Akali', 'Talon', 'Evelynn', 'Twitch', 'Rengar', 'Vayne'],
     synergies: ['Camille', 'Nocturne', 'Shen', 'JarvanIV', 'Pantheon', 'TahmKench'],
-    counterReason: 'Deckt Unsichtbarkeit mit R auf & setzt garantierten Gold-Card-Stun.',
-    synergyReason: 'Globale Destiny-Ult macht jede Side-Lane sofort zu einem 2v1.'
+    counterReason: 'Reveals stealth with R & locks down guaranteed Gold Card stun.',
+    synergyReason: 'Global Destiny ult turns every sidelane into an instant 2v1.'
   },
   {
     id: 'Veigar', name: 'Veigar', roles: ['MIDDLE'], dmg: 'AP', blindSafe: false,
     tags: ['stack', 'anti_dash', 'cc', 'wombo'],
     counters: ['Yasuo', 'Yone', 'Ahri', 'Azir', 'Ryze', 'Vex', 'Sylas'],
     synergies: ['JarvanIV', 'Amumu', 'Ornn', 'Sejuani', 'Sion', 'Braum'],
-    counterReason: 'Event Horizon (E) sperrt mobile Gegner im Fight sicher ein.',
-    synergyReason: 'Kombiniert extrem stark mit Jarvan/Amumu/Ornn-Engages.'
+    counterReason: 'Event Horizon (E) reliably traps mobile threats in fights.',
+    synergyReason: 'Pairs explosively with Jarvan, Amumu, and Ornn engages.'
   },
 
   // ======================== BOTTOM ========================
@@ -381,112 +381,112 @@ const DRAFT_ROSTER = [
     tags: ['hypercarry', 'mobile', 'wombo'],
     counters: ['Jinx', 'Smolder', 'Ezreal', 'KogMaw', 'Zeri', 'Yuumi', 'Sona', 'Soraka'],
     synergies: ['Nautilus', 'Leona', 'Rell', 'Alistar', 'Thresh', 'Blitzcrank', 'Amumu'],
-    counterReason: 'Wind-Wall-W blockt Projektile & snowballed gegen fragile Scaling-Lanes.',
-    synergyReason: 'Verlängert jeden All-In-CC-Engage sofort in eine Inferno-Ult (R).'
+    counterReason: 'Blade Whirl (W) blocks projectiles & snowballs vs fragile scaling lanes.',
+    synergyReason: 'Extends every all-in CC engage into an Inferno Trigger (R).'
   },
   {
     id: 'KaiSa', name: "Kai'Sa", roles: ['BOTTOM'], dmg: 'MIXED', blindSafe: true,
     tags: ['hypercarry', 'mobile', 'anti_tank'],
     counters: ['Ezreal', 'Jinx', 'Sivir', 'Aphelios', 'Sion', 'Chogath'],
     synergies: ['Nautilus', 'Leona', 'Rell', 'Alistar', 'Thresh', 'Vi', 'Ornn', 'Malphite', 'Galio'],
-    counterReason: 'Hoher Mixed-DPS & Assassinen-Dive auf isolierte Ziele.',
-    synergyReason: 'Jeder Ally-CC stackt Plasma für sofortiges R-Follow-up.'
+    counterReason: 'High mixed DPS & assassin dive onto isolated targets.',
+    synergyReason: 'Every ally CC stacks Plasma for instant R follow-up.'
   },
   {
     id: 'Jinx', name: 'Jinx', roles: ['BOTTOM'], dmg: 'AD', blindSafe: true,
     tags: ['hypercarry', 'anti_tank', 'poke'],
     counters: ['Sion', 'Ornn', 'Braum', 'Sivir', 'Aphelios', 'Xayah'],
     synergies: ['Lulu', 'Milio', 'Thresh', 'Braum', 'Nautilus', 'Ornn', 'Sion'],
-    counterReason: 'Gewinnt spätes Teamfighting über Raketen-Reichweite & Get-Excited-Resets.',
-    synergyReason: 'Einmal gepeelt oder mit Knockup eröffnet, räumt sie komplette Fights ab.'
+    counterReason: 'Wins late teamfights with rocket range & Get Excited resets.',
+    synergyReason: 'Once peeled or given a knockup, she cleans up entire fights.'
   },
   {
     id: 'Caitlyn', name: 'Caitlyn', roles: ['BOTTOM'], dmg: 'AD', blindSafe: true,
     tags: ['poke', 'disengage'],
     counters: ['Smolder', 'Vayne', 'KaiSa', 'Jinx', 'KogMaw', 'Zeri', 'Ezreal', 'Aphelios'],
     synergies: ['Lux', 'Morgana', 'Karma', 'Zyra', 'Bard', 'Nautilus'],
-    counterReason: '650 Reichweite bestraft Short-Range- & Scaling-ADCs schon ab Level 1.',
-    synergyReason: 'Jeder Root/Stun (Lux/Morgana) garantiert eine tödliche Headshot-Falle.'
+    counterReason: '650 range punishes short-range & scaling ADCs from level 1.',
+    synergyReason: 'Every root/stun (Lux/Morgana) guarantees a deadly trap headshot.'
   },
   {
     id: 'Xayah', name: 'Xayah', roles: ['BOTTOM'], dmg: 'AD', blindSafe: true,
     tags: ['hypercarry', 'disengage', 'anti_dash', 'cc'],
     counters: ['KaiSa', 'Samira', 'Nautilus', 'Leona', 'Zed', 'Nocturne', 'Vi', 'Rengar', 'Rakan'],
     synergies: ['Rakan', 'Braum', 'Nautilus', 'Thresh', 'Milio', 'Lulu'],
-    counterReason: 'Featherstorm (R) weicht Dive-Engages & Assassinen mühelos aus.',
-    synergyReason: 'Unschlagbares Duo mit Rakan; sehr starker Self-Peel gegen Dive.'
+    counterReason: 'Featherstorm (R) cleanly dodges dive engages & assassins.',
+    synergyReason: 'Iconic duo with Rakan; strong self-peel against dive.'
   },
   {
     id: 'Ezreal', name: 'Ezreal', roles: ['BOTTOM'], dmg: 'AD', blindSafe: true,
     tags: ['poke', 'mobile', 'disengage'],
     counters: ['Blitzcrank', 'Nautilus', 'Leona', 'Thresh', 'Ashe', 'Caitlyn', 'Pyke'],
     synergies: ['Karma', 'Bard', 'Yuumi', 'Braum', 'Lux', 'Nami'],
-    counterReason: 'Arcane Shift (E) bricht Hooks & ermöglicht sicheres Farmen in Druck-Lanes.',
-    synergyReason: 'Lässt Support frei roamen und dominiert Mid-Game-Poke-Fights.'
+    counterReason: 'Arcane Shift (E) breaks hooks & farms safely into pressure lanes.',
+    synergyReason: 'Lets support roam freely & dominates mid-game poke fights.'
   },
   {
     id: 'Sivir', name: 'Sivir', roles: ['BOTTOM'], dmg: 'AD', blindSafe: true,
     tags: ['spellshield', 'poke', 'disengage', 'hypercarry'],
     counters: ['Blitzcrank', 'Nautilus', 'Thresh', 'Pyke', 'Ashe', 'Jhin', 'Morgana', 'Caitlyn', 'Lux'],
     synergies: ['Yuumi', 'Lulu', 'Milio', 'Karma', 'Darius', 'Volibear', 'Sion'],
-    counterReason: 'Spell Shield (E) schluckt Hooks/CC; endloser Waveclear neutralisiert Siege.',
-    synergyReason: 'On The Hunt (R) gibt Juggernauts & Bruisern den perfekten Engage-Sprint.'
+    counterReason: 'Spell Shield (E) eats hooks/CC; endless waveclear stops sieges.',
+    synergyReason: 'On The Hunt (R) gives juggernauts & bruisers an engage sprint.'
   },
   {
     id: 'MissFortune', name: 'Miss Fortune', roles: ['BOTTOM'], dmg: 'AD', blindSafe: true,
     tags: ['wombo', 'poke'],
     counters: ['Jhin', 'Draven', 'Aphelios', 'Sivir', 'Ashe', 'Seraphine'],
     synergies: ['Amumu', 'JarvanIV', 'Malphite', 'Leona', 'Rell', 'Nautilus', 'Maokai', 'Orianna'],
-    counterReason: 'Hoher Lane-Poke + spielentscheidende Bullet-Time-Ult in Engstellen.',
-    synergyReason: 'Brutale Wombo-Combo mit jedem AoE-Stun oder Käfig.'
+    counterReason: 'Heavy lane poke + game-winning Bullet Time ult in chokepoints.',
+    synergyReason: 'Brutal wombo combo with any AoE stun or cage.'
   },
   {
     id: 'Ashe', name: 'Ashe', roles: ['BOTTOM'], dmg: 'AD', blindSafe: true,
     tags: ['cc', 'engage', 'poke', 'disengage'],
     counters: ['Draven', 'Lucian', 'Kalista', 'Vayne', 'Darius', 'Udyr'],
     synergies: ['Seraphine', 'Milio', 'Braum', 'Zyra', 'MissFortune', 'Nautilus'],
-    counterReason: 'Permanenter Slow kitet Bruiser & Arrow (R) erzwingt picks über die Map.',
-    synergyReason: 'Zuverlässige Lane-Priorität & weltweites Engage-Setup.'
+    counterReason: 'Perma-slow kites bruisers & Enchanted Crystal Arrow forces map picks.',
+    synergyReason: 'Reliable lane priority & global engage setup.'
   },
   {
     id: 'Draven', name: 'Draven', roles: ['BOTTOM'], dmg: 'AD', blindSafe: false,
     tags: ['stack', 'hypercarry'],
     counters: ['Smolder', 'Vayne', 'Ezreal', 'KaiSa', 'Jinx', 'Sivir', 'Zeri', 'KogMaw'],
     synergies: ['Nautilus', 'Leona', 'Thresh', 'Blitzcrank', 'Pyke', 'Janna', 'Renata'],
-    counterReason: 'Erdrückender Early-DMG gewinnt fast jede All-In-Botlane vor Minute 10.',
-    synergyReason: 'Braucht frühen Engage/Hook für schnellen Adoration-Cash-In.'
+    counterReason: 'Crushing early DPS wins nearly every bot all-in pre-10.',
+    synergyReason: 'Thrives with early engage/hooks for fast Adoration cash-ins.'
   },
   {
     id: 'KogMaw', name: "Kog'Maw", roles: ['BOTTOM'], dmg: 'MIXED', blindSafe: false,
     tags: ['hypercarry', 'anti_tank'],
     counters: ['Sion', 'Ornn', 'Chogath', 'DrMundo', 'KSante', 'Malphite', 'Rammus'],
     synergies: ['Lulu', 'Milio', 'Braum', 'Janna', 'TahmKench', 'Zilean'],
-    counterReason: 'Höchster Tank-Schredder-DPS im gesamten Spiel (Mixed %Max-HP-W).',
-    synergyReason: 'Mit Lulu/Milio praktisch unaufhaltsame Protect-the-Carry-Wincondition.'
+    counterReason: 'Highest tank-shredding DPS in the game (mixed % max HP W).',
+    synergyReason: 'Unstoppable protect-the-carry win condition with Lulu/Milio.'
   },
   {
     id: 'Smolder', name: 'Smolder', roles: ['BOTTOM', 'MIDDLE'], dmg: 'MIXED', blindSafe: true,
     tags: ['stack', 'anti_tank', 'hypercarry', 'poke'],
     counters: ['Sion', 'Ornn', 'Chogath', 'DrMundo', 'Malphite', 'Sejuani'],
     synergies: ['Lulu', 'Milio', 'Braum', 'Nautilus', 'Ornn', 'Sion', 'Sejuani'],
-    counterReason: '225 Stacks (True-Damage-Burn + Execute) schmelzen jede Tank-Frontline.',
-    synergyReason: 'Liebt stabile Frontlines & Peel, um sicher 125/225 Stacks zu erreichen.'
+    counterReason: '225 stacks (true damage burn + execute) melt any tank frontline.',
+    synergyReason: 'Loves sturdy frontlines & peel to safely hit 125/225 stacks.'
   },
   {
     id: 'Varus', name: 'Varus', roles: ['BOTTOM'], dmg: 'MIXED', blindSafe: true,
     tags: ['poke', 'cc', 'anti_tank', 'engage'],
     counters: ['Draven', 'Lucian', 'Vayne', 'Sion', 'Ornn', 'Chogath', 'TahmKench'],
     synergies: ['Nautilus', 'Leona', 'Karma', 'Braum', 'Ashe', 'Lux'],
-    counterReason: 'Flexibler On-Hit/Poke-Pick mit starkem Chain-of-Corruption-Lockdown.',
-    synergyReason: 'Dominante Lane-Dominanz und verlässlicher Fight-Start.'
+    counterReason: 'Flexible on-hit/poke pick with strong Chain of Corruption lockdown.',
+    synergyReason: 'Dominant lane pressure and reliable fight engage.'
   },
   {
     id: 'Jhin', name: 'Jhin', roles: ['BOTTOM'], dmg: 'AD', blindSafe: true,
     tags: ['poke', 'cc'],
     counters: ['Vayne', 'Ezreal', 'Smolder', 'Caitlyn', 'Ashe'],
     synergies: ['Nautilus', 'Leona', 'Xerath', 'Zyra', 'Morgana', 'Karma', 'Bard'],
-    counterReason: 'Gutes Burst-Trading & langfristige Pick-W (Deadly Flourish).',
-    synergyReason: 'Verwandelt jeden Poke-Treffer eines Verbündeten sofort in einen Root.'
+    counterReason: 'Strong burst trades & long-range pick W (Deadly Flourish).',
+    synergyReason: 'Turns any ally poke hit into an instant root.'
   },
 
   // ======================== UTILITY (SUPPORT) ========================
@@ -495,112 +495,112 @@ const DRAFT_ROSTER = [
     tags: ['spellshield', 'disengage', 'cc', 'anti_dash'],
     counters: ['Blitzcrank', 'Nautilus', 'Leona', 'Thresh', 'Alistar', 'Pyke', 'Amumu', 'Rell', 'Vi'],
     synergies: ['Caitlyn', 'Jhin', 'MissFortune', 'Varus', 'Ezreal'],
-    counterReason: 'Black Shield (E) negiert Hooks & All-In-CC komplett.',
-    synergyReason: '3-Sekunden-Bindung garantiert Caitlyn-Fallen & Jhin-W.'
+    counterReason: 'Black Shield (E) completely negates hooks & all-in CC.',
+    synergyReason: '3-second root guarantees Caitlyn traps & Jhin W follow-up.'
   },
   {
     id: 'Braum', name: 'Braum', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['tank', 'frontline', 'peel', 'disengage', 'cc', 'anti_ad'],
     counters: ['Nautilus', 'Leona', 'Blitzcrank', 'Ornn', 'MissFortune', 'Samira', 'Ezreal', 'Lucian', 'Caitlyn'],
     synergies: ['Lucian', 'Jinx', 'Smolder', 'KogMaw', 'Vayne', 'Xayah', 'Ashe', 'Kalista'],
-    counterReason: 'Unbreakable (E) fängt Projektile & Ults ab und kontert All-In-Supports.',
-    synergyReason: 'Concussive Blows + starker Peel für Hypercarries & Stack-ADCs.'
+    counterReason: 'Unbreakable (E) intercepts projectiles/ults & counters all-in supports.',
+    synergyReason: 'Concussive Blows + strong peel for hypercarries & stack ADCs.'
   },
   {
     id: 'Lulu', name: 'Lulu', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['enchanter', 'peel', 'disengage', 'anti_dash', 'healer'],
     counters: ['Zed', 'Akali', 'Katarina', 'Kayn', 'Rengar', 'Viego', 'MasterYi', 'Yasuo', 'Yone', 'Leona', 'Samira'],
     synergies: ['KogMaw', 'Jinx', 'Vayne', 'Smolder', 'Twitch', 'KaiSa', 'Zeri', 'Xayah'],
-    counterReason: 'Polymorph (W) + Wild Growth (R) schalten jeden Assassinen/Diver aus.',
-    synergyReason: 'Beste Enchanter-Synergie im Spiel für Hypercarries & Stack-ADCs.'
+    counterReason: 'Polymorph (W) + Wild Growth (R) shut down every assassin/diver.',
+    synergyReason: 'Best enchanter synergy in the game for hypercarries & stack ADCs.'
   },
   {
     id: 'Milio', name: 'Milio', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['enchanter', 'peel', 'disengage', 'healer'],
     counters: ['Ashe', 'Leona', 'Sejuani', 'Amumu', 'Morgana', 'Lissandra', 'Malzahar', 'Nautilus', 'Varus'],
     synergies: ['Jinx', 'KogMaw', 'Smolder', 'Caitlyn', 'Vayne', 'Lucian', 'Xayah'],
-    counterReason: 'Breath of Life (R) cleant komplettes Team-CC & erhöht Carry-Reichweite.',
-    synergyReason: 'Extra Reichweite + Cleanse machen Hypercarries unantastbar.'
+    counterReason: 'Breath of Life (R) cleanses team CC & boosts carry range.',
+    synergyReason: 'Bonus range + AoE cleanse make hypercarries untouchable.'
   },
   {
     id: 'Janna', name: 'Janna', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['enchanter', 'peel', 'disengage', 'anti_dash', 'knockup'],
     counters: ['Leona', 'Rell', 'Alistar', 'Zac', 'JarvanIV', 'LeeSin', 'Rengar', 'Camille', 'Kennen'],
     synergies: ['Draven', 'Jinx', 'Smolder', 'KogMaw', 'Vayne', 'Yasuo'],
-    counterReason: 'Tornado (Q) + Monsoon (R) unterbrechen fast jeden Engage/Jump sofort.',
-    synergyReason: 'AD-Schild stärkt Draven/Carries & Disengage schützt vor All-In.'
+    counterReason: 'Howling Gale (Q) + Monsoon (R) interrupt nearly every engage/dash.',
+    synergyReason: 'AD shield empowers Draven/carries & disengage stops all-ins.'
   },
   {
     id: 'Nautilus', name: 'Nautilus', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['tank', 'frontline', 'engage', 'hook', 'cc', 'anti_dash'],
     counters: ['Vayne', 'Kalista', 'Zeri', 'Katarina', 'Akali', 'Samira', 'Sona', 'Soraka', 'Yuumi'],
     synergies: ['Samira', 'KaiSa', 'Draven', 'Jhin', 'MissFortune', 'Smolder', 'Yasuo', 'Jinx'],
-    counterReason: 'Mehr CC als fast jeder andere Champ — R stoppt mobile Ziele garantiert.',
-    synergyReason: 'Traum-Partner für Samira, Kai’Sa, Draven und Yasuo.'
+    counterReason: 'More CC than almost any champ — R guarantees stopping mobile targets.',
+    synergyReason: 'Dream lane partner for Samira, Kai’Sa, Draven, and Yasuo.'
   },
   {
     id: 'Leona', name: 'Leona', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['tank', 'frontline', 'engage', 'cc', 'anti_ad'],
     counters: ['Sona', 'Soraka', 'Yuumi', 'Senna', 'Jinx', 'KogMaw', 'Smolder', 'Caitlyn'],
     synergies: ['Samira', 'KaiSa', 'MissFortune', 'Draven', 'Jhin', 'Yasuo', 'Diana'],
-    counterReason: 'Starker Level-2/3-All-In zerreißt fragile Enchanter-Botlanes.',
-    synergyReason: 'Unaufhörliche CC-Kette für All-In-ADCs und Wombo-Ults.'
+    counterReason: 'Brutal level 2/3 all-in shreds fragile enchanter botlanes.',
+    synergyReason: 'Relentless CC chain for all-in ADCs and wombo ults.'
   },
   {
     id: 'Thresh', name: 'Thresh', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['tank', 'frontline', 'engage', 'hook', 'peel', 'disengage', 'stack'],
     counters: ['Leona', 'Alistar', 'Rell', 'Zac', 'JarvanIV', 'LeeSin'],
     synergies: ['Jinx', 'Aphelios', 'Draven', 'Samira', 'KaiSa', 'Vayne', 'Senna'],
-    counterReason: 'Flay (E) unterbricht Engage-Dashes & Laterne rettet gefangene Carries.',
-    synergyReason: 'Perfekter Hybrid aus Pick-Engage & Save-Lantern für immobile ADCs.'
+    counterReason: 'Flay (E) interrupts engage dashes & lantern saves caught carries.',
+    synergyReason: 'Balanced hybrid of pick engage & save lantern for immobile ADCs.'
   },
   {
     id: 'Rakan', name: 'Rakan', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['engage', 'knockup', 'mobile', 'cc', 'wombo'],
     counters: ['Ashe', 'Jinx', 'Lux', 'Xerath', 'VelKoz', 'Zyra', 'Soraka'],
     synergies: ['Xayah', 'Yasuo', 'KaiSa', 'Samira', 'MissFortune', 'Orianna', 'Diana'],
-    counterReason: 'Unberechenbare R+W-Reichweite fängt fragile Backlines sofort ab.',
-    synergyReason: ' legendäres Duo mit Xayah & starker Engage für Yasuo/Kai’Sa.'
+    counterReason: 'Unpredictable R+W range catches fragile backlines off guard.',
+    synergyReason: 'Legendary duo with Xayah & strong engage for Yasuo/Kai’Sa.'
   },
   {
     id: 'Alistar', name: 'Alistar', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['tank', 'frontline', 'engage', 'knockup', 'peel', 'cc'],
     counters: ['Blitzcrank', 'Pyke', 'Nautilus', 'Leona', 'Thresh'],
     synergies: ['Yasuo', 'Samira', 'KaiSa', 'Jhin', 'MissFortune', 'Vayne'],
-    counterReason: 'Steckt Hooks gern ein (R-Cleanse) & schleudert Engager mit W weg.',
-    synergyReason: 'Freier AoE-Knockup für Yasuo, Samira und Kai’Sa.'
+    counterReason: 'Happily eats hooks (R cleanse) & headbutts engagers away.',
+    synergyReason: 'Free AoE knockup for Yasuo, Samira, and Kai’Sa.'
   },
   {
     id: 'Nami', name: 'Nami', roles: ['UTILITY'], dmg: 'AP', blindSafe: true,
     tags: ['enchanter', 'healer', 'peel', 'poke', 'knockup', 'cc'],
     counters: ['Draven', 'Caitlyn', 'Zyra', 'Sona', 'Brand'],
     synergies: ['Lucian', 'Smolder', 'Jhin', 'Ezreal', 'Yasuo', 'MissFortune'],
-    counterReason: 'Starker Lane-Sustain & Poke-Trades mit gutem Teamfight-Tidal-Wave.',
-    synergyReason: 'E-Slow/DMG + Bubble ergänzen aggressive Burst-ADCs perfekt.'
+    counterReason: 'Strong lane sustain & poke trades with high-impact Tidal Wave.',
+    synergyReason: 'E slow/dmg + bubble pair cleanly with aggressive burst ADCs.'
   },
   {
     id: 'Renata', name: 'Renata Glasc', roles: ['UTILITY'], dmg: 'AP', blindSafe: false,
     tags: ['enchanter', 'peel', 'disengage', 'anti_ad', 'wombo'],
     counters: ['Belveth', 'MasterYi', 'Jinx', 'Yasuo', 'Yone', 'Samira', 'Viego', 'Draven', 'Tryndamere', 'Leona'],
     synergies: ['Kalista', 'Draven', 'Jinx', 'Samira', 'KogMaw'],
-    counterReason: 'Hostile Takeover (R) lässt gegnerische AD-Carries das eigene Team töten.',
-    synergyReason: 'Bailout (W) verwandelt All-In-Carries in unsterbliche Reset-Maschinen.'
+    counterReason: 'Hostile Takeover (R) turns fed enemy AD carries against their team.',
+    synergyReason: 'Bailout (W) turns all-in carries into immortal reset machines.'
   },
   {
     id: 'Karma', name: 'Karma', roles: ['UTILITY', 'MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['enchanter', 'poke', 'peel', 'disengage'],
     counters: ['Thresh', 'Braum', 'Yuumi', 'Sona', 'Soraka', 'Nautilus'],
     synergies: ['Ezreal', 'Caitlyn', 'Jhin', 'Varus', 'Darius', 'Sion', 'Aatrox'],
-    counterReason: 'Sichere Blind-Pick-Lane mit starkem Level-1-Poke & Team-Speed-Schild.',
-    synergyReason: 'Stärkt Poke-Botlanes & beschleunigt Melee-Bruiser in den Kampf.'
+    counterReason: 'Safe blind-pick lane with strong level-1 poke & team speed shield.',
+    synergyReason: 'Empowers poke botlanes & speeds melee bruisers into fights.'
   },
   {
     id: 'Lux', name: 'Lux', roles: ['UTILITY', 'MIDDLE'], dmg: 'AP', blindSafe: true,
     tags: ['poke', 'cc', 'wombo'],
     counters: ['Brand', 'Zyra', 'Janna', 'Braum', 'Vex', 'Sona'],
     synergies: ['Caitlyn', 'Jhin', 'Ezreal', 'MissFortune', 'JarvanIV', 'Amumu'],
-    counterReason: 'Hohe Reichweite gewinnt Poke-Lanes & sichert Objective-Vision.',
-    synergyReason: 'Q-Root-Setup für Caitlyn-Fallen, Jhin-W & Jarvan-Combos.'
+    counterReason: 'Long range wins poke lanes & secures objective vision.',
+    synergyReason: 'Q root setup for Caitlyn traps, Jhin W & Jarvan combos.'
   }
 ];
 
@@ -665,12 +665,12 @@ function recommendDraftPicks({
   // Team balance warnings
   const teamWarnings = [];
   if (allyAdCount >= 2 && allyApCount === 0) {
-    teamWarnings.push('⚠️ Bisher nur AD im Team — AP-Pick stark');
+    teamWarnings.push('⚠️ All AD so far — AP Pick strongly recommended');
   } else if (allyApCount >= 2 && allyAdCount === 0) {
-    teamWarnings.push('⚠️ Bisher nur AP im Team — AD-Pick stark');
+    teamWarnings.push('⚠️ All AP so far — AD Pick strongly recommended');
   }
   if (cleanAllies.length >= 2 && allyFrontlineCount === 0) {
-    teamWarnings.push('🛡️ Frontline / Engage fehlt im Team');
+    teamWarnings.push('🛡️ Team lacks frontline / engage');
   }
 
   const modeCounter = cleanEnemies.length === 0 ? 'blind' : 'counter';
@@ -696,7 +696,7 @@ function recommendDraftPicks({
       }
       if (enemyMobileCount >= 2 && (cand.tags.includes('anti_dash') || cand.tags.includes('cc'))) {
         score += 18;
-        traitNotes.push('Stoppt Mobilität');
+        traitNotes.push('Stops mobility');
       }
       if (enemyTankCount >= 2 && cand.tags.includes('anti_tank')) {
         score += 20;
@@ -704,22 +704,22 @@ function recommendDraftPicks({
       }
       if (enemyAdCount >= 2 && (cand.tags.includes('anti_ad') || cand.tags.includes('tank'))) {
         score += 16;
-        traitNotes.push('Stark vs AD-Team');
+        traitNotes.push('Strong vs AD team');
       }
       if (enemyApCount >= 2 && cand.tags.includes('anti_ap')) {
         score += 16;
-        traitNotes.push('Stark vs AP-Team');
+        traitNotes.push('Strong vs AP team');
       }
       if (enemyHasHookOrEngage && (cand.tags.includes('disengage') || cand.tags.includes('spellshield'))) {
         score += 18;
-        traitNotes.push('Kontert Hooks/Engage');
+        traitNotes.push('Counters hooks/engage');
       }
       if (cand.blindSafe) score += 3;
     }
 
     const badge = modeCounter === 'blind'
-      ? 'Blind-Pick'
-      : (matchedEnemies.length > 0 ? `vs ${matchedEnemies.slice(0, 2).join(', ')}` : (traitNotes[0] || 'Comp-Counter'));
+      ? 'Blind Pick'
+      : (matchedEnemies.length > 0 ? `vs ${matchedEnemies.slice(0, 2).join(', ')}` : (traitNotes[0] || 'Comp Counter'));
 
     return {
       id: cand.id,
@@ -731,7 +731,7 @@ function recommendDraftPicks({
       badge,
       matchedEnemies,
       reason: modeCounter === 'blind'
-        ? 'Sicherer Blind-Pick mit guter Lane-Stabilität.'
+        ? 'Safe blind pick with solid lane stability.'
         : (matchedEnemies.length > 0 ? cand.counterReason : (traitNotes.length ? `${traitNotes.join(' • ')} — ${cand.counterReason}` : cand.counterReason))
     };
   });
@@ -762,11 +762,11 @@ function recommendDraftPicks({
       }
       if (allyAdCount >= 2 && allyApCount === 0 && cand.dmg === 'AP') {
         score += 18;
-        traitNotes.push('AP-Balance');
+        traitNotes.push('AP Balance');
       }
       if (allyApCount >= 2 && allyAdCount === 0 && cand.dmg === 'AD') {
         score += 16;
-        traitNotes.push('AD-Balance');
+        traitNotes.push('AD Balance');
       }
       if (cleanAllies.length >= 2 && allyFrontlineCount === 0 && (cand.tags.includes('tank') || cand.tags.includes('frontline') || cand.tags.includes('engage'))) {
         score += 15;
@@ -774,26 +774,26 @@ function recommendDraftPicks({
       }
       if (allyHasHyperOrStack && (cand.tags.includes('peel') || cand.tags.includes('enchanter') || cand.tags.includes('frontline'))) {
         score += 16;
-        traitNotes.push('Peel für Carry');
+        traitNotes.push('Peel for Carry');
       }
       if (allyHasKnockup && (candKey === 'yasuo' || cand.tags.includes('wombo'))) {
         score += 16;
-        traitNotes.push('Knockup-Wombo');
+        traitNotes.push('Knockup Wombo');
       }
       if (allyHasYasuo && cand.tags.includes('knockup')) {
         score += 24;
-        traitNotes.push('Yasuo-Setup');
+        traitNotes.push('Yasuo Setup');
       }
       if (allyHasEngage && (cand.tags.includes('wombo') || cand.tags.includes('assassin') || cand.tags.includes('hypercarry'))) {
         score += 14;
-        traitNotes.push('Engage-Follow-up');
+        traitNotes.push('Engage Follow-up');
       }
       if (cand.blindSafe) score += 2;
     }
 
     const badge = modeSynergy === 'blind'
-      ? 'Flex-Pick'
-      : (matchedAllies.length > 0 ? `mit ${matchedAllies.slice(0, 2).join(', ')}` : (traitNotes[0] || 'Team-Fit'));
+      ? 'Flex Pick'
+      : (matchedAllies.length > 0 ? `with ${matchedAllies.slice(0, 2).join(', ')}` : (traitNotes[0] || 'Team Fit'));
 
     return {
       id: cand.id,
@@ -805,7 +805,7 @@ function recommendDraftPicks({
       badge,
       matchedAllies,
       reason: modeSynergy === 'blind'
-        ? 'Flexibler Pick, der zu fast jeder Team-Comp passt.'
+        ? 'Flexible pick that fits almost any team comp.'
         : (matchedAllies.length > 0 ? cand.synergyReason : (traitNotes.length ? `${traitNotes.join(' • ')} — ${cand.synergyReason}` : cand.synergyReason))
     };
   });

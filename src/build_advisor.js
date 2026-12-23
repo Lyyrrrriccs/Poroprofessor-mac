@@ -313,60 +313,60 @@ const ARCHETYPE_BUILDS = {
     boots: 3020, // Sorcerer's Shoes
     core: [3118, 4645, 3157, 3089, 3135],
     situational: {
-      anti_ad_burst: { id: 3157, reason: 'Stasis-Schutz gegen AD-Burst & Assassinen' },
-      anti_ap_burst: { id: 3102, reason: 'Spell-Shield gegen gefährlichen AP-Burst / CC' },
-      anti_heal: { id: 3165, reason: 'Grievous Wounds gegen starke Gegner-Heilung' },
-      anti_tank: { id: 3135, reason: '40% Magic Pen gegen hohe Magieresistenz' }
+      anti_ad_burst: { id: 3157, reason: 'Stasis protection vs AD burst & assassins' },
+      anti_ap_burst: { id: 3102, reason: 'Spell shield vs dangerous AP burst / CC' },
+      anti_heal: { id: 3165, reason: 'Grievous Wounds vs heavy enemy healing' },
+      anti_tank: { id: 3135, reason: '40% Magic Pen vs high Magic Resist' }
     }
   },
   BRUISER: {
     boots: 3047, // Plated Steelcaps (or 3111 Mercs)
     core: [6692, 6610, 3071, 6333, 3053],
     situational: {
-      anti_ad_burst: { id: 6333, reason: '30% Schadensverzögerung gegen schweren AD-Burst' },
-      anti_ap_burst: { id: 3156, reason: 'Magischer Lifeline-Schild gegen AP-Carry' },
-      anti_heal: { id: 6609, reason: 'Anti-Heal gegen starke Selbstheiler' },
-      anti_tank: { id: 3071, reason: '30% Rüstungs-Shred für lange Fights gegen Tanks' }
+      anti_ad_burst: { id: 6333, reason: '30% bleed mitigation vs heavy AD burst' },
+      anti_ap_burst: { id: 3156, reason: 'Magic Lifeline shield vs AP carries' },
+      anti_heal: { id: 6609, reason: 'Anti-Heal vs strong self-healers' },
+      anti_tank: { id: 3071, reason: '30% armor shred for extended fights vs tanks' }
     }
   },
   ADC: {
     boots: 3006, // Berserker's Greaves
     core: [6672, 3031, 3085, 3036, 3072],
     situational: {
-      anti_ad_burst: { id: 3026, reason: 'Wiederbelebung gegen feindliche Dive-Assassinen' },
-      anti_ap_burst: { id: 3156, reason: 'Lifeline-Schild gegen AP-One-Shots' },
-      anti_heal: { id: 3033, reason: 'Rüstungsdurchdringung + Anti-Heal in einem Slot' },
-      anti_tank: { id: 3036, reason: '40% Armor Pen gegen gepanzerte Frontline' }
+      anti_ad_burst: { id: 3026, reason: 'Revive passive vs dive assassins' },
+      anti_ap_burst: { id: 3156, reason: 'Lifeline shield vs AP one-shots' },
+      anti_heal: { id: 3033, reason: 'Armor Pen + Anti-Heal in a single slot' },
+      anti_tank: { id: 3036, reason: '40% Armor Pen vs armored frontline' }
     }
   },
   ASSASSIN: {
     boots: 3158, // Ionian Boots
     core: [3142, 6701, 3814, 6694, 3026],
     situational: {
-      anti_ad_burst: { id: 6333, reason: 'Überlebe Counter-Burst nach deinem All-In' },
-      anti_ap_burst: { id: 3814, reason: 'Spell-Shield blockt CC & AP-Peel beim Engage' },
-      anti_heal: { id: 6609, reason: 'Reduziert Heilung deines Ziel-Carrys um 40%' },
-      anti_tank: { id: 6694, reason: 'Armor Pen gegen gegnerische Rüstungs-Käufe' }
+      anti_ad_burst: { id: 6333, reason: 'Survive counter-burst after your all-in' },
+      anti_ap_burst: { id: 3814, reason: 'Spell shield blocks CC & AP peel on engage' },
+      anti_heal: { id: 6609, reason: 'Reduces target carry healing by 40%' },
+      anti_tank: { id: 6694, reason: 'Armor Pen vs enemy armor stacking' }
     }
   },
   SUPPORT_TANK: {
     boots: 3111, // Mercury's Treads
     core: [3190, 3109, 3075, 2504, 3110],
     situational: {
-      anti_ad_burst: { id: 3110, reason: 'Senkt gegnerisches Angriffstempo um 20%' },
-      anti_ap_burst: { id: 2504, reason: 'Massiver Magie-Schild gegen AP-Poke & Burst' },
-      anti_heal: { id: 3075, reason: 'Reflektiert Schaden & wendet Anti-Heal an' },
-      anti_tank: { id: 3109, reason: 'Schützt deinen gefeedeten Carry im Front-to-Back' }
+      anti_ad_burst: { id: 3110, reason: 'Reduces enemy attack speed by 20%' },
+      anti_ap_burst: { id: 2504, reason: 'Massive magic shield vs AP poke & burst' },
+      anti_heal: { id: 3075, reason: 'Reflects damage & applies Anti-Heal' },
+      anti_tank: { id: 3109, reason: 'Protects your fed carry in front-to-back fights' }
     }
   },
   TANK: {
     boots: 3047,
     core: [3075, 2504, 3143, 3065, 3110],
     situational: {
-      anti_ad_burst: { id: 3143, reason: '-30% erlittener Krit-Schaden gegen AD-Carrys' },
-      anti_ap_burst: { id: 2504, reason: 'Stärkste MR-Barriere gegen Magier' },
-      anti_heal: { id: 3075, reason: '40% Klaffende Wunden bei gegnerischen Auto-Attacks' },
-      anti_tank: { id: 3065, reason: 'Verstärkt eigene Schilde & Heilung im Tank-Duell' }
+      anti_ad_burst: { id: 3143, reason: '-30% crit damage taken vs AD carries' },
+      anti_ap_burst: { id: 2504, reason: 'Strongest MR barrier vs mages' },
+      anti_heal: { id: 3075, reason: '40% Grievous Wounds vs enemy auto-attacks' },
+      anti_tank: { id: 3065, reason: 'Amplifies shields & healing in tank duels' }
     }
   }
 };
@@ -403,8 +403,8 @@ class BuildAdvisor {
         id,
         name: raw.name || base.name || `Item #${id}`,
         nameDe: deRaw?.name || raw.name || base.name || `Item #${id}`,
-        description: deRaw?.description || raw.description || '',
-        plaintext: deRaw?.plaintext || raw.plaintext || '',
+        description: raw.description || deRaw?.description || '',
+        plaintext: raw.plaintext || deRaw?.plaintext || '',
         tags: Array.isArray(raw.tags) ? raw.tags : (Array.isArray(base.tags) ? base.tags : []),
         cost: Number.isFinite(raw.gold?.total) ? raw.gold.total : (base.cost ?? 1000),
         baseCost: Number.isFinite(raw.gold?.base) ? raw.gold.base : 0,
@@ -613,14 +613,14 @@ class BuildAdvisor {
       alerts.push({
         type: 'danger',
         label: `Fed ${fedThreat.championName} (${fedThreat.kills}/${fedThreat.deaths})`,
-        detail: `${fedThreat.dmg}-Threat`
+        detail: `${fedThreat.dmg} Threat`
       });
     } else if (burstThreats.length > 0) {
       const b = burstThreats[0];
       alerts.push({
         type: 'warning',
-        label: `${b.championName} Burst-Gefahr`,
-        detail: `${b.dmg}-Assassine/Diver`
+        label: `${b.championName} Burst Threat`,
+        detail: `${b.dmg} Assassin/Diver`
       });
     }
 
@@ -633,8 +633,8 @@ class BuildAdvisor {
     ) {
       alerts.push({
         type: 'antiheal',
-        label: `Anti-Heal nötig (${healingChamps.slice(0, 2).join(', ')})`,
-        detail: '40% Klaffende Wunden'
+        label: `Anti-Heal needed (${healingChamps.slice(0, 2).join(', ')})`,
+        detail: '40% Grievous Wounds'
       });
     }
 
@@ -643,17 +643,17 @@ class BuildAdvisor {
         type: 'pen',
         label:
           enemyStackingMr >= 2
-            ? 'Gegner baut Magieresistenz'
+            ? 'Enemies stacking Magic Resist'
             : enemyStackingArmor >= 2
-              ? 'Gegner baut Rüstung'
+              ? 'Enemies stacking Armor'
               : `${tankCount}x Frontline / Tanks`,
-        detail: '%-Penetration einplanen'
+        detail: 'Plan % Penetration / Anti-Tank'
       });
     } else if (ccCount >= 3) {
       alerts.push({
         type: 'tenacity',
-        label: 'Hohe CC-Kette',
-        detail: 'Tenacity / Spell-Shield stark'
+        label: 'Heavy CC chain',
+        detail: 'Tenacity / Spell Shield strong'
       });
     }
 
@@ -734,18 +734,18 @@ class BuildAdvisor {
     // 1. Recommended Boots (if not owned yet)
     if (!hasTier2Boots) {
       let bootId = template.boots;
-      let bootReason = 'Standard-Powerspike für Mobilität & Tempo';
+      let bootReason = 'Standard powerspike for mobility & tempo';
 
       if (hasEnemies) {
         if (threatAnalysis.ccCount >= 3 || threatAnalysis.apPercent >= 65) {
           if (archetype === 'BRUISER' || archetype === 'TANK' || archetype === 'SUPPORT_TANK') {
             bootId = 3111; // Mercs
-            bootReason = `30% Zähigkeit & MR gegen ${threatAnalysis.apPercent}% AP / viel CC`;
+            bootReason = `30% Tenacity & MR vs ${threatAnalysis.apPercent}% AP / heavy CC`;
           }
         } else if (threatAnalysis.adPercent >= 70) {
           if (archetype === 'BRUISER' || archetype === 'TANK' || archetype === 'SUPPORT_TANK') {
             bootId = 3047; // Steelcaps
-            bootReason = `Blockt 10% Auto-Attack Schaden gegen ${threatAnalysis.adPercent}% AD-Team`;
+            bootReason = `Blocks 10% auto-attack dmg vs ${threatAnalysis.adPercent}% AD team`;
           }
         }
       }
@@ -753,7 +753,7 @@ class BuildAdvisor {
       candidates.push({
         id: bootId,
         priority: 94,
-        category: 'SCHUHE',
+        category: 'BOOTS',
         reason: bootReason
       });
     }
@@ -787,8 +787,8 @@ class BuildAdvisor {
         candidates.push({
           id: sit.id,
           priority: sitPrio.antiAd,
-          category: 'DEFENSIV VS AD',
-          reason: adNames ? `Kontert ${adNames} Burst (${sit.reason})` : sit.reason
+          category: 'DEFENSIVE VS AD',
+          reason: adNames ? `Counters ${adNames} burst (${sit.reason})` : sit.reason
         });
       }
 
@@ -797,7 +797,7 @@ class BuildAdvisor {
         candidates.push({
           id: sit.id,
           priority: sitPrio.antiAp,
-          category: 'DEFENSIV VS AP',
+          category: 'DEFENSIVE VS AP',
           reason: sit.reason
         });
       }
@@ -810,8 +810,8 @@ class BuildAdvisor {
         candidates.push({
           id: sit.id,
           priority: sitPrio.antiHeal,
-          category: 'ANTI-HEAL KONTER',
-          reason: `Reduziert Heilung von ${healers || 'Gegnern'} um 40%`,
+          category: 'ANTI-HEAL',
+          reason: `Reduces healing from ${healers || 'enemies'} by 40%`,
           fastComponentId: compId
         });
       }
@@ -835,15 +835,15 @@ class BuildAdvisor {
     // 3. Fill remaining slots from Champion Core Progression
     template.core.forEach((coreId, idx) => {
       const priority = idx === 0 ? 100 : idx === 1 ? 91 : 84 - (idx - 2) * 6;
-      const category = idx === 0 ? '1. CORE SPIKE' : idx === 1 ? '2. CORE SPIKE' : 'CORE BUILD';
+      const category = idx === 0 ? '1ST CORE SPIKE' : idx === 1 ? '2ND CORE SPIKE' : 'CORE BUILD';
       candidates.push({
         id: coreId,
         priority,
         category,
         reason:
           idx === 0
-            ? `Wichtigster 1-Item Powerspike für ${championName}`
-            : `Starker Skalierungs-Spike für ${championName} im Mid/Late-Game`
+            ? `Key 1-item powerspike for ${championName}`
+            : `Strong mid/late scaling spike for ${championName}`
       });
     });
 
@@ -938,7 +938,7 @@ class BuildAdvisor {
     const primaryTarget = nextItems[0] || null;
     let recallAdvice = {
       status: 'FARM',
-      headline: 'Weiter farmen für nächsten Spike',
+      headline: 'Keep farming for your next spike',
       subtext: ''
     };
 
@@ -946,22 +946,22 @@ class BuildAdvisor {
       if (primaryTarget.canAffordFull) {
         recallAdvice = {
           status: 'BUY_NOW',
-          headline: `KAUFBEREIT: ${primaryTarget.name} (${primaryTarget.remainingCost} G)`,
-          subtext: 'Perfekter Recall-Zeitpunkt! Du kannst dein nächstes Voll-Item direkt fertigstellen.'
+          headline: `READY TO BUY: ${primaryTarget.name} (${primaryTarget.remainingCost}g)`,
+          subtext: 'Ideal recall timing — finish your next full item now.'
         };
       } else if (primaryTarget.nextComponentBuy && primaryTarget.nextComponentBuy.canAfford) {
         const comp = primaryTarget.nextComponentBuy;
         recallAdvice = {
           status: 'COMPONENT_READY',
-          headline: `Teil-Item kaufbar: ${comp.name} (${comp.cost} G)`,
-          subtext: `Noch ${primaryTarget.goldNeeded} G bis ${primaryTarget.name} komplett ist.`
+          headline: `Component ready: ${comp.name} (${comp.cost}g)`,
+          subtext: `${primaryTarget.goldNeeded}g left to complete ${primaryTarget.name}.`
         };
       } else {
         const wavesNeeded = Math.max(1, Math.ceil(primaryTarget.goldNeeded / 125));
         recallAdvice = {
           status: 'FARM',
-          headline: `Noch ${primaryTarget.goldNeeded} G für ${primaryTarget.name}`,
-          subtext: `Entspricht ca. ${wavesNeeded} Minion-Wave${wavesNeeded > 1 ? 's' : ''} (${primaryTarget.remainingCost} G Restkosten).`
+          headline: `${primaryTarget.goldNeeded}g until ${primaryTarget.name}`,
+          subtext: `About ${wavesNeeded} minion wave${wavesNeeded > 1 ? 's' : ''} (${primaryTarget.remainingCost}g remaining).`
         };
       }
     }
@@ -970,7 +970,7 @@ class BuildAdvisor {
       ? (externalBuild.source === 'custom'
           ? {
               name: 'Custom Set',
-              title: externalBuild.title || 'Eigenes Set'
+              title: externalBuild.title || 'Custom Set'
             }
           : {
               name: 'Lolalytics',
@@ -980,7 +980,7 @@ class BuildAdvisor {
               winrate: externalBuild.winrate ?? null,
               games: externalBuild.games || 0
             })
-      : { name: 'Lokal' };
+      : { name: 'Local' };
 
     return {
       archetype,

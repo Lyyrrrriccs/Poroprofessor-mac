@@ -36,12 +36,12 @@ class LcuConnector {
 
   async exportItemSetToLcu(itemSet) {
     if (!itemSet || !Array.isArray(itemSet.blocks)) {
-      throw new Error('Ungültiges Item-Set.');
+      throw new Error('Invalid item set.');
     }
     const me = await this.lcuRequest('/lol-summoner/v1/current-summoner');
     const summonerId = me?.summonerId;
     if (!summonerId) {
-      throw new Error('League Client Summoner-ID nicht verfügbar.');
+      throw new Error('League Client summoner ID unavailable.');
     }
     const current = await this.lcuRequest(`/lol-item-sets/v1/item-sets/${summonerId}/sets`).catch(() => ({ itemSets: [] }));
     const list = Array.isArray(current?.itemSets) ? [...current.itemSets] : [];
@@ -247,7 +247,7 @@ class LcuConnector {
     const elo = normalizeEloTier(eloTier);
     const reg = normalizeRegion(region);
     if (!name) {
-      return { ok: false, eloTier: elo, region: reg, error: 'Kein Champion angegeben', ddragonVersion: this.latestDDragonVersion };
+      return { ok: false, eloTier: elo, region: reg, error: 'No champion specified', ddragonVersion: this.latestDDragonVersion };
     }
 
     const key = this.lolalytics._cacheKey(name, position, elo, reg);
@@ -300,7 +300,7 @@ class LcuConnector {
         this.latestDDragonVersion = versions[0];
         this.buildAdvisor.setVersion(this.latestDDragonVersion);
       }
-      const [champData, itemData, itemDataDe, runesDe, runesEn] = await Promise.all([
+      const [champData, itemData, itemDataDe, runesEn, runesDe] = await Promise.all([
         this.fetchJson(
           `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/champion.json`
         ).catch(() => null),
@@ -311,19 +311,19 @@ class LcuConnector {
           `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/de_DE/item.json`
         ).catch(() => null),
         this.fetchJson(
-          `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/de_DE/runesReforged.json`
+          `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/runesReforged.json`
         ).catch(() => null),
         this.fetchJson(
-          `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/runesReforged.json`
+          `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/de_DE/runesReforged.json`
         ).catch(() => null)
       ]);
       if (itemData && itemData.data) {
         this.buildAdvisor.loadLiveItemData(itemData, itemDataDe);
       }
-      if (Array.isArray(runesDe) && runesDe.length > 0) {
-        this.runeTrees = runesDe;
-      } else if (Array.isArray(runesEn) && runesEn.length > 0) {
+      if (Array.isArray(runesEn) && runesEn.length > 0) {
         this.runeTrees = runesEn;
+      } else if (Array.isArray(runesDe) && runesDe.length > 0) {
+        this.runeTrees = runesDe;
       }
       if (champData && champData.data) {
         for (const key of Object.keys(champData.data)) {
@@ -629,7 +629,7 @@ class LcuConnector {
    */
   async importRunePage(runePage) {
     if (!runePage || !Array.isArray(runePage.selectedPerkIds) || runePage.selectedPerkIds.length < 9) {
-      throw new Error('Ungültige Runen-Seite.');
+      throw new Error('Invalid rune page.');
     }
     const [pagesRaw, inventory] = await Promise.all([
       this.lcuRequest('/lol-perks/v1/pages'),
@@ -1217,7 +1217,7 @@ class LcuConnector {
       gameTime: 0,
       gameMode: 'CLASSIC',
       activePlayer: {
-        name: 'Im Match (Synchronisiere...)',
+        name: 'In Match (Syncing...)',
         championName: myChampName,
         position: myPosition,
         level: 1,
@@ -1400,7 +1400,7 @@ class LcuConnector {
    * Checks the .rofl replay status for a specific gameId via LCU
    */
   async getReplayStatus(gameId) {
-    if (!gameId) return { state: 'unknown', label: 'Unbekannt' };
+    if (!gameId) return { state: 'unknown', label: 'Unknown' };
     try {
       const meta = await this.lcuRequest(`/lol-replays/v1/metadata/${gameId}`);
       const state = meta?.state || 'found';
@@ -1423,7 +1423,7 @@ class LcuConnector {
         return {
           gameId,
           state: 'found',
-          label: 'Bereit zum Laden'
+          label: 'Ready to download'
         };
       }
     }
@@ -1431,14 +1431,14 @@ class LcuConnector {
 
   mapReplayStateLabel(state) {
     const map = {
-      checking: 'Prüfe Replay...',
-      found: 'Download verfügbar',
-      downloading: 'Lädt Replay (.rofl)...',
-      watch: 'Bereit zum Abspielen',
-      incompatible: 'Alter Patch (Inkompatibel)',
-      missingOrExpired: 'Replay abgelaufen',
-      lost: 'Nicht verfügbar',
-      error: 'Fehler beim Laden'
+      checking: 'Checking replay...',
+      found: 'Download available',
+      downloading: 'Downloading replay (.rofl)...',
+      watch: 'Ready to watch',
+      incompatible: 'Old patch (Incompatible)',
+      missingOrExpired: 'Replay expired',
+      lost: 'Unavailable',
+      error: 'Error loading'
     };
     return map[state] || state;
   }
@@ -1447,7 +1447,7 @@ class LcuConnector {
    * Triggers Riot's native .rofl replay download via LCU (no screen recording needed!)
    */
   async downloadReplay(gameId) {
-    if (!gameId) throw new Error('Keine Game-ID vorhanden');
+    if (!gameId) throw new Error('No game ID provided');
     await this.lcuRequest(`/lol-replays/v1/rofls/${gameId}/download`, 'POST', {
       componentType: 'replay-button_match-history'
     });
@@ -1535,7 +1535,7 @@ class LcuConnector {
   enableReplayApiInConfig() {
     const { gameCfg } = this.getMacLoLPaths();
     if (!fs.existsSync(gameCfg)) {
-      throw new Error(`game.cfg nicht gefunden unter ${gameCfg}`);
+      throw new Error(`game.cfg not found at ${gameCfg}`);
     }
     let content = fs.readFileSync(gameCfg, 'utf8');
     const eol = content.includes('\r\n') ? '\r\n' : '\n';
@@ -1556,10 +1556,10 @@ class LcuConnector {
   launchRoflDirectly(roflPath) {
     const { gameDir, gameBinary } = this.getMacLoLPaths();
     if (!fs.existsSync(gameBinary)) {
-      throw new Error('LeagueofLegends 3D-Engine nicht unter /Applications/League of Legends.app gefunden.');
+      throw new Error('LeagueofLegends 3D engine not found at /Applications/League of Legends.app.');
     }
     if (!roflPath || !fs.existsSync(roflPath)) {
-      throw new Error('Lokale .rofl Datei nicht gefunden.');
+      throw new Error('Local .rofl file not found.');
     }
 
     // Auto-enable Replay API in game.cfg so Key-Moment jumps & camera focus work seamlessly
@@ -1597,7 +1597,7 @@ class LcuConnector {
     }
 
     // 2. Otherwise download & launch via LCU (requires League Client open to fetch from Riot servers)
-    if (!gameId) throw new Error('Keine lokale .rofl Datei und keine Game-ID vorhanden');
+    if (!gameId) throw new Error('No local .rofl file and no game ID provided');
     const status = await this.getReplayStatus(gameId);
     if (status.state === 'found') {
       await this.downloadReplay(gameId);
@@ -1674,7 +1674,7 @@ class LcuConnector {
       return {
         ok: false,
         active: false,
-        error: 'Replay-API nicht aktiv (Starte zuerst das Replay und aktiviere ggf. EnableReplayApi=1 in game.cfg)'
+        error: 'Replay API inactive (launch the replay first and enable EnableReplayApi=1 in game.cfg if needed)'
       };
     }
   }
@@ -1743,7 +1743,7 @@ class LcuConnector {
   async getPostGameAnalysis(targetGameId = null, riotApiKey = '') {
     const recentMatches = await this.getRecentMatches(8);
     if (recentMatches.length === 0) {
-      throw new Error('Keine aktuellen Matches in der Match-History gefunden');
+      throw new Error('No recent matches found in match history');
     }
 
     const selectedGameId = targetGameId || recentMatches[0].gameId;
@@ -1920,8 +1920,8 @@ class LcuConnector {
       win: true,
       grade: '3D',
       me: {
-        name: 'Offline 3D Replay Modus',
-        champion: { name: 'Lokale .rofl Replays', icon: '' },
+        name: 'Offline 3D Replay Mode',
+        champion: { name: 'Local .rofl Replays', icon: '' },
         kills: 0,
         deaths: 0,
         assists: 0,
@@ -1937,11 +1937,11 @@ class LcuConnector {
       insights: [
         {
           type: 'positive',
-          label: 'Ohne League Client nutzbar',
+          label: 'Works without League Client',
           detail:
             localRofls.length > 0
-              ? `${localRofls.length} lokale .rofl Datei(en) gefunden. Klicke unten auf eine Datei, um sie direkt in 3D zu starten!`
-              : 'Keine lokalen .rofl Dateien in ~/Documents/League of Legends/Replays gefunden. Lade zuerst ein Replay über den League Client herunter.'
+              ? `Found ${localRofls.length} local .rofl file(s). Click one below to launch it directly in 3D!`
+              : 'No local .rofl files found in ~/Documents/League of Legends/Replays. Download a replay in the League Client first.'
         }
       ],
       keyMoments: [],
@@ -1954,8 +1954,8 @@ class LcuConnector {
         state: localRofls.length > 0 ? 'watch' : 'missingOrExpired',
         label:
           localRofls.length > 0
-            ? `${localRofls.length} lokale .rofl Replays bereit (Kein Client nötig)`
-            : 'Keine lokalen .rofl Dateien gefunden'
+            ? `${localRofls.length} local .rofl replay(s) ready (No client needed)`
+            : 'No local .rofl files found'
       },
       replayPlayback
     };
@@ -1987,8 +1987,8 @@ class LcuConnector {
               jumpSec: Math.max(0, timeSec - 8),
               type: 'kill',
               icon: '⚔️',
-              title: `Kill auf ${victim?.champion?.name || 'Gegner'}`,
-              detail: assists.length > 0 ? `Mit ${assists.length} Assist(s)` : 'Solo Kill!'
+              title: `Kill on ${victim?.champion?.name || 'Enemy'}`,
+              detail: assists.length > 0 ? `With ${assists.length} assist(s)` : 'Solo kill!'
             });
           } else if (ev.victimId === myParticipantId) {
             moments.push({
@@ -1996,8 +1996,8 @@ class LcuConnector {
               jumpSec: Math.max(0, timeSec - 10),
               type: 'death',
               icon: '💀',
-              title: `Gestorben gegen ${killer?.champion?.name || 'Gegner'}`,
-              detail: assists.length > 0 ? `Gank / Fight (${assists.length + 1} Gegner)` : '1v1 verloren – Positioning prüfen'
+              title: `Died to ${killer?.champion?.name || 'Enemy'}`,
+              detail: assists.length > 0 ? `Gank / Fight (${assists.length + 1} enemies)` : 'Lost 1v1 — check positioning'
             });
           }
         } else if (ev.type === 'ELITE_MONSTER_KILL') {
@@ -2023,8 +2023,8 @@ class LcuConnector {
             jumpSec: Math.max(0, timeSec - 12),
             type: isAlly ? 'objective' : 'enemy_objective',
             icon,
-            title: `${label} (${isAlly ? 'Dein Team' : 'Gegner'})`,
-            detail: killer ? `Gesichert durch ${killer.champion?.name}` : 'Objective Fight'
+            title: `${label} (${isAlly ? 'Your Team' : 'Enemy'})`,
+            detail: killer ? `Secured by ${killer.champion?.name}` : 'Objective fight'
           });
         }
       }
@@ -2102,39 +2102,39 @@ class LcuConnector {
     if (me.win) score += 10;
     if (me.kdaRatio >= 4.0) {
       score += 12;
-      insights.push({ type: 'positive', label: 'Starke KDA', detail: `${me.kdaRatio} KDA – sehr sauber gespielt und wenig abgegeben.` });
+      insights.push({ type: 'positive', label: 'Strong KDA', detail: `${me.kdaRatio} KDA — clean play and minimal deaths.` });
     } else if (me.deaths >= 7) {
       score -= 10;
-      insights.push({ type: 'negative', label: 'Zu viele Tode', detail: `${me.deaths} Tode – schau dir die markierten Death-Timestamps im Replay an.` });
+      insights.push({ type: 'negative', label: 'Too Many Deaths', detail: `${me.deaths} deaths — review the marked death timestamps in the replay.` });
     }
 
     if (me.csPerMin >= 7.5) {
       score += 10;
-      insights.push({ type: 'positive', label: 'Top Farm', detail: `${me.csPerMin} CS/Min (${me.cs} CS) – starker Gold-Vorteil über die Lane.` });
+      insights.push({ type: 'positive', label: 'Great Farm', detail: `${me.csPerMin} CS/min (${me.cs} CS) — strong gold lead through lane.` });
     } else if (me.csPerMin < 5.5 && me.visionPerMin < 1.3) {
       score -= 8;
-      insights.push({ type: 'warning', label: 'Farm ausbaufähig', detail: `${me.csPerMin} CS/Min – im Mid-Game mehr Sidewaves mitnehmen.` });
+      insights.push({ type: 'warning', label: 'Low Farm', detail: `${me.csPerMin} CS/min — catch more side waves in mid game.` });
     }
 
     if (me.kp >= 60) {
       score += 6;
-      insights.push({ type: 'positive', label: 'Hoher Impact', detail: `${me.kp}% Kill Participation – stark bei Teamfights dabei.` });
+      insights.push({ type: 'positive', label: 'High Impact', detail: `${me.kp}% kill participation — strong presence in teamfights.` });
     } else if (me.kp < 35) {
       score -= 5;
-      insights.push({ type: 'warning', label: 'Wenig Teamfight-Präsenz', detail: `Nur ${me.kp}% KP – öfter zu Objectives rotieren.` });
+      insights.push({ type: 'warning', label: 'Low Fight Presence', detail: `Only ${me.kp}% KP — rotate to objectives more often.` });
     }
 
     if (me.visionPerMin >= 1.1) {
       score += 5;
-      insights.push({ type: 'positive', label: 'Gute Vision', detail: `Vision Score ${me.visionScore} (${me.visionPerMin}/Min).` });
+      insights.push({ type: 'positive', label: 'Good Vision', detail: `Vision score ${me.visionScore} (${me.visionPerMin}/min).` });
     } else if (mins > 15 && me.visionScore < 12) {
       score -= 5;
-      insights.push({ type: 'warning', label: 'Mehr Warden', detail: `Nur Vision Score ${me.visionScore} – Control Wards vor Objectives kaufen.` });
+      insights.push({ type: 'warning', label: 'Place More Wards', detail: `Only ${me.visionScore} vision score — buy Control Wards before objectives.` });
     }
 
     if (me.dmgShare >= 28) {
       score += 6;
-      insights.push({ type: 'positive', label: 'Team Carry', detail: `${me.dmgShare}% des gesamten Team-Schadens (${me.damageDealt.toLocaleString()} DMG).` });
+      insights.push({ type: 'positive', label: 'Team Carry', detail: `${me.dmgShare}% of total team damage (${me.damageDealt.toLocaleString()} DMG).` });
     }
 
     let grade = 'B';
@@ -2590,7 +2590,7 @@ class LcuConnector {
     }
 
     if (!summoner || !summoner.puuid) {
-      throw new Error(`Account "${account.riotId}" konnte über den lokalen League Client nicht gefunden werden (ist LoL geöffnet?).`);
+      throw new Error(`Could not find account "${account.riotId}" via the local League Client (is LoL open?).`);
     }
 
     const puuid = summoner.puuid;
@@ -3049,7 +3049,7 @@ class LcuConnector {
     }
 
     if (!gameDetails || !Array.isArray(gameDetails.participants)) {
-      throw new Error('Detaillierte Match-Daten nicht verfügbar.');
+      throw new Error('Detailed match data unavailable.');
     }
 
     const durationSec = gameDetails.gameDuration || existingMatch?.gameDuration || 1;

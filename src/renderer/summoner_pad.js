@@ -103,8 +103,8 @@ function renderPad() {
   if (enemies.length === 0) {
     listEl.innerHTML = `
       <div class="pad-waiting">
-        <strong>Bereit für In-Game</strong>
-        <span>Platziere &amp; skaliere dieses Fenster frei.<br/>Ein Klick auf einen Spell startet sofort den Timer auf dem <b>2. Bildschirm</b>.</span>
+        <strong>Ready for In-Game</strong>
+        <span>Move &amp; resize this window freely.<br/>Clicking a spell immediately starts the timer on your <b>2nd Screen</b>.</span>
       </div>
     `;
     return;
@@ -125,7 +125,7 @@ function renderPad() {
             data-spell="${sp.name}"
             data-icon="${sp.icon || ''}"
             data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}"
-            title="${p.championName} ${sp.name} (${sp.effectiveCdSec || 300}s CD) — Klick startet Timer auf 2. Bildschirm">
+            title="${p.championName} ${sp.name} (${sp.effectiveCdSec || 300}s CD) — Click to start timer on 2nd Screen">
             <img src="${sp.icon || ''}" alt="${sp.name}" />
             <span class="pad-cd-ov"></span>
           </button>`;
@@ -135,7 +135,7 @@ function renderPad() {
       return `<div class="pad-row ${p.isDead ? 'dead' : ''}">
         <div class="pad-meta">
           <span class="pad-role">${roleLbl}</span>
-          <span class="pad-champ">${p.championName || 'Gegner'}</span>
+          <span class="pad-champ">${p.championName || 'Enemy'}</span>
         </div>
         <div class="pad-spells">${btnsHtml}</div>
       </div>`;

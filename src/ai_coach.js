@@ -283,11 +283,11 @@ class AiCoach {
 
   buildPrompt(type, payload) {
     const systemPrompt =
-      'Du bist ein präziser, analytischer Challenger League of Legends Coach auf Deutsch. ' +
-      'Antworte immer kompakt, direkt umsetzbar und ohne langes Gerede. Nutze klare Stichpunkte mit kurzen Emojis. ' +
-      'WICHTIGE ROLLEN-REGEL: Bei der Rolle SUPPORT (UTILITY) ist niedriges CS/Min (0.5–2.5 CS/m) absolut normal und gewollt (Support-Item!). ' +
-      'Kritisiere bei Support-Spielen oder Support-Mains NIEMALS zu wenig CS/Farm – bewerte bei Supports stattdessen Vision Score, Kill Participation (KP), Warding, Peel/Engage, Roaming und Tode. ' +
-      'Auch bei gemischtem Rollen-Pool (z.B. wenn Support-Spiele dabei sind) ziehe das CS/Min aus Support-Spielen niemals als Farm-Schwäche heran.';
+      'You are a sharp, analytical Challenger League of Legends coach writing in crisp, natural English. ' +
+      'Always keep answers compact, directly actionable, and free of fluff. Use clear bullet points with short emojis. ' +
+      'CRITICAL ROLE RULE: For the SUPPORT (UTILITY) role, low CS/min (0.5–2.5 CS/m) is completely normal and intended (support item!). ' +
+      'NEVER criticize low CS/farm for support games or support mains — evaluate supports on Vision Score, Kill Participation (KP), warding, peel/engage, roaming, and deaths instead. ' +
+      'Even in mixed role pools that include support games, never treat CS/min from support games as a farming weakness.';
 
     if (type === 'champSelect' || type === 'champSelectRunes') {
       const ROLE_MAP = {
@@ -299,15 +299,15 @@ class AiCoach {
       };
       const myRoleRaw = String(payload.selectedRole || payload.myPosition || 'MIDDLE').toUpperCase();
       const myRole = ROLE_MAP[myRoleRaw] || myRoleRaw;
-      const myChamp = payload.myChampion?.name || 'Noch nicht gepickt';
-      const allies = (payload.allyLobbyChamps || []).join(', ') || 'Noch keine sichtbar';
-      const enemies = (payload.enemyTeamChamps || []).join(', ') || 'Noch keine sichtbar';
-      const bans = (payload.bannedChamps || []).join(', ') || 'Keine';
+      const myChamp = payload.myChampion?.name || 'Not picked yet';
+      const allies = (payload.allyLobbyChamps || []).join(', ') || 'None visible yet';
+      const enemies = (payload.enemyTeamChamps || []).join(', ') || 'None visible yet';
+      const bans = (payload.bannedChamps || []).join(', ') || 'None';
 
       const teamLines = (payload.myTeam || [])
         .map(
           (p) =>
-            `- ${p.isMe ? '[ICH] ' : ''}${ROLE_MAP[String(p.position || '').toUpperCase()] || p.position}: ${p.champion?.name || 'Offen'} (${p.rank}, ${p.winrate}% WR, Tags: ${(p.tags || []).map((t) => t.label).join(', ')})`
+            `- ${p.isMe ? '[ME] ' : ''}${ROLE_MAP[String(p.position || '').toUpperCase()] || p.position}: ${p.champion?.name || 'Open'} (${p.rank}, ${p.winrate}% WR, Tags: ${(p.tags || []).map((t) => t.label).join(', ')})`
         )
         .join('\n');
 
@@ -334,27 +334,27 @@ class AiCoach {
         return {
           systemPrompt,
           userPrompt:
-            `Ich brauche für meine League of Legends Champ Select die OPTIMALEN ANTI-COUNTER RUNEN (basierend auf der kuratierten Meta-Basis-Seite!).\n` +
-            `Meine Rolle: ${myRole}\n` +
-            `Mein Champion: ${myChamp}\n` +
-            `Gegner-Team: ${enemies}\n` +
-            `Mein Team: ${allies}\n\n` +
-            `Kuratierte Basis-Runenseite für ${myChamp}:\n` +
+            `I need the OPTIMAL ANTI-COUNTER RUNES for my League of Legends Champ Select (built on top of the curated meta base page!).\n` +
+            `My Role: ${myRole}\n` +
+            `My Champion: ${myChamp}\n` +
+            `Enemy Team: ${enemies}\n` +
+            `My Team: ${allies}\n\n` +
+            `Curated Base Rune Page for ${myChamp}:\n` +
             `${basePreview}\n` +
             `IDs: primaryStyleId=${basePage.primaryStyleId}, subStyleId=${basePage.subStyleId}, selectedPerkIds=${JSON.stringify(basePage.selectedPerkIds)}\n\n` +
-            `STRIKTE REGELN (unbedingt einhalten!):\n` +
-            `- LOCKED PRIMARY: Behalte den kuratierten Primary-Tree & Keystone von ${myChamp} bei! Wechsle den Keystone nur auf echte Meta-Alternativen (z.B. Fleet Footwork auf Yone/Yasuo gegen harten Ranged-Poke). NIEMALS Arcane Comet, Summon Aery oder First Strike auf Melee-Fightern (z.B. Gwen, Yone, Yasuo, Irelia, Jax, Fiora, Aatrox)!\n` +
-            `- ANTI-COUNTER ANPASSUNG gehört in Secondary Tree + Stat Shards:\n` +
-            `  • vs Poke/Ranged → Resolve (8400): Second Wind (8444) + Overgrowth (8451) (oder Revitalize 8453 für Healer/Shielder)\n` +
+            `STRICT RULES (must follow!):\n` +
+            `- LOCKED PRIMARY: Keep ${myChamp}'s curated primary tree & keystone! Only swap keystone to genuine meta alternatives (e.g. Fleet Footwork on Yone/Yasuo vs heavy ranged poke). NEVER pick Arcane Comet, Summon Aery, or First Strike on melee fighters (e.g. Gwen, Yone, Yasuo, Irelia, Jax, Fiora, Aatrox)!\n` +
+            `- ANTI-COUNTER ADJUSTMENTS belong in the Secondary Tree + Stat Shards:\n` +
+            `  • vs Poke/Ranged → Resolve (8400): Second Wind (8444) + Overgrowth (8451) (or Revitalize 8453 for healers/shielders)\n` +
             `  • vs Melee Burst/All-In → Resolve (8400): Bone Plating (8473) + Overgrowth (8451)\n` +
             `  • vs Heavy CC → Resolve (8400): Unflinching (8242) + Tenacity Shard (5013)\n` +
-            `- NIEMALS Magical Footwear (8304) oder Biscuits (8345) auf Boot-Rush Melee-Carries wie Yone, Yasuo, Irelia, Gwen!\n\n` +
-            `Nutze NUR echte IDs aus diesem Riot-Katalog:\n${RUNE_ID_CATALOG}\n\n` +
-            `Antworte zuerst kompakt auf Deutsch (max. 160 Wörter):\n` +
-            `1. ⚠️ **Matchup-Gefahr**: Wer countert ${myChamp} am härtesten?\n` +
-            `2. 🛡️ **Konkrete Runen-Anpassung**: Welche Secondary-Runen / Shards gegenüber der Basis angepasst wurden und warum\n` +
-            `3. ✨ **Spells & Start-Item** + **Lv. 1–6 Lane-Plan**\n\n` +
-            `Füge GANZ AM ENDE exakt diesen JSON-Block an (9 gültige Perk-IDs: [Keystone, P1, P2, P3, S1, S2, Shard1, Shard2, Shard3], S1 & S2 aus 2 VERSCHIEDENEN Reihen!):\n` +
+            `- NEVER pick Magical Footwear (8304) or Biscuits (8345) on boot-rush melee carries like Yone, Yasuo, Irelia, or Gwen!\n\n` +
+            `Use ONLY valid IDs from this Riot catalog:\n${RUNE_ID_CATALOG}\n\n` +
+            `First answer concisely in English (max 160 words):\n` +
+            `1. ⚠️ **Matchup Threat**: Who counters ${myChamp} hardest?\n` +
+            `2. 🛡️ **Rune Adjustments**: Which secondary runes / shards changed from the base page and why\n` +
+            `3. ✨ **Spells & Starter Item** + **Lv. 1–6 Lane Plan**\n\n` +
+            `Append this exact JSON block AT THE VERY END (9 valid perk IDs: [Keystone, P1, P2, P3, S1, S2, Shard1, Shard2, Shard3], S1 & S2 from 2 DIFFERENT rows!):\n` +
             `\`\`\`json\n` +
             `${exampleJson}\n` +
             `\`\`\``
@@ -364,18 +364,18 @@ class AiCoach {
       return {
         systemPrompt,
         userPrompt:
-          `Analysiere diese League of Legends Champ Select Lobby für mich:\n` +
-          `Meine Rolle: ${myRole}\n` +
-          `Mein aktueller Pick/Hover: ${myChamp}\n` +
-          `Verbündete Picks: ${allies}\n` +
-          `Gegner-Picks: ${enemies}\n` +
-          `GEBANNTE Champions (NIEMALS vorschlagen!): ${bans}\n` +
-          `Mein Team-Scouting:\n${teamLines || 'Keine Daten'}\n\n` +
-          `Gib mir eine kompakte, glasklare Lobby-Empfehlung (max. 240 Wörter) in 4 Punkten:\n` +
-          `1. ⚔️ **Top 3 Counter-Picks** für ${myRole} gegen die Gegner (keine gebannten/gepickten Champs! Kurz begründen)\n` +
-          `2. 🤝 **Top 2 Team-Synergy Picks** für ${myRole} passend zu meinem Team (Engage, Peel, AP/AD-Balance)\n` +
-          `3. 🛡️ **Falls ich mit ${myChamp} gecountert wurde – Optimale Runen & Spells** (Keystone, Secondary-Tree, Stat-Shards & Start-Item)\n` +
-          `4. 🎯 **Win-Condition & Early-Game Plan**`
+          `Analyze this League of Legends Champ Select lobby for me:\n` +
+          `My Role: ${myRole}\n` +
+          `My current pick/hover: ${myChamp}\n` +
+          `Ally Picks: ${allies}\n` +
+          `Enemy Picks: ${enemies}\n` +
+          `BANNED Champions (NEVER suggest!): ${bans}\n` +
+          `My Team Scouting:\n${teamLines || 'No data'}\n\n` +
+          `Give me a crisp, crystal-clear lobby recommendation (max 240 words) in 4 points:\n` +
+          `1. ⚔️ **Top 3 Counter Picks** for ${myRole} vs the enemy team (no banned/picked champs! Brief reason each)\n` +
+          `2. 🤝 **Top 2 Team Synergy Picks** for ${myRole} fitting my team (engage, peel, AP/AD balance)\n` +
+          `3. 🛡️ **If countered on ${myChamp} — Optimal Runes & Spells** (keystone, secondary tree, stat shards & starter item)\n` +
+          `4. 🎯 **Win Condition & Early-Game Plan**`
       };
     }
 
@@ -383,7 +383,7 @@ class AiCoach {
       const m = payload.match || {};
       if (!this.isRankedSoloOrFlex(m)) {
         throw new Error(
-          `Die Einzelspiel AI-Analyse ist nur für Ranked Solo/Duo und Ranked Flex verfügbar (dieses Match ist: ${m.queueLabel || m.queueCategory || 'Unbekannt'}).`
+          `Single-match AI analysis is only available for Ranked Solo/Duo and Ranked Flex (this match is: ${m.queueLabel || m.queueCategory || 'Unknown'}).`
         );
       }
       const resolvedRole = this.resolveMatchRole(m);
@@ -394,9 +394,9 @@ class AiCoach {
         JUNGLE: 'JUNGLE',
         MIDDLE: 'MID',
         BOTTOM: 'ADC (BOTTOM)',
-        UTILITY: 'SUPPORT (UTILITY — CS ist NICHT relevant!)'
+        UTILITY: 'SUPPORT (UTILITY — CS is NOT relevant!)'
       };
-      const roleLabel = ROLE_DISPLAY[resolvedRole] || resolvedRole || 'Unbekannt';
+      const roleLabel = ROLE_DISPLAY[resolvedRole] || resolvedRole || 'Unknown';
       const durMin = Math.round((m.gameDuration || 0) / 60);
       const det = m.details || {};
       const blueList = Array.isArray(m.scoreboard?.BLUE) ? m.scoreboard.BLUE : [];
@@ -410,22 +410,22 @@ class AiCoach {
       const enemyTeamKills = enemyTeamList.reduce((s, p) => s + (Number(p?.kills) || 0), 0);
       const myInvolvement = (Number(m.kills) || 0) + (Number(m.assists) || 0);
       const computedKp = myTeamKills > 0 ? Math.min(100, Math.round((myInvolvement / myTeamKills) * 100)) : null;
-      const kp = computedKp !== null ? computedKp : (det.kp ?? meSb?.kp ?? 'unbekannt');
-      const kpDisplay = myTeamKills > 0 ? `${kp}% (${myInvolvement}/${myTeamKills} Team-Kills)` : `${kp}%`;
+      const kp = computedKp !== null ? computedKp : (det.kp ?? meSb?.kp ?? 'unknown');
+      const kpDisplay = myTeamKills > 0 ? `${kp}% (${myInvolvement}/${myTeamKills} Team Kills)` : `${kp}%`;
 
-      const dmgShare = det.dmgShare ?? meSb?.dmgShare ?? 'unbekannt';
-      const wardsPlaced = det.wardsPlaced ?? meSb?.wardsPlaced ?? m.wardsPlaced ?? 'unbekannt';
-      const wardsKilled = det.wardsKilled ?? meSb?.wardsKilled ?? m.wardsKilled ?? 'unbekannt';
-      const controlWards = det.controlWards ?? meSb?.controlWards ?? m.controlWards ?? 'unbekannt';
-      const lanePhase = m.lanePhase ? `${m.lanePhase.me}:${m.lanePhase.opp}` : 'unbekannt';
-      const opTag = m.opTag || (m.opRank ? `Platz ${m.opRank}/10` : 'unbekannt');
+      const dmgShare = det.dmgShare ?? meSb?.dmgShare ?? 'unknown';
+      const wardsPlaced = det.wardsPlaced ?? meSb?.wardsPlaced ?? m.wardsPlaced ?? 'unknown';
+      const wardsKilled = det.wardsKilled ?? meSb?.wardsKilled ?? m.wardsKilled ?? 'unknown';
+      const controlWards = det.controlWards ?? meSb?.controlWards ?? m.controlWards ?? 'unknown';
+      const lanePhase = m.lanePhase ? `${m.lanePhase.me}:${m.lanePhase.opp}` : 'unknown';
+      const opTag = m.opTag || (m.opRank ? `Rank ${m.opRank}/10` : 'unknown');
 
       const fmtTeamLine = (p) => {
         const supTag = this.hasSupportItemInMatch(p) ? ' [SUP-ITEM]' : '';
         const roleTag = p?.role ? `${p.role}` : '';
         const visTxt = p?.visionScore !== undefined ? `, ${p.visionScore} Vis` : '';
         const csTxt = p?.cs !== undefined ? `, ${p.cs} CS` : '';
-        return `${p.isMe ? '[ICH] ' : ''}${roleTag ? `${roleTag} ` : ''}${p.championName}${supTag} ${p.kills}/${p.deaths}/${p.assists} (${Math.round((p.dmg || 0) / 1000)}k DMG${csTxt}${visTxt})`;
+        return `${p.isMe ? '[ME] ' : ''}${roleTag ? `${roleTag} ` : ''}${p.championName}${supTag} ${p.kills}/${p.deaths}/${p.assists} (${Math.round((p.dmg || 0) / 1000)}k DMG${csTxt}${visTxt})`;
       };
       const myTeamStr = myTeamList.map(fmtTeamLine).join(', ');
       const enemyTeamStr = enemyTeamList.map(fmtTeamLine).join(', ');
@@ -436,50 +436,50 @@ class AiCoach {
       const contextNotes = [];
       if (isEarlyStomp) {
         contextNotes.push(
-          `Match-Kontext: Frühe Aufgabe / einseitiger Stomp (${durMin} Min., Team-Kills ${myTeamKills} vs ${enemyTeamKills}) — bewerte realistisch unter Stomp-/Weakside-Bedingungen (Überleben, Farm unter Druck, Schaden-Anteil) statt unfaire End-Game-Erwartungen.`
+          `Match Context: Early surrender / one-sided stomp (${durMin} min, Team Kills ${myTeamKills} vs ${enemyTeamKills}) — evaluate fairly under stomp/weakside conditions (survival, CS under pressure, damage share) instead of unrealistic late-game expectations.`
         );
       }
       if (isAdc) {
         contextNotes.push(
-          'WICHTIG: Spieler war ADC (NICHT Support)! Kritisiere KEINE fehlenden Support-Wards/Control-Wards als Hauptfehler — bewerte primär CS/Farm, Überleben/Tode, Schaden-Anteil, Positioning & ggf. 1v2-/Weakside-Situation.'
+          'IMPORTANT: Player was ADC (NOT Support)! Do NOT criticize missing support wards/Control Wards as a main mistake — primarily evaluate CS/farm, deaths/survival, damage share, positioning, and any 1v2/weakside context.'
         );
       }
       const contextBlock = contextNotes.length ? `${contextNotes.join('\n')}\n` : '';
 
       const farmOrVisionLine = isSupport
-        ? `Vision Score: ${m.visionScore || 0} | Wards platziert: ${wardsPlaced} | Wards zerstört: ${wardsKilled} | Control Wards: ${controlWards}`
+        ? `Vision Score: ${m.visionScore || 0} | Wards Placed: ${wardsPlaced} | Wards Cleared: ${wardsKilled} | Control Wards: ${controlWards}`
         : `CS: ${m.cs || 0} (${m.csPerMin || 0}/m) | Vision Score: ${m.visionScore || 0} (Control Wards: ${controlWards})`;
       const waSum = m.wardAnalysis?.summary;
       const wardAnalysisLine = (isSupport && waSum?.totalWards > 0)
-        ? `Ward-Placement-Analyse: Note ${waSum.grade} (${waSum.avgScore}/100) | ${waSum.optimalCount} optimal, ${waSum.okCount} OK, ${waSum.suboptimalCount} verbesserbar` +
-          (waSum.takeaways?.length ? ` | Kernbefunde: ${waSum.takeaways.join(' / ')}` : '') + '\n'
+        ? `Ward Placement Analysis: Grade ${waSum.grade} (${waSum.avgScore}/100) | ${waSum.optimalCount} optimal, ${waSum.okCount} OK, ${waSum.suboptimalCount} improvable` +
+          (waSum.takeaways?.length ? ` | Key Findings: ${waSum.takeaways.join(' / ')}` : '') + '\n'
         : '';
 
       return {
         systemPrompt,
         userPrompt:
-          `Erstelle eine ehrliche, konkrete EINZELSPIEL-ANALYSE für dieses eine League of Legends Match:\n` +
-          `Ergebnis: ${m.win ? 'SIEG' : 'NIEDERLAGE'} | Modus: ${m.queueLabel || m.queueCategory || 'Normal'} | Dauer: ${durMin} Min.\n` +
-          `Champion: ${m.championName} (Lv. ${m.champLevel || '?'}) | Rolle: ${roleLabel}\n` +
-          `KDA: ${m.kills}/${m.deaths}/${m.assists} (${m.kdaRatio} KDA) | OP-Rang: ${opTag} | Lane-Phase: ${lanePhase}\n` +
+          `Create an honest, actionable SINGLE-MATCH ANALYSIS for this League of Legends game:\n` +
+          `Result: ${m.win ? 'VICTORY' : 'DEFEAT'} | Mode: ${m.queueLabel || m.queueCategory || 'Normal'} | Duration: ${durMin} min\n` +
+          `Champion: ${m.championName} (Lv. ${m.champLevel || '?'}) | Role: ${roleLabel}\n` +
+          `KDA: ${m.kills}/${m.deaths}/${m.assists} (${m.kdaRatio} KDA) | OP Rank: ${opTag} | Lane Phase: ${lanePhase}\n` +
           `${farmOrVisionLine}\n` +
           wardAnalysisLine +
-          `Schaden: ${m.damageDealt || 0} (${dmgShare}% Team) | Kill Participation (KP): ${kpDisplay} | Gold: ${m.goldEarned || 0}\n` +
+          `Damage: ${m.damageDealt || 0} (${dmgShare}% Team) | Kill Participation (KP): ${kpDisplay} | Gold: ${m.goldEarned || 0}\n` +
           contextBlock +
-          (myTeamStr ? `Mein Team: ${myTeamStr}\n` : '') +
-          (enemyTeamStr ? `Gegner-Team: ${enemyTeamStr}\n` : '') +
-          (m.matchNote ? `Eigene Notiz des Spielers: "${m.matchNote}"\n` : '') +
-          `\nAntworte in genau diesen 3 klaren Blöcken (max. 240 Wörter):\n` +
-          `1. ✅ **Was du in diesem Spiel GUT gemacht hast** (2–3 konkrete Stärken mit deinen echten Zahlen aus dem Match)\n` +
-          `2. ❌ **Was SCHLECHT lief / Deine konkreten Fehler** (2–3 ehrliche, direkte Kritikpunkte anhand der Stats${isSupport ? ' — KEIN CS kritisieren, Spieler war Support!' : isAdc ? ' — Spieler war ADC, NICHT Support! Keine fehlenden Support-Wards als Hauptfehler!' : ''})\n` +
-          `3. 🎯 **Fazit & 1 konkreter Tipp** für genau dieses Matchup beim nächsten Mal`
+          (myTeamStr ? `My Team: ${myTeamStr}\n` : '') +
+          (enemyTeamStr ? `Enemy Team: ${enemyTeamStr}\n` : '') +
+          (m.matchNote ? `Player's note: "${m.matchNote}"\n` : '') +
+          `\nRespond in exactly these 3 clear blocks (max 240 words):\n` +
+          `1. ✅ **What you did WELL** (2–3 concrete strengths citing your actual match stats)\n` +
+          `2. ❌ **What went WRONG / Concrete mistakes** (2–3 honest, direct critiques based on the stats${isSupport ? ' — do NOT criticize CS, player was Support!' : isAdc ? ' — player was ADC, NOT Support! Do NOT flag missing support wards as a main flaw!' : ''})\n` +
+          `3. 🎯 **Takeaway & 1 concrete tip** for this exact matchup next time`
       };
     }
 
     if (type === 'postGame') {
       if (!this.isRankedSoloOrFlex(payload)) {
         throw new Error(
-          `Die Post-Game AI-Analyse ist nur für Ranked Solo/Duo und Ranked Flex verfügbar (aktuelles Match: ${payload.queueLabel || payload.queueCategory || payload.gameMode || 'Unbekannt'}).`
+          `Post-game AI analysis is only available for Ranked Solo/Duo and Ranked Flex (current match: ${payload.queueLabel || payload.queueCategory || payload.gameMode || 'Unknown'}).`
         );
       }
       const queueLabel =
@@ -489,19 +489,19 @@ class AiCoach {
       const resolvedPgRole = this.resolveMatchRole({ ...me, scoreboard: payload.teams });
       const isSupport = resolvedPgRole === 'UTILITY';
       const roleLabel = isSupport
-        ? 'SUPPORT (UTILITY — CS ist hier NICHT relevant!)'
+        ? 'SUPPORT (UTILITY — CS is NOT relevant here!)'
         : resolvedPgRole === 'BOTTOM'
           ? 'ADC (BOTTOM)'
-          : resolvedPgRole || 'Unbekannt';
+          : resolvedPgRole || 'Unknown';
       const csLine = isSupport
-        ? `Vision Score: ${me.visionScore} (Wards: ${me.wardsPlaced || 0} platziert / ${me.wardsKilled || 0} zerstört)`
+        ? `Vision Score: ${me.visionScore} (Wards: ${me.wardsPlaced || 0} placed / ${me.wardsKilled || 0} cleared)`
         : `CS: ${me.cs} (${me.csPerMin}/m) | Vision: ${me.visionScore}`;
       const pgBlue = Array.isArray(payload.teams?.BLUE) ? payload.teams.BLUE : [];
       const pgRed = Array.isArray(payload.teams?.RED) ? payload.teams.RED : [];
       const pgMyTeam = pgRed.some((p) => p?.isMe) ? pgRed : pgBlue;
       const pgTeamKills = pgMyTeam.reduce((s, p) => s + (Number(p?.kills) || 0), 0);
       const pgInv = (Number(me.kills) || 0) + (Number(me.assists) || 0);
-      const pgKp = pgTeamKills > 0 ? `${Math.min(100, Math.round((pgInv / pgTeamKills) * 100))}% (${pgInv}/${pgTeamKills} Team-Kills)` : `${me.kp}%`;
+      const pgKp = pgTeamKills > 0 ? `${Math.min(100, Math.round((pgInv / pgTeamKills) * 100))}% (${pgInv}/${pgTeamKills} Team Kills)` : `${me.kp}%`;
 
       const moments = (payload.keyMoments || [])
         .slice(0, 12)
@@ -515,26 +515,26 @@ class AiCoach {
         .join(', ');
       const pgWaSum = payload.wardAnalysis?.summary;
       const pgWardLine = pgWaSum?.totalWards > 0
-        ? `Ward-Placement-Analyse: Note ${pgWaSum.grade} (${pgWaSum.avgScore}/100) | ${pgWaSum.optimalCount} optimal, ${pgWaSum.okCount} OK, ${pgWaSum.suboptimalCount} verbesserbar` +
-          (pgWaSum.takeaways?.length ? ` | Kernbefunde: ${pgWaSum.takeaways.join(' / ')}` : '') + '\n'
+        ? `Ward Placement Analysis: Grade ${pgWaSum.grade} (${pgWaSum.avgScore}/100) | ${pgWaSum.optimalCount} optimal, ${pgWaSum.okCount} OK, ${pgWaSum.suboptimalCount} improvable` +
+          (pgWaSum.takeaways?.length ? ` | Key Findings: ${pgWaSum.takeaways.join(' / ')}` : '') + '\n'
         : '';
 
       return {
         systemPrompt,
         userPrompt:
-          `Analysiere dieses abgeschlossene League of Legends Ranked-Match (${queueLabel}):\n` +
-          `Ergebnis: ${payload.win ? 'SIEG' : 'NIEDERLAGE'} (${Math.round((payload.gameDuration || 0) / 60)} Min.)\n` +
-          `Spieler: ${me.champion?.name} | Rolle: ${roleLabel}\n` +
+          `Analyze this finished League of Legends ranked match (${queueLabel}):\n` +
+          `Result: ${payload.win ? 'VICTORY' : 'DEFEAT'} (${Math.round((payload.gameDuration || 0) / 60)} min)\n` +
+          `Player: ${me.champion?.name} | Role: ${roleLabel}\n` +
           `KDA: ${me.kills}/${me.deaths}/${me.assists} (${me.kdaRatio}) | ${csLine} | ` +
-          `Schaden: ${me.damageDealt} (${me.dmgShare}% Team) | KP: ${pgKp}\n` +
+          `Damage: ${me.damageDealt} (${me.dmgShare}% Team) | KP: ${pgKp}\n` +
           pgWardLine +
           `Blue Team: ${blue}\nRed Team: ${red}\n` +
-          `Key Moments:\n${moments || 'Keine Timeline-Events'}\n\n` +
-          `Gib eine kompakte Post-Game-Coaching-Analyse (max. 180 Wörter) in 4 Punkten:\n` +
-          `1. ✅ **Was lief stark**\n` +
-          `2. 💀 **Größter Fehler / Todes-Analyse**\n` +
-          `3. 🧠 **Macro & Impact Bewertung** (${isSupport ? 'Vision, KP, Roams & Teamfight-Peel/Engage – kein CS erwähnen' : 'Farm, Vision, Teamfights'})\n` +
-          `4. 🎯 **1 konkreter Fokus fürs nächste Match**`
+          `Key Moments:\n${moments || 'No timeline events'}\n\n` +
+          `Give a concise post-game coaching review (max 180 words) in 4 points:\n` +
+          `1. ✅ **What went well**\n` +
+          `2. 💀 **Biggest mistake / Death review**\n` +
+          `3. 🧠 **Macro & Impact rating** (${isSupport ? 'vision, KP, roams & teamfight peel/engage — do not mention CS' : 'farm, vision, teamfights'})\n` +
+          `4. 🎯 **1 concrete focus for next match**`
       };
     }
 
@@ -544,7 +544,7 @@ class AiCoach {
         .slice(0, 30);
       if (matches.length === 0) {
         throw new Error(
-          'Keine Ranked Solo/Duo- oder Ranked Flex-Spiele für die AI-Analyse vorhanden. Normals, ARAM, Arena & Clash werden automatisch ausgeschlossen.'
+          'No Ranked Solo/Duo or Ranked Flex games found for AI analysis. Normals, ARAM, Arena & Clash are excluded automatically.'
         );
       }
       const total = matches.length;
@@ -610,30 +610,30 @@ class AiCoach {
         .join(', ');
 
       const farmMetricLine = mostlySupport
-        ? `Support-Anteil: ${Math.round((supportMatches.length / total) * 100)}% (Ø Support Vision Score: ${avgSupportVis || avgVis} — CS ist bei Support irrelevant!)`
+        ? `Support share: ${Math.round((supportMatches.length / total) * 100)}% (Avg Support Vision Score: ${avgSupportVis || avgVis} — CS is irrelevant on Support!)`
         : avgCarryCs
-        ? `Ø CS/m (nur Lane/Jungle ohne Support): ${avgCarryCs} | Ø Vision: ${avgVis}`
-        : `Ø Vision: ${avgVis}`;
+        ? `Avg CS/m (lane/jungle excluding support): ${avgCarryCs} | Avg Vision: ${avgVis}`
+        : `Avg Vision: ${avgVis}`;
 
       return {
         systemPrompt,
         userPrompt:
-          `Analysiere den Spieler-Trend für ${payload.riotId || 'Summoner'} ` +
-          `(SoloQ: ${payload.soloRank || 'Unranked'}, Flex: ${payload.flexRank || 'Unranked'}, Filter: ${payload.filterDesc || 'Alle Spiele'}):\n` +
-          `Stichprobe: ${total} Ranked-Spiele (${soloCount} Solo/Duo, ${flexCount} Flex) | Winrate: ${wr}% (${wins}W/${total - wins}L) | Ø KDA: ${kda} | ${farmMetricLine}\n` +
-          `Rollen-Verteilung: ${roleLines || 'keine'}\n` +
-          `Top Champions: ${champLines || 'keine'}\n\n` +
-          `Gib eine präzise Profil- & Climb-Analyse (max. 210 Wörter) in 4 Punkten:\n` +
-          `1. 💪 **Deine größten Stärken**\n` +
-          `2. 🕳️ **Größte LP-Lecks / Schwachstellen**${mostlySupport ? ' (KEIN CS kritisieren – Spieler ist Support!)' : ''}\n` +
-          `3. 🏆 **Champion-Pool & Rollen-Empfehlung** (wen weiter spielen, wen droppen)\n` +
-          `4. 📈 **Konkreter Climb-Plan für die nächsten 10 Spiele**`
+          `Analyze the player trend for ${payload.riotId || 'Summoner'} ` +
+          `(SoloQ: ${payload.soloRank || 'Unranked'}, Flex: ${payload.flexRank || 'Unranked'}, Filter: ${payload.filterDesc || 'All games'}):\n` +
+          `Sample: ${total} ranked games (${soloCount} Solo/Duo, ${flexCount} Flex) | Winrate: ${wr}% (${wins}W/${total - wins}L) | Avg KDA: ${kda} | ${farmMetricLine}\n` +
+          `Role distribution: ${roleLines || 'none'}\n` +
+          `Top champions: ${champLines || 'none'}\n\n` +
+          `Give a sharp profile & climb analysis (max 210 words) in 4 points:\n` +
+          `1. 💪 **Your biggest strengths**\n` +
+          `2. 🕳️ **Biggest LP leaks / weaknesses**${mostlySupport ? ' (do NOT criticize CS — player is Support!)' : ''}\n` +
+          `3. 🏆 **Champion pool & role recommendation** (who to keep, who to drop)\n` +
+          `4. 📈 **Concrete climb plan for the next 10 games**`
       };
     }
 
     return {
       systemPrompt,
-      userPrompt: 'Antworte kurz mit: "AI Coach Verbindung erfolgreich! Bereit für deine League-Analyse."'
+      userPrompt: 'Reply briefly with: "AI Coach connected successfully! Ready for your League analysis."'
     };
   }
 
@@ -740,7 +740,7 @@ class AiCoach {
       const keystoneName = PERK_NAMES[finalPerks[0]] || '';
       const summary = sanitized
         ? String(parsed.summary || `${summaryBase} • ${keystoneName}`)
-        : `${summaryBase} • ${keystoneName} (korrigiert)`;
+        : `${summaryBase} • ${keystoneName} (corrected)`;
 
       return {
         cleanText,
@@ -768,18 +768,18 @@ class AiCoach {
     let result;
     if (cfg.provider === 'gemini') {
       if (!cfg.geminiApiKey) {
-        throw new Error('Kein Gemini API Key hinterlegt. Bitte in PoroMac Hub (👤 Accounts → 🤖 AI Coach Einstellungen) eintragen.');
+        throw new Error('No Gemini API key configured. Please enter it in PoroMac Hub (👤 Accounts → 🤖 AI Coach Settings).');
       }
       result = await this.callGemini(cfg, systemPrompt, userPrompt);
     } else if (cfg.provider === 'openai') {
       if (!cfg.openaiApiKey) {
-        throw new Error('Kein OpenAI API Key hinterlegt. Bitte in PoroMac Hub (👤 Accounts → 🤖 AI Coach Einstellungen) eintragen.');
+        throw new Error('No OpenAI API key configured. Please enter it in PoroMac Hub (👤 Accounts → 🤖 AI Coach Settings).');
       }
       result = await this.callOpenAI(cfg, systemPrompt, userPrompt);
     } else if (cfg.provider === 'ollama') {
       result = await this.callOllama(cfg, systemPrompt, userPrompt);
     } else {
-      throw new Error(`Unbekannter AI-Anbieter: ${cfg.provider}`);
+      throw new Error(`Unknown AI provider: ${cfg.provider}`);
     }
 
     if (type === 'champSelectRunes' && result?.text) {
@@ -801,7 +801,7 @@ class AiCoach {
       return await fetch(url, { ...options, signal: controller.signal });
     } catch (err) {
       if (err && err.name === 'AbortError') {
-        throw new Error(`Zeitüberschreitung nach ${Math.round(timeoutMs / 1000)}s – AI-Server antwortet gerade nicht. Bitte erneut versuchen.`);
+        throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s — AI server is not responding right now. Please try again.`);
       }
       throw err;
     } finally {
@@ -830,7 +830,7 @@ class AiCoach {
       throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
     }
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
-    if (!text) throw new Error('Leere Antwort von Gemini erhalten (ggf. Rate-Limit oder Filter).');
+    if (!text) throw new Error('Received empty response from Gemini (possible rate limit or filter).');
     return { provider: 'Gemini', model: cfg.model, text };
   }
 
@@ -861,7 +861,7 @@ class AiCoach {
       throw new Error(data?.error?.message || `OpenAI HTTP ${res.status}`);
     }
     const text = data?.choices?.[0]?.message?.content || '';
-    if (!text) throw new Error('Leere Antwort von OpenAI erhalten.');
+    if (!text) throw new Error('Received empty response from OpenAI.');
     return { provider: 'OpenAI', model: cfg.model, text };
   }
 
@@ -885,16 +885,16 @@ class AiCoach {
         45000
       );
     } catch (err) {
-      throw new Error(err.message || `Lokales Ollama unter ${cfg.ollamaUrl} nicht erreichbar. Ist Ollama gestartet?`);
+      throw new Error(err.message || `Local Ollama at ${cfg.ollamaUrl} is unreachable. Is Ollama running?`);
     }
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data?.error || `Ollama HTTP ${res.status} (ist das Modell "${cfg.model}" per "ollama pull ${cfg.model}" installiert?)`);
+      throw new Error(data?.error || `Ollama HTTP ${res.status} (is model "${cfg.model}" installed via "ollama pull ${cfg.model}"?)`);
     }
     const text = data?.message?.content || '';
-    if (!text) throw new Error('Leere Antwort von Ollama erhalten.');
-    return { provider: 'Ollama (Lokal)', model: cfg.model, text };
+    if (!text) throw new Error('Received empty response from Ollama.');
+    return { provider: 'Ollama (Local)', model: cfg.model, text };
   }
 }
 

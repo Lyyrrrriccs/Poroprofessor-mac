@@ -14,9 +14,9 @@ function formatMMSS(sec) {
 }
 
 const WARD_SPOTS_BY_OBJ = {
-  dragon: ['Dragon-Pit Eingang', 'Pixel-Busch (Bot)', 'Gegnerischer Dragon-Ramp'],
-  baron: ['Baron/Herald-Pit Eingang', 'Pixel-Busch (Top)', 'Gegnerischer Baron-Ramp'],
-  topPit: ['Baron/Herald-Pit Eingang', 'Pixel-Busch (Top)', 'River-Busch (Top)']
+  dragon: ['Dragon Pit Entrance', 'Pixel Brush (Bot)', 'Enemy Dragon Ramp'],
+  baron: ['Baron/Herald Pit Entrance', 'Pixel Brush (Top)', 'Enemy Baron Ramp'],
+  topPit: ['Baron/Herald Pit Entrance', 'Pixel Brush (Top)', 'River Brush (Top)']
 };
 
 /**
@@ -135,36 +135,36 @@ function computeObjectiveWardAlert({
   if (chosen.status === 'ALIVE' || rem <= 14) {
     phase = 'CONTEST_NOW';
     severity = 'live';
-    title = `⚔️ ${chosen.name} ${chosen.status === 'ALIVE' ? 'LIVE' : 'SPAWNT GLEICH'}`;
-    detail = 'Vision um den Pit halten & gegnerische Flanken kontrollieren.';
+    title = `⚔️ ${chosen.name} ${chosen.status === 'ALIVE' ? 'LIVE' : 'SPAWNING NOW'}`;
+    detail = 'Hold vision around the pit & control enemy flanks.';
   } else if (rem <= 59) {
     phase = 'WARD_NOW';
     severity = 'ward';
-    title = `👁️ JETZT WARDEN für ${chosen.name}`;
-    detail = 'River, Pit-Eingang & gegnerische Jungle-Zugänge abdecken — Sweeper bereit halten!';
+    title = `👁️ WARD NOW for ${chosen.name}`;
+    detail = 'Cover river, pit entrance & enemy jungle entrances — keep Sweeper ready!';
   } else if (rem <= 90) {
     phase = 'BASE_NOW';
     severity = 'base';
-    title = `🏠 JETZT BASEN für ${chosen.name}`;
+    title = `🏠 BASE NOW for ${chosen.name}`;
     if (isDead) {
-      detail = `Nach Respawn (${respawnTimer}s) direkt Richtung ${chosen.name} warden!`;
+      detail = `On respawn (${respawnTimer}s), head straight to ward ${chosen.name}!`;
     } else if (!hasControlWard && currentGold >= 75) {
-      detail = `Recall starten → Wards auffüllen & 1–2 Control Wards (75g) kaufen (${currentGold}g frei).`;
+      detail = `Start recall → refill wards & buy 1–2 Control Wards (75g) (${currentGold}g available).`;
     } else if (hasControlWard) {
-      detail = 'Recall starten → Support-/Trinket-Wards auffüllen (Control Ward bereits im Inventar).';
+      detail = 'Start recall → refill support/trinket wards (Control Ward already in inventory).';
     } else {
-      detail = 'Recall starten → Wards auffüllen & rechtzeitig zum River laufen.';
+      detail = 'Start recall → refill wards & rotate to river in time.';
     }
   } else if (rem <= 120) {
     phase = 'PREPARE_SOON';
     severity = 'info';
-    title = `⏱️ Base vorbereiten für ${chosen.name}`;
-    detail = `Wave auspushen — optimales Recall-Fenster startet in ~${rem - 90}s.`;
+    title = `⏱️ Prep base for ${chosen.name}`;
+    detail = `Push out the wave — optimal recall window opens in ~${rem - 90}s.`;
   } else {
     phase = 'CALM';
     severity = 'calm';
-    title = `Nächstes Objective: ${chosen.name}`;
-    detail = `Spawn in ${formatMMSS(rem)} • Optimales Base-Fenster bei ${formatMMSS(Math.max(0, spawnAtSec - 90))} Spielzeit.`;
+    title = `Next Objective: ${chosen.name}`;
+    detail = `Spawns in ${formatMMSS(rem)} • Optimal base window at ${formatMMSS(Math.max(0, spawnAtSec - 90))} game time.`;
   }
 
   return {

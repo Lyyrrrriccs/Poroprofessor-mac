@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PoroMac — 2. Bildschirm Live Companion</title>
+  <title>PoroMac — 2nd Screen Live Companion</title>
   <link rel="stylesheet" href="second_screen.css" />
 </head>
 <body>
@@ -12,33 +12,33 @@
     <header class="ss-topbar">
       <div class="ss-brand">
         <span class="ss-logo">❄️</span>
-        <span class="ss-title">PoroMac <small>2. Bildschirm</small></span>
-        <span class="ss-phase-pill" id="ssPhasePill">Bereit</span>
+        <span class="ss-title">PoroMac <small>2nd Screen</small></span>
+        <span class="ss-phase-pill" id="ssPhasePill">Ready</span>
         <span class="ss-clock" id="ssClock">00:00</span>
       </div>
       <div class="ss-actions">
-        <button type="button" class="ss-status-btn" id="ssTabOcrBtn" title="Status der In-Game TAB-Klick Summoner-Erkennung">
-          👁 TAB-Klick: Suche...
+        <button type="button" class="ss-status-btn" id="ssTabOcrBtn" title="In-game TAB-click Summoner detection status">
+          👁 TAB-Click: Searching...
         </button>
-        <button type="button" class="ss-chip-btn" id="ssSoundToggle" title="Dezenten Signalton bei BASE_NOW / WARD_NOW ein-/ausschalten">
-          🔔 Sound: AN
+        <button type="button" class="ss-chip-btn" id="ssSoundToggle" title="Toggle subtle alert chime for BASE_NOW / WARD_NOW">
+          🔔 Sound: ON
         </button>
-        <button type="button" class="ss-chip-btn" id="ssOledToggle" title="Sanftes OLED Pixel-Shift ein-/ausschalten">
+        <button type="button" class="ss-chip-btn" id="ssOledToggle" title="Toggle gentle OLED pixel shift">
           🛡️ OLED
         </button>
-        <button type="button" class="ss-chip-btn" id="ssSummonerPadBtn" title="Separates In-Game Klickfenster auf dem Spielmonitor öffnen / schließen (⌘+⇧+S)">
+        <button type="button" class="ss-chip-btn" id="ssSummonerPadBtn" title="Open / close separate in-game clickpad on your game monitor (⌘+⇧+S)">
           ⚡ In-Game Clickpad
         </button>
-        <button type="button" class="ss-chip-btn" id="ssMoveMonitorBtn" title="Auf nächsten Monitor verschieben">
-          🖥️ Monitor wechseln
+        <button type="button" class="ss-chip-btn" id="ssMoveMonitorBtn" title="Move to next monitor">
+          🖥️ Switch Monitor
         </button>
-        <button type="button" class="ss-chip-btn primary" id="ssOpenHubBtn" title="Accounts, Match-Historie & Ward-Analyse öffnen">
+        <button type="button" class="ss-chip-btn primary" id="ssOpenHubBtn" title="Open Accounts, Match History &amp; Ward Analysis">
           👤 Accounts Hub
         </button>
-        <button type="button" class="ss-chip-btn" id="ssOpenMetaBtn" title="Lolalytics Champion & Item-Winrate Übersicht öffnen">
-          📊 Item-WR
+        <button type="button" class="ss-chip-btn" id="ssOpenMetaBtn" title="Open Lolalytics Champion &amp; Item Winrates">
+          📊 Item WR
         </button>
-        <button type="button" class="ss-chip-btn" id="ssSettingsBtn" title="Einstellungen, Hotkeys & AI-Config öffnen">
+        <button type="button" class="ss-chip-btn" id="ssSettingsBtn" title="Open settings, hotkeys &amp; AI config">
           ⚙️
         </button>
       </div>
@@ -49,7 +49,7 @@
       <div class="ss-wb-left">
         <div class="ss-wb-icon" id="ssWbIcon">🐉</div>
         <div>
-          <div class="ss-wb-title" id="ssWbTitle">Nächstes Objective</div>
+          <div class="ss-wb-title" id="ssWbTitle">Next Objective</div>
           <div class="ss-wb-detail" id="ssWbDetail">—</div>
           <div class="ss-wb-spots" id="ssWbSpots"></div>
         </div>
@@ -64,19 +64,19 @@
     <main class="ss-waiting" id="ssViewWaiting">
       <div class="ss-wait-card">
         <div class="ss-wait-icon">🖥️</div>
-        <h1 id="ssWaitTitle">2. Bildschirm Live Companion bereit</h1>
-        <p id="ssWaitSub">Sobald eine League-Runde startet, erscheinen hier automatisch alle gegnerischen Summoner Spells groß mit Live-Countdown sowie die Objective-Recall-Warnungen („Jetzt basen für Wards“).</p>
+        <h1 id="ssWaitTitle">2nd Screen Live Companion ready</h1>
+        <p id="ssWaitSub">As soon as a League match starts, all enemy Summoner Spells appear here with large live countdowns along with objective recall alerts (“Recall now for wards”).</p>
         <div class="ss-wait-grid">
           <div class="ss-wait-box">
-            <strong>⚡ TAB-Klick Spell-Tracking</strong>
-            <span>Ingame <b>TAB</b> halten und auf einen gegnerischen Summoner Spell klicken → startet den Countdown hier &amp; auf Monitor 1 automatisch.</span>
+            <strong>⚡ TAB-Click Spell Tracking</strong>
+            <span>Hold <b>TAB</b> in-game and click an enemy Summoner Spell → automatically starts the countdown here &amp; on Monitor 1.</span>
           </div>
           <div class="ss-wait-box">
-            <strong>🏠 Objective Ward-Base Notifier</strong>
-            <span>90s vor Dragon, Voidgrubs, Herald oder Baron meldet das Dashboard automatisch, wann du basen, Wards auffüllen &amp; Control Wards kaufen solltest.</span>
+            <strong>🏠 Objective Ward Recall Notifier</strong>
+            <span>90s before Dragon, Voidgrubs, Herald, or Baron, this dashboard alerts you when to recall, refill wards &amp; grab Control Wards.</span>
           </div>
         </div>
-        <div class="ss-wait-meta" id="ssWaitMeta">Suche League Client / Live Game...</div>
+        <div class="ss-wait-meta" id="ssWaitMeta">Searching for League Client / Live Game...</div>
       </div>
     </main>
 
@@ -90,9 +90,9 @@
             <span id="ssCsTimer" class="ss-timer-pill">0s</span>
           </div>
           <div class="ss-cs-head-actions">
-            <button type="button" class="ss-chip-btn on" id="ssAutoAiToggle" title="Startet den Lobby AI-Analyzer automatisch bei Champ-Select-Änderungen (ohne Klick)">🤖 Auto-AI: AN</button>
-            <button type="button" class="ss-ai-btn" id="ssBtnAiChampCoach" title="AI Counter-Picks, Team-Synergy &amp; Draft-Vorschläge">✨ AI Picks &amp; Synergy</button>
-            <button type="button" class="ss-ai-btn" id="ssBtnAiChampRunes" title="Optimale Anti-Counter Runen &amp; Lane-Plan falls du gecountert wurdest">🛡️ Counter-Runen</button>
+            <button type="button" class="ss-chip-btn on" id="ssAutoAiToggle" title="Automatically runs the lobby AI analyzer when champ select changes">🤖 Auto-AI: ON</button>
+            <button type="button" class="ss-ai-btn" id="ssBtnAiChampCoach" title="AI counter-picks, team synergy &amp; draft suggestions">✨ AI Picks &amp; Synergy</button>
+            <button type="button" class="ss-ai-btn" id="ssBtnAiChampRunes" title="Optimal anti-counter runes &amp; lane plan if you got countered">🛡️ Counter Runes</button>
           </div>
         </div>
 
@@ -102,13 +102,13 @@
         <!-- 1-Click Runes, Summoner Spells, Skill-Order & Counter/Ban Bar -->
         <section class="ss-panel ss-rune-bar hidden" id="ssChampRuneBar">
           <div class="ss-crb-left">
-            <div class="ss-crb-title" id="ssCrbTitle">⚡ Runen-Empfehlung</div>
+            <div class="ss-crb-title" id="ssCrbTitle">⚡ Rune Recommendation</div>
             <div class="ss-crb-meta" id="ssCrbMeta">—</div>
             <div class="ss-crb-tags" id="ssCrbTags"></div>
           </div>
           <div class="ss-crb-actions">
-            <button type="button" class="ss-crb-btn primary" id="ssBtnImportRunes">⚡ Runen importieren</button>
-            <button type="button" class="ss-crb-btn secondary" id="ssBtnImportSpells">✨ Spells setzen</button>
+            <button type="button" class="ss-crb-btn primary" id="ssBtnImportRunes">⚡ Import Runes</button>
+            <button type="button" class="ss-crb-btn secondary" id="ssBtnImportSpells">✨ Set Spells</button>
             <span class="ss-crb-feedback hidden" id="ssCrbFeedback"></span>
           </div>
         </section>
@@ -131,14 +131,14 @@
             <div class="ss-draft-col counter">
               <div class="ss-draft-col-head">
                 <span>⚔️ TOP 3 COUNTER PICKS</span>
-                <small id="ssDraftCounterSub">vs Gegner-Picks</small>
+                <small id="ssDraftCounterSub">vs enemy picks</small>
               </div>
               <div class="ss-draft-list" id="ssDraftCountersList"></div>
             </div>
             <div class="ss-draft-col synergy">
               <div class="ss-draft-col-head">
                 <span>🤝 TOP 3 SYNERGY PICKS</span>
-                <small id="ssDraftSynergySub">mit deinem Team</small>
+                <small id="ssDraftSynergySub">with your team</small>
               </div>
               <div class="ss-draft-list" id="ssDraftSynergiesList"></div>
             </div>
@@ -149,14 +149,14 @@
         <div class="ss-cs-grid">
           <section class="ss-panel">
             <div class="ss-panel-head">
-              <h2>🛡️ DEIN TEAM — SCOUTING</h2>
-              <span class="ss-head-hint">WR, KDA, Ranks &amp; Streaks über lokale LCU-API</span>
+              <h2>🛡️ YOUR TEAM — SCOUTING</h2>
+              <span class="ss-head-hint">WR, KDA, ranks &amp; streaks via local LCU API</span>
             </div>
             <div class="ss-scout-grid" id="ssCsAllyList"></div>
           </section>
           <section class="ss-panel">
             <div class="ss-panel-head">
-              <h2>⚔️ GEGNER-PICKS &amp; BANS</h2>
+              <h2>⚔️ ENEMY PICKS &amp; BANS</h2>
             </div>
             <div class="ss-cs-list" id="ssCsEnemyList"></div>
             <div class="ss-cs-bans hidden" id="ssCsBansRow"></div>
@@ -172,26 +172,26 @@
         <!-- Live Minion Wave & Optimal Recall Timer -->
         <section class="ss-panel ss-wave-panel hidden" id="ssWavePanel">
           <div class="ss-panel-head">
-            <h2>🌊 WAVE-TIMER &amp; RECALL</h2>
-            <button type="button" class="ss-chip-btn" id="ssWaveLaneToggle" title="Laufzeit der Wave wechseln (Mid 24s / Top &amp; Bot 32s)">Mid (24s)</button>
+            <h2>🌊 WAVE TIMER &amp; RECALL</h2>
+            <button type="button" class="ss-chip-btn" id="ssWaveLaneToggle" title="Toggle wave travel time (Mid 24s / Top &amp; Bot 32s)">Mid (24s)</button>
           </div>
           <div class="ss-wave-recall neutral" id="ssWaveRecallBox">
-            <strong id="ssWaveRecallBadge">⚪ NORMALE WAVE</strong>
+            <strong id="ssWaveRecallBadge">⚪ NORMAL WAVE</strong>
             <span id="ssWaveRecallTip">—</span>
           </div>
-          <div class="ss-wave-return" id="ssWaveReturnBar">🏃 Rückweg: —</div>
+          <div class="ss-wave-return" id="ssWaveReturnBar">🏃 Walk back: —</div>
           <div class="ss-roam-bar neutral hidden" id="ssRoamBar">
-            <strong id="ssRoamBadge">🏃 ROAM-FENSTER</strong>
+            <strong id="ssRoamBadge">🏃 ROAM WINDOW</strong>
             <span id="ssRoamTip">—</span>
           </div>
           <div class="ss-wave-timers">
             <div class="ss-wave-stat">
-              <span>NÄCHSTE WAVE (LANE)</span>
+              <span>NEXT WAVE (LANE)</span>
               <strong id="ssWaveNextLane">00:00</strong>
               <div class="ss-wave-prog"><div class="ss-wave-prog-fill" id="ssWaveProgressFill" style="width:0%"></div></div>
             </div>
             <div class="ss-wave-stat cannon">
-              <span>NÄCHSTE CANNON</span>
+              <span>NEXT CANNON</span>
               <strong id="ssWaveNextCannon">00:00</strong>
               <small id="ssWaveCannonSub">Wave #—</small>
             </div>
@@ -215,17 +215,17 @@
           </div>
           <div class="ss-jgl-gank info hidden" id="ssJungleGankBox">
             <div class="ss-jgl-top">
-              <strong id="ssJglGankBadge">🌲 JGL GANK-TIMER</strong>
+              <strong id="ssJglGankBadge">🌲 JGL GANK TIMER</strong>
               <span class="ss-jgl-cs" id="ssJglCsPill">0 CS</span>
             </div>
             <div class="ss-jgl-title" id="ssJglGankTitle">—</div>
             <div class="ss-jgl-detail" id="ssJglGankDetail">—</div>
             <div class="ss-jgl-spot-row">
-              <span>Gesehen:</span>
+              <span>Spotted:</span>
               <button type="button" class="ss-jgl-spot-btn" data-spot="TOP">Top</button>
               <button type="button" class="ss-jgl-spot-btn" data-spot="MID">Mid</button>
               <button type="button" class="ss-jgl-spot-btn" data-spot="BOT">Bot</button>
-              <button type="button" class="ss-jgl-spot-btn clear hidden" id="ssJglSpotClear" title="Sichtung löschen">✕</button>
+              <button type="button" class="ss-jgl-spot-btn clear hidden" id="ssJglSpotClear" title="Clear sighting">✕</button>
             </div>
           </div>
           <div class="ss-macro-spikes" id="ssMacroSpikesBox"></div>
@@ -271,7 +271,7 @@
         <!-- Personal Live & Ward Status Card -->
         <section class="ss-panel">
           <div class="ss-panel-head">
-            <h2 id="ssMeTitle">DEINE LIVE-STATS &amp; WARDS</h2>
+            <h2 id="ssMeTitle">YOUR LIVE STATS &amp; WARDS</h2>
             <span class="ss-cw-pill" id="ssControlWardPill">🩷 Control Ward: —</span>
           </div>
           <div class="ss-me-grid">
@@ -313,14 +313,14 @@
         <section class="ss-panel ss-spells-panel">
           <div class="ss-panel-head">
             <div>
-              <h2>⚡ GEGNER SUMMONER SPELLS</h2>
-              <div class="ss-head-hint">TAB-Klick → Timer + Auto-Copy (im Chat nur <b>Enter → ⌘V → Enter</b>)</div>
+              <h2>⚡ ENEMY SUMMONER SPELLS</h2>
+              <div class="ss-head-hint">TAB-click → timer + auto-copy (in chat just press <b>Enter → ⌘V → Enter</b>)</div>
             </div>
             <div class="ss-head-btns">
-              <button type="button" class="ss-chip-btn" id="ssAutoCopyToggle" title="Kopiert aktive Cooldowns mit In-Game-Timestamp bei jedem TAB-Klick automatisch in die Zwischenablage">📋 Auto-Copy: AN</button>
-              <button type="button" class="ss-chip-btn" id="ssOcrDebugToggle" title="Zeigt welcher Monitor gescannt wird &amp; zuletzt gelesene Chat-Zeilen">🔍 OCR-Info</button>
-              <button type="button" class="ss-chip-btn" id="ssCopySpellsBtn" title="Aktive Cooldowns für den LoL-Chat kopieren">📋 Kopieren</button>
-              <button type="button" class="ss-chip-btn" id="ssResetSpellsBtn" title="Alle aktiven Spell-Timer zurücksetzen">↺ Reset</button>
+              <button type="button" class="ss-chip-btn" id="ssAutoCopyToggle" title="Automatically copies active cooldowns with in-game timestamps on every TAB-click">📋 Auto-Copy: ON</button>
+              <button type="button" class="ss-chip-btn" id="ssOcrDebugToggle" title="Show which monitor is being scanned &amp; recently read chat lines">🔍 OCR Info</button>
+              <button type="button" class="ss-chip-btn" id="ssCopySpellsBtn" title="Copy active cooldowns for LoL chat">📋 Copy</button>
+              <button type="button" class="ss-chip-btn" id="ssResetSpellsBtn" title="Reset all active spell timers">↺ Reset</button>
             </div>
           </div>
 
@@ -328,9 +328,9 @@
           <div class="ss-ocr-debug hidden" id="ssOcrDebugBox">
             <div class="ss-ocr-debug-top">
               <span id="ssOcrDebugMeta">Scanner: —</span>
-              <button type="button" class="ss-chip-btn" id="ssOcrGrantBtn" style="padding:2px 8px;font-size:10.5px;">🔒 Bildschirmaufnahme öffnen</button>
+              <button type="button" class="ss-chip-btn" id="ssOcrGrantBtn" style="padding:2px 8px;font-size:10.5px;">🔒 Open Screen Recording</button>
             </div>
-            <div class="ss-ocr-debug-lines" id="ssOcrDebugLines">Noch keine Chat-Zeilen gescannt.</div>
+            <div class="ss-ocr-debug-lines" id="ssOcrDebugLines">No chat lines scanned yet.</div>
           </div>
 
           <!-- Active Cooldowns Strip -->
@@ -353,7 +353,7 @@
           <div class="ss-build-top-grid">
             <div class="ss-dmg-box">
               <div class="ss-dmg-labels">
-                <span class="ad" id="ssEnemyAdLabel">Gegner AD: 50%</span>
+                <span class="ad" id="ssEnemyAdLabel">Enemy AD: 50%</span>
                 <span class="ap" id="ssEnemyApLabel">AP: 50%</span>
               </div>
               <div class="ss-dmg-split-bar">
@@ -364,25 +364,25 @@
             </div>
 
             <div class="ss-inv-strip">
-              <span class="ss-inv-label">INVENTAR</span>
+              <span class="ss-inv-label">INVENTORY</span>
               <div class="ss-owned-slots" id="ssOwnedItemsContainer"></div>
             </div>
           </div>
 
           <div class="ss-recall-banner farm" id="ssRecallAdviceBanner">
-            <strong id="ssRecallHeadline">Lade Kauf-Analyse...</strong>
+            <strong id="ssRecallHeadline">Loading buy analysis...</strong>
             <span id="ssRecallSubtext"></span>
           </div>
 
           <div class="ss-build-runes hidden" id="ssBuildRunesBox">
             <div class="ss-br-top">
-              <strong id="ssBuildRunesTitle">⚡ Lolalytics Runen</strong>
+              <strong id="ssBuildRunesTitle">⚡ Lolalytics Runes</strong>
               <span class="ss-br-skill" id="ssBuildSkillOrder">Q &gt; W &gt; E</span>
             </div>
             <div class="ss-br-preview" id="ssBuildRunesPreview">—</div>
           </div>
 
-          <div class="ss-next-items-title">EMPFOHLENE NÄCHSTE ITEMS</div>
+          <div class="ss-next-items-title">RECOMMENDED NEXT ITEMS</div>
           <div class="ss-next-items-grid" id="ssNextItemsContainer"></div>
         </section>
       </div>

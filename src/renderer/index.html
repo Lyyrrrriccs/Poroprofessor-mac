@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,58 +12,58 @@
     <div class="brand">
       <span class="brand-logo">❄️</span>
       <span class="brand-title">PoroMac</span>
-      <span class="status-badge" id="statusBadge">Suche LoL Client...</span>
+      <span class="status-badge" id="statusBadge">Searching for LoL Client...</span>
     </div>
 
     <div class="hotkey-hints">
-      <span class="hotkey-pill" id="hkToggleOverlayPill"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>O</kbd> Ein/Ausblenden</span>
-      <span class="hotkey-pill" id="lockPill"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>L</kbd> Click-Through: <strong id="lockStatus">AUS</strong></span>
+      <span class="hotkey-pill" id="hkToggleOverlayPill"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>O</kbd> Show/Hide</span>
+      <span class="hotkey-pill" id="lockPill"><kbd>⌘</kbd>+<kbd>⇧</kbd>+<kbd>L</kbd> Click-Through: <strong id="lockStatus">OFF</strong></span>
     </div>
 
     <div class="toolbar-actions">
-      <button class="btn-chip" id="btnSummonerPad" title="Separates In-Game Summoner Clickpad öffnen / schließen (⌘+⇧+S)">⚡ Clickpad</button>
-      <button class="btn-chip" id="btnSecondScreen" title="2. Bildschirm Live Companion öffnen / schließen (⌘+⇧+2)">🖥️ 2. Bildschirm</button>
-      <button class="btn-chip" id="btnAccountsHub" title="Accounts, Stats & Match-Historie Fenster öffnen (⌘+⇧+P)">👤 Accounts</button>
-      <button class="btn-chip" id="btnMetaBuilds" title="Lolalytics Champion & Item-Winrate Übersicht in extra Fenster öffnen">📊 Item-WR</button>
-      <button class="btn-chip" id="btnRoleStats" title="Rollen-Verteilung (%) mit Filtern aus deiner Match-History">Rollen %</button>
-      <button class="btn-chip" id="btnPostGame" title="Post-Game Analyse & Replays aus deinem LoL Client laden">Post-Game</button>
-      <button class="btn-chip" id="btnLiveMode" title="Zurück zum automatischen Live-Modus">Live Auto</button>
-      <button class="btn-chip" id="btnHudConfig" title="HUD Widgets, Größe, Transparenz & Position anpassen">🎛️ HUD</button>
-      <button class="btn-icon" id="btnOpenSettings" title="Einstellungen, Hotkeys & Backup öffnen">⚙️</button>
-      <button class="btn-icon btn-danger" id="btnQuit" title="Overlay beenden">✕</button>
+      <button class="btn-chip" id="btnSummonerPad" title="Open / close separate in-game Summoner Clickpad (⌘+⇧+S)">⚡ Clickpad</button>
+      <button class="btn-chip" id="btnSecondScreen" title="Open / close 2nd Screen Live Companion (⌘+⇧+2)">🖥️ 2nd Screen</button>
+      <button class="btn-chip" id="btnAccountsHub" title="Open Accounts, Stats &amp; Match History window (⌘+⇧+P)">👤 Accounts</button>
+      <button class="btn-chip" id="btnMetaBuilds" title="Open Lolalytics Champion &amp; Item Winrates in a separate window">📊 Item WR</button>
+      <button class="btn-chip" id="btnRoleStats" title="Role distribution (%) with filters from your match history">Roles %</button>
+      <button class="btn-chip" id="btnPostGame" title="Load post-game analysis &amp; replays from your LoL client">Post-Game</button>
+      <button class="btn-chip" id="btnLiveMode" title="Back to automatic live mode">Live Auto</button>
+      <button class="btn-chip" id="btnHudConfig" title="Customize HUD widgets, size, opacity &amp; position">🎛️ HUD</button>
+      <button class="btn-icon" id="btnOpenSettings" title="Open settings, hotkeys &amp; backup">⚙️</button>
+      <button class="btn-icon btn-danger" id="btnQuit" title="Quit overlay">✕</button>
     </div>
   </header>
 
   <!-- HUD Layout Configurator Popover -->
   <div class="hud-config-popover hidden" id="hudConfigPopover">
     <div class="hud-cfg-head">
-      <strong>🎛️ HUD-Layout &amp; Widgets</strong>
+      <strong>🎛️ HUD Layout &amp; Widgets</strong>
       <button class="btn-chip" id="btnCloseHudConfig" style="padding:2px 7px;">✕</button>
     </div>
     <div class="hud-cfg-checks">
       <label><input type="checkbox" id="cfgShowJungle" checked /> Jungle &amp; Objectives</label>
-      <label><input type="checkbox" id="cfgShowPersonal" checked /> Persönliche Stats</label>
+      <label><input type="checkbox" id="cfgShowPersonal" checked /> Personal Stats</label>
       <label><input type="checkbox" id="cfgShowBuildAdvisor" checked /> Build Advisor</label>
       <label><input type="checkbox" id="cfgShowLiveTeams" checked /> Matchup &amp; Scouting</label>
-      <label><input type="checkbox" id="cfgShowStackPace" checked /> Live Stack-Pace</label>
-      <label><input type="checkbox" id="cfgShowEnemySummoners" checked /> Gegner-Spell-Tracker</label>
+      <label><input type="checkbox" id="cfgShowStackPace" checked /> Live Stack Pace</label>
+      <label><input type="checkbox" id="cfgShowEnemySummoners" checked /> Enemy Spell Tracker</label>
       <label><input type="checkbox" id="cfgAutoPingOcr" checked /> 👁 Auto-Ping Summoner OCR</label>
-      <label><input type="checkbox" id="cfgOledShift" checked /> 🛡️ OLED Pixel-Shift (Burn-in Schutz)</label>
+      <label><input type="checkbox" id="cfgOledShift" checked /> 🛡️ OLED Pixel Shift (Burn-in protection)</label>
     </div>
     <div class="hud-cfg-sliders">
-      <label><span>Transparenz</span><strong id="cfgOpacityVal">92%</strong>
+      <label><span>Opacity</span><strong id="cfgOpacityVal">92%</strong>
         <input type="range" id="cfgOpacity" min="45" max="100" value="92" />
       </label>
-      <label><span>Skalierung</span><strong id="cfgScaleVal">100%</strong>
+      <label><span>Scale</span><strong id="cfgScaleVal">100%</strong>
         <input type="range" id="cfgScale" min="75" max="125" value="100" />
       </label>
-      <label><span>Summoner-Größe</span><strong id="cfgSummonerScaleVal">100%</strong>
+      <label><span>Summoner Size</span><strong id="cfgSummonerScaleVal">100%</strong>
         <input type="range" id="cfgSummonerScale" min="65" max="165" value="100" />
       </label>
     </div>
     <div class="hud-cfg-actions">
-      <button class="btn-chip" id="btnToggleDragMode">🖐️ Widgets verschieben</button>
-      <button class="btn-chip" id="btnResetHudLayout">↺ Zurücksetzen</button>
+      <button class="btn-chip" id="btnToggleDragMode">🖐️ Move Widgets</button>
+      <button class="btn-chip" id="btnResetHudLayout">↺ Reset</button>
     </div>
   </div>
 
@@ -71,37 +71,37 @@
   <main id="viewWaiting" class="overlay-panel waiting-panel hidden">
     <div class="waiting-card">
       <div class="pulse-ring"></div>
-      <h2 id="waitingTitle">Warte auf League of Legends...</h2>
+      <h2 id="waitingTitle">Waiting for League of Legends...</h2>
       <p id="waitingSub">
-        Starte League of Legends – PoroMac verbindet sich automatisch mit deinem Client und schaltet in Champ Select, In-Game und Post-Game um.
+        Launch League of Legends — PoroMac connects automatically to your client and switches between Champ Select, In-Game, and Post-Game.
       </p>
       <div class="feature-grid">
         <div class="feature-item">
           <span class="feat-icon">🔍</span>
           <div>
             <strong>Champ Select Scouting</strong>
-            <small>Winrates, KDA, OTP-Erkennung & Hot/Cold Streaks automatisch</small>
+            <small>Winrates, KDA, OTP detection &amp; hot/cold streaks automatically</small>
           </div>
         </div>
         <div class="feature-item">
           <span class="feat-icon">⚔️</span>
           <div>
-            <strong>Live In-Game HUD & Timer</strong>
-            <small>CS/Min, Live-KDA, Gold, Dragon/Baron Respawn & Scoreboard</small>
+            <strong>Live In-Game HUD &amp; Timers</strong>
+            <small>CS/min, live KDA, gold, Dragon/Baron respawns &amp; scoreboard</small>
           </div>
         </div>
         <div class="feature-item">
           <span class="feat-icon">🛡️</span>
           <div>
             <strong>Smart In-Game Build Advisor</strong>
-            <small>Analysiert Gegner-Komposition, Fed Threats & Gold für optimale nächste Items</small>
+            <small>Analyzes enemy comp, fed threats &amp; gold for optimal next items</small>
           </div>
         </div>
         <div class="feature-item">
           <span class="feat-icon">🎬</span>
           <div>
-            <strong>Post-Game Analyse & Native Replays</strong>
-            <small>Lädt Riot .rofl Replays direkt über LCU (kein Recording) + Key-Moment Sprünge</small>
+            <strong>Post-Game Analysis &amp; Native Replays</strong>
+            <small>Fetches Riot .rofl replays directly via LCU (no recording) + key moment jumps</small>
           </div>
         </div>
       </div>
@@ -112,12 +112,12 @@
   <section id="viewChampSelect" class="overlay-panel champ-select-panel hidden">
     <div class="section-header">
       <div>
-        <h2>Lobby & Team Scouting</h2>
-        <p class="sub-label">Analysiert über lokale LCU-Schnittstelle (Kein API-Key nötig)</p>
+        <h2>Lobby &amp; Team Scouting</h2>
+        <p class="sub-label">Analyzed via local LCU interface (no API key required)</p>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
-        <button class="btn-ai-trigger" id="btnAiChampCoach" title="AI Counter-Picks, Team-Synergy & Draft-Vorschläge">✨ AI Picks &amp; Synergy</button>
-        <button class="btn-ai-trigger" id="btnAiChampRunes" title="Optimale Anti-Counter Runen & Lane-Plan falls du gecountert wurdest">🛡️ Counter-Runen</button>
+        <button class="btn-ai-trigger" id="btnAiChampCoach" title="AI counter-picks, team synergy &amp; draft suggestions">✨ AI Picks &amp; Synergy</button>
+        <button class="btn-ai-trigger" id="btnAiChampRunes" title="Optimal anti-counter runes &amp; lane plan if you got countered">🛡️ Counter Runes</button>
         <div class="phase-timer" id="champTimer">45s</div>
       </div>
     </div>
@@ -128,13 +128,13 @@
     <!-- 1-Click Runes, Summoner Spells, Skill-Order & Counter/Ban Bar -->
     <div class="champ-rune-bar hidden" id="champRuneBar">
       <div class="crb-left">
-        <div class="crb-title" id="crbTitle">⚡ Runen-Empfehlung</div>
+        <div class="crb-title" id="crbTitle">⚡ Rune Recommendation</div>
         <div class="crb-meta" id="crbMeta">—</div>
         <div class="crb-tags" id="crbTags"></div>
       </div>
       <div class="crb-actions">
-        <button class="btn-replay primary" id="btnImportRunes">⚡ Runen importieren</button>
-        <button class="btn-replay secondary" id="btnImportSpells">✨ Spells setzen</button>
+        <button class="btn-replay primary" id="btnImportRunes">⚡ Import Runes</button>
+        <button class="btn-replay secondary" id="btnImportSpells">✨ Set Spells</button>
         <span class="crb-feedback hidden" id="crbFeedback"></span>
       </div>
     </div>
@@ -157,14 +157,14 @@
         <div class="draft-col counter">
           <div class="draft-col-head">
             <span>⚔️ TOP 3 COUNTER PICKS</span>
-            <small id="draftCounterSub">vs Gegner-Picks</small>
+            <small id="draftCounterSub">vs enemy picks</small>
           </div>
           <div class="draft-cards-list" id="draftCountersList"></div>
         </div>
         <div class="draft-col synergy">
           <div class="draft-col-head">
             <span>🤝 TOP 3 SYNERGY PICKS</span>
-            <small id="draftSynergySub">mit deinem Team</small>
+            <small id="draftSynergySub">with your team</small>
           </div>
           <div class="draft-cards-list" id="draftSynergiesList"></div>
         </div>
@@ -181,14 +181,14 @@
     <!-- Left / Top-Left Jungle & Epic Objective Tracker Widget -->
     <div class="hud-widget objectives-widget" id="jungleWidget" data-widget-id="jungle">
       <div class="widget-header-row">
-        <span class="widget-title">JUNGLE & EPIC OBJECTIVES</span>
-        <span class="widget-hint">Klick = Reset Timer</span>
+        <span class="widget-title">JUNGLE &amp; EPIC OBJECTIVES</span>
+        <span class="widget-hint">Click = Reset Timer</span>
       </div>
 
       <!-- Compact Objective Ward-Base Notifier -->
       <div class="ward-base-pill hidden" id="wardBaseAlertBar">
-        <strong id="wardBaseTitle">🏠 JETZT BASEN</strong>
-        <span id="wardBaseDetail">Wards auffüllen</span>
+        <strong id="wardBaseTitle">🏠 RECALL NOW</strong>
+        <span id="wardBaseDetail">Refill wards</span>
       </div>
 
       <!-- Epic Monsters (Auto-synced via Live Events + clickable override) -->
@@ -218,7 +218,7 @@
 
       <!-- Buffs & Jungle Camps Tracker (Ally & Enemy Buffs + Scuttle + Standard Camps) -->
       <div class="camps-section">
-        <div class="camps-subtitle">BUFFS & CAMPS (KLICK STARTET COUNTDOWN)</div>
+        <div class="camps-subtitle">BUFFS &amp; CAMPS (CLICK TO START COUNTDOWN)</div>
         <div class="camps-grid" id="campsGrid">
           <button class="camp-btn ally-camp" tabindex="-1" data-camp="allyBlue" data-cd="300">
             <span class="camp-dot blue">🔵</span>
@@ -282,21 +282,21 @@
 
     <!-- Standalone Enemy Summoner Spells Overlay (Freely Movable & Independently Resizable) -->
     <div class="hud-widget summoner-overlay-widget" id="summonerOverlayWidget" data-widget-id="enemySummoners">
-      <div class="summoner-overlay-header" id="summonerOverlayDragHeader" title="Ziehen zum Verschieben">
+      <div class="summoner-overlay-header" id="summonerOverlayDragHeader" title="Drag to move">
         <span class="camps-subtitle summoner-title" style="margin-bottom:0;">⚡ SUMMONERS</span>
         <div class="summoner-header-actions">
           <div class="summoner-size-controls">
-            <button type="button" class="btn-summoner-size" id="btnSummonerSizeDown" tabindex="-1" title="Kleiner">−</button>
+            <button type="button" class="btn-summoner-size" id="btnSummonerSizeDown" tabindex="-1" title="Smaller">−</button>
             <span class="summoner-scale-badge" id="summonerScaleBadge">100%</span>
-            <button type="button" class="btn-summoner-size" id="btnSummonerSizeUp" tabindex="-1" title="Größer">+</button>
+            <button type="button" class="btn-summoner-size" id="btnSummonerSizeUp" tabindex="-1" title="Larger">+</button>
           </div>
-          <button type="button" class="auto-ping-pill" id="autoPingStatusPill" tabindex="-1" title="Auto-Ping OCR Status">👁 Ping-OCR</button>
-          <button type="button" class="btn-copy-spells" id="btnCopyEnemySpells" tabindex="-1" title="Aktive Gegner-Spell-Timer für den Team-Chat kopieren">📋 Chat</button>
+          <button type="button" class="auto-ping-pill" id="autoPingStatusPill" tabindex="-1" title="Auto-Ping OCR status">👁 Ping OCR</button>
+          <button type="button" class="btn-copy-spells" id="btnCopyEnemySpells" tabindex="-1" title="Copy active enemy spell timers for team chat">📋 Chat</button>
         </div>
       </div>
       <div class="active-spell-timers hidden" id="activeSummonerTimersBox"></div>
       <div class="jungle-enemy-spells-list" id="jungleEnemySpellsList"></div>
-      <div class="summoner-resize-handle" id="summonerResizeHandle" title="Ziehen zum Skalieren"></div>
+      <div class="summoner-resize-handle" id="summonerResizeHandle" title="Drag to resize"></div>
     </div>
 
     <!-- Top-Right Personal Performance HUD (Porofessor In-Game Style) -->
@@ -322,7 +322,7 @@
           <span class="stat-sub" id="hudCsRating">Dia+ Pace 🔥</span>
         </div>
         <div class="stat-box">
-          <span class="stat-label">AKTUELLES GOLD</span>
+          <span class="stat-label">CURRENT GOLD</span>
           <span class="stat-value gold-text" id="hudGold">1,450 G</span>
           <span class="stat-sub" id="hudWardScore">Vision: 22.4</span>
         </div>
@@ -332,7 +332,7 @@
     <!-- Live Stack-Pace Widget (auto-shown for Stack Champions!) -->
     <div class="hud-widget stack-pace-widget hidden" id="liveStackPaceWidget" data-widget-id="stackPace">
       <div class="widget-header-row">
-        <span class="widget-title" id="lspTitle">🔥 STACK-PACE</span>
+        <span class="widget-title" id="lspTitle">🔥 STACK PACE</span>
         <span class="lsp-status-pill" id="lspStatus">ON PACE</span>
       </div>
       <div class="lsp-main-row">
@@ -340,20 +340,20 @@
         <span id="lspRate">0.0/m</span>
       </div>
       <div class="lsp-bar-bg"><div class="lsp-bar-fill" id="lspBarFill" style="width:50%"></div></div>
-      <div class="lsp-sub" id="lspSub">Ziel: —</div>
+      <div class="lsp-sub" id="lspSub">Goal: —</div>
     </div>
 
     <!-- Right-Side Smart Build & Next Item Advisor Widget -->
     <div class="hud-widget build-advisor-widget" id="buildAdvisorWidget" data-widget-id="buildAdvisor">
       <div class="widget-header-row">
-        <span class="widget-title">LIVE BUILD & NEXT ITEM ADVISOR</span>
+        <span class="widget-title">LIVE BUILD &amp; NEXT ITEM ADVISOR</span>
         <span class="archetype-pill" id="buildArchetypeBadge">MAGE</span>
       </div>
 
       <!-- Enemy Damage Split Bar (AD vs AP) + Situational Threat Alerts -->
       <div class="dmg-profile-box">
         <div class="dmg-profile-labels">
-          <span class="ad-label" id="enemyAdLabel">Gegner AD: 68%</span>
+          <span class="ad-label" id="enemyAdLabel">Enemy AD: 68%</span>
           <span class="ap-label" id="enemyApLabel">AP: 32%</span>
         </div>
         <div class="dmg-split-bar">
@@ -365,18 +365,18 @@
 
       <!-- Current Owned Items Inventory Strip -->
       <div class="owned-items-strip">
-        <span class="strip-label">INVENTAR</span>
+        <span class="strip-label">INVENTORY</span>
         <div class="owned-slots" id="ownedItemsContainer"></div>
       </div>
 
       <!-- Immediate Recall / Buy Window Banner -->
       <div class="recall-banner" id="recallAdviceBanner">
-        <div class="recall-headline" id="recallHeadline">Lade Kauf-Analyse...</div>
+        <div class="recall-headline" id="recallHeadline">Loading buy analysis...</div>
         <div class="recall-sub" id="recallSubtext"></div>
       </div>
 
       <!-- Recommended Next Items List -->
-      <div class="next-items-title">EMPFOHLENE NÄCHSTE ITEMS</div>
+      <div class="next-items-title">RECOMMENDED NEXT ITEMS</div>
       <div class="next-items-list" id="nextItemsContainer"></div>
     </div>
 
@@ -384,7 +384,7 @@
     <div class="hud-widget live-teams-widget" id="liveTeamsWidget" data-widget-id="liveTeams">
       <div class="widget-header-row">
         <span class="widget-title">LIVE MATCHUP, SCOUTING &amp; SPELLS</span>
-        <span class="widget-hint">Klick Spell = CD Timer</span>
+        <span class="widget-hint">Click spell = CD timer</span>
       </div>
       <div class="dual-team-table">
         <div class="team-col" id="orderTeamCol"></div>
@@ -407,8 +407,8 @@
           <p class="sub-label" id="pgMatchMeta">Ahri • 11 / 3 / 9 • 7.9 CS/m</p>
         </div>
         <div style="display:flex;gap:5px;flex-shrink:0;">
-          <button class="btn-chip" id="btnToggle2dMap" title="2D Replay Player ein-/ausblenden">🎬 2D Replay</button>
-          <button class="btn-chip" id="btnClosePostGame" title="Zurück zum Auto-Modus">Schließen</button>
+          <button class="btn-chip" id="btnToggle2dMap" title="Show/hide 2D Replay Player">🎬 2D Replay</button>
+          <button class="btn-chip" id="btnClosePostGame" title="Back to auto mode">Close</button>
         </div>
       </div>
 
@@ -419,12 +419,12 @@
       <div class="pg-replay-box">
         <div class="pg-replay-top">
           <div>
-            <div class="pg-section-label">RIOT REPLAY (.ROFL • KEIN RECORDING)</div>
-            <div class="pg-replay-status" id="pgReplayStatus">Prüfe Replay-Status...</div>
+            <div class="pg-section-label">RIOT REPLAY (.ROFL • NO RECORDING)</div>
+            <div class="pg-replay-status" id="pgReplayStatus">Checking replay status...</div>
           </div>
           <div class="pg-replay-btns">
-            <button class="btn-replay secondary" id="btnReplayDownload" title="Riot .rofl Replay herunterladen">⬇ Fetch .rofl</button>
-            <button class="btn-replay primary" id="btnReplayWatch" title="3D Replay direkt im League Client abspielen">▶ 3D in LoL</button>
+            <button class="btn-replay secondary" id="btnReplayDownload" title="Download Riot .rofl replay">⬇ Fetch .rofl</button>
+            <button class="btn-replay primary" id="btnReplayWatch" title="Play 3D replay directly in League Client">▶ 3D in LoL</button>
           </div>
         </div>
 
@@ -432,16 +432,16 @@
         <div class="pg-playback-bar hidden" id="pgPlaybackBar">
           <span class="pb-clock" id="pgPlaybackTime">00:00</span>
           <div class="pb-controls">
-            <button class="pb-btn" id="btnPbBack" title="10 Sekunden zurück">⏪ -10s</button>
+            <button class="pb-btn" id="btnPbBack" title="Back 10 seconds">⏪ -10s</button>
             <button class="pb-btn" id="btnPbPlayPause" title="Play / Pause">⏯</button>
-            <button class="pb-btn" id="btnPbFwd" title="10 Sekunden vor">⏩ +10s</button>
-            <button class="pb-btn" id="btnPbSpeed" title="Geschwindigkeit wechseln">1.0x</button>
-            <button class="pb-btn" id="btnPbFocusMe" title="3D-Kamera auf deinen Champion fokussieren">🎥 Fokus</button>
+            <button class="pb-btn" id="btnPbFwd" title="Forward 10 seconds">⏩ +10s</button>
+            <button class="pb-btn" id="btnPbSpeed" title="Cycle playback speed">1.0x</button>
+            <button class="pb-btn" id="btnPbFocusMe" title="Focus 3D camera on your champion">🎥 Focus</button>
           </div>
         </div>
         <div class="pg-api-setup hidden" id="pgApiSetupRow">
-          <span>Für 3D-Sprünge & Kamera-Fokus: <code>EnableReplayApi=1</code></span>
-          <button class="pb-btn primary-pb" id="btnEnableReplayApi">1-Klick aktivieren</button>
+          <span>For 3D jumps &amp; camera focus: <code>EnableReplayApi=1</code></span>
+          <button class="pb-btn primary-pb" id="btnEnableReplayApi">Enable (1-Click)</button>
         </div>
         <div class="pg-feedback hidden" id="pgReplayFeedback"></div>
       </div>
@@ -449,8 +449,8 @@
       <!-- Local .rofl Replays (Direct 3D Launch WITHOUT League Client!) -->
       <div class="pg-section hidden" id="pgLocalRoflsSection">
         <div class="pg-section-header">
-          <span class="pg-section-label">LOKALE 3D REPLAYS (OHNE LEAGUE CLIENT)</span>
-          <span class="widget-hint">Direktstart</span>
+          <span class="pg-section-label">LOCAL 3D REPLAYS (NO LEAGUE CLIENT)</span>
+          <span class="widget-hint">Direct Launch</span>
         </div>
         <div class="pg-rofls-list" id="pgLocalRoflsList"></div>
       </div>
@@ -463,17 +463,17 @@
           <small id="pgKdaRatio">6.67 KDA</small>
         </div>
         <div class="pg-stat-card">
-          <span class="stat-label">SCHADEN</span>
+          <span class="stat-label">DAMAGE</span>
           <strong id="pgDmg">31.4k</strong>
           <small id="pgDmgShare">31% Team</small>
         </div>
         <div class="pg-stat-card">
-          <span class="stat-label">FARM & GOLD</span>
+          <span class="stat-label">FARM &amp; GOLD</span>
           <strong id="pgCs">214 CS</strong>
           <small id="pgGold">13.8k G</small>
         </div>
         <div class="pg-stat-card">
-          <span class="stat-label">IMPACT & VISION</span>
+          <span class="stat-label">IMPACT &amp; VISION</span>
           <strong id="pgKp">67% KP</strong>
           <small id="pgVision">VS: 32</small>
         </div>
@@ -483,7 +483,7 @@
       <div class="pg-section">
         <div class="pg-section-header">
           <span class="pg-section-label">🤖 AI MATCH COACH (ON-DEMAND)</span>
-          <button class="btn-ai-trigger" id="btnAiPostCoach" title="Dieses Spiel per AI analysieren lassen">✨ AI Analyse starten</button>
+          <button class="btn-ai-trigger" id="btnAiPostCoach" title="Analyze this game with AI">✨ Start AI Analysis</button>
         </div>
         <div class="ai-coach-card hidden" id="aiPostResult"></div>
       </div>
@@ -491,8 +491,8 @@
       <!-- Per-Ward Placement Analysis (Collapsible with interactive map) -->
       <div class="pg-section hidden" id="pgWardSection">
         <div class="pg-section-header">
-          <span class="pg-section-label">👁️ WARD-PLACEMENT ANALYSE <span id="pgWardBadge" class="pg-ward-badge">—</span></span>
-          <button class="btn-chip" id="btnTogglePgWards" title="Ward-Karte ein-/ausblenden">🗺️ Karte öffnen</button>
+          <span class="pg-section-label">👁️ WARD PLACEMENT ANALYSIS <span id="pgWardBadge" class="pg-ward-badge">—</span></span>
+          <button class="btn-chip" id="btnTogglePgWards" title="Show/hide ward map">🗺️ Open Map</button>
         </div>
         <div class="pg-ward-body hidden" id="pgWardBody"></div>
       </div>
@@ -507,14 +507,14 @@
       <div class="pg-section">
         <div class="pg-section-header">
           <span class="pg-section-label">KEY MOMENTS TIMELINE</span>
-          <span class="widget-hint">Klick = Im Replay springen</span>
+          <span class="widget-hint">Click = Jump in replay</span>
         </div>
         <div class="pg-timeline-list" id="pgTimelineList"></div>
       </div>
 
       <!-- Compact Post-Game Scoreboard (Blue vs Red) -->
       <div class="pg-section">
-        <div class="pg-section-label">MATCH SCOREBOARD (DMG & ITEMS)</div>
+        <div class="pg-section-label">MATCH SCOREBOARD (DMG &amp; ITEMS)</div>
         <div class="pg-scoreboard" id="pgScoreboard"></div>
       </div>
     </div>
@@ -524,7 +524,7 @@
       <div class="theater-header">
         <div>
           <div class="theater-title">🎬 PoroMac 2D Replay Player</div>
-          <div class="theater-sub">Summoner's Rift Timeline • Kein Extra-Recording nötig</div>
+          <div class="theater-sub">Summoner's Rift Timeline • No recording needed</div>
         </div>
         <div class="theater-gold-pill" id="theaterGoldDiff">Blue +0.0k G</div>
       </div>
@@ -545,12 +545,12 @@
         </div>
         <div class="theater-transport-row">
           <div class="transport-left">
-            <button class="pb-btn" id="btn2dBack" title="15 Sekunden zurück">⏪ -15s</button>
-            <button class="pb-btn primary-pb" id="btn2dPlayPause" title="Abspielen / Pause">▶ Play</button>
-            <button class="pb-btn" id="btn2dFwd" title="15 Sekunden vor">⏩ +15s</button>
+            <button class="pb-btn" id="btn2dBack" title="Back 15 seconds">⏪ -15s</button>
+            <button class="pb-btn primary-pb" id="btn2dPlayPause" title="Play / Pause">▶ Play</button>
+            <button class="pb-btn" id="btn2dFwd" title="Forward 15 seconds">⏩ +15s</button>
           </div>
           <span class="pb-clock" id="theaterClock">00:00 / 27:04</span>
-          <button class="pb-btn" id="btn2dSpeed" title="Abspielgeschwindigkeit">4x</button>
+          <button class="pb-btn" id="btn2dSpeed" title="Playback speed">4x</button>
         </div>
       </div>
     </div>
@@ -561,23 +561,23 @@
     <div class="pg-header">
       <div>
         <div class="pg-title-row">
-          <h2 style="color: var(--accent-gold);">📊 Rollen-Übersicht (%)</h2>
-          <span class="pg-grade-pill" id="rsTotalGamesBadge">0 Spiele</span>
+          <h2 style="color: var(--accent-gold);">📊 Role Distribution (%)</h2>
+          <span class="pg-grade-pill" id="rsTotalGamesBadge">0 Games</span>
         </div>
-        <p class="sub-label" id="rsSummonerMeta">Filtere deine gespielten Rollen nach Modus, Zeitraum & Champion</p>
+        <p class="sub-label" id="rsSummonerMeta">Filter your played roles by queue, game count &amp; champion</p>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
-        <button class="btn-chip" id="btnRsRefresh" title="Match-History neu laden">🔄</button>
-        <button class="btn-chip" id="btnCloseRoleStats" title="Zurück zum Auto-Modus">Schließen</button>
+        <button class="btn-chip" id="btnRsRefresh" title="Reload match history">🔄</button>
+        <button class="btn-chip" id="btnCloseRoleStats" title="Back to auto mode">Close</button>
       </div>
     </div>
 
     <!-- Filter Controls -->
     <div class="rs-filters-box">
       <div class="rs-filter-row">
-        <span class="rs-filter-label">MODUS</span>
+        <span class="rs-filter-label">QUEUE</span>
         <div class="rs-chip-group" id="rsQueueFilters">
-          <button class="rs-chip active" data-queue="ALL">Alle</button>
+          <button class="rs-chip active" data-queue="ALL">All</button>
           <button class="rs-chip" data-queue="SOLO">Solo/Duo</button>
           <button class="rs-chip" data-queue="FLEX">Flex</button>
           <button class="rs-chip" data-queue="NORMAL">Normal</button>
@@ -586,26 +586,26 @@
       </div>
 
       <div class="rs-filter-row">
-        <span class="rs-filter-label">SPIELE</span>
+        <span class="rs-filter-label">GAMES</span>
         <div class="rs-chip-group" id="rsLimitFilters">
-          <button class="rs-chip" data-limit="10">Letzte 10</button>
-          <button class="rs-chip active" data-limit="20">Letzte 20</button>
-          <button class="rs-chip" data-limit="50">Letzte 50</button>
-          <button class="rs-chip" data-limit="999">Alle</button>
+          <button class="rs-chip" data-limit="10">Last 10</button>
+          <button class="rs-chip active" data-limit="20">Last 20</button>
+          <button class="rs-chip" data-limit="50">Last 50</button>
+          <button class="rs-chip" data-limit="999">All</button>
         </div>
       </div>
 
       <div class="rs-filter-row rs-filter-split">
         <div style="display:flex;align-items:center;gap:6px;">
-          <span class="rs-filter-label">ERGEBNIS</span>
+          <span class="rs-filter-label">OUTCOME</span>
           <div class="rs-chip-group" id="rsOutcomeFilters">
-            <button class="rs-chip active" data-outcome="ALL">Alle</button>
-            <button class="rs-chip" data-outcome="WIN">Siege</button>
-            <button class="rs-chip" data-outcome="LOSS">Niederlagen</button>
+            <button class="rs-chip active" data-outcome="ALL">All</button>
+            <button class="rs-chip" data-outcome="WIN">Wins</button>
+            <button class="rs-chip" data-outcome="LOSS">Losses</button>
           </div>
         </div>
-        <select id="rsChampionSelect" class="rs-select" title="Nach Champion filtern">
-          <option value="ALL">Alle Champions</option>
+        <select id="rsChampionSelect" class="rs-select" title="Filter by champion">
+          <option value="ALL">All Champions</option>
         </select>
       </div>
     </div>
@@ -613,8 +613,8 @@
     <!-- Summary Bar + Stacked Role Distribution Bar -->
     <div class="rs-summary-box">
       <div class="rs-summary-top">
-        <span id="rsMainRoleSummary">Main Rolle: —</span>
-        <span id="rsOverallWr">Gesamt-WR: —</span>
+        <span id="rsMainRoleSummary">Main Role: —</span>
+        <span id="rsOverallWr">Overall WR: —</span>
       </div>
       <div class="rs-stacked-bar" id="rsStackedBar"></div>
     </div>

@@ -23,7 +23,7 @@ const DEFAULT_SETTINGS = {
   launchAtLogin: false,
   lolalyticsElo: 'emerald_plus',
   lolalyticsRegion: 'all',
-  language: 'de',
+  language: 'en',
   hud: {
     opacity: 0.92,
     scale: 1.0,
@@ -239,7 +239,7 @@ class AccountStore {
 
   importArchivePayload(payload) {
     if (!payload || typeof payload !== 'object') {
-      throw new Error('Ungültige Backup-Datei (kein JSON-Objekt).');
+      throw new Error('Invalid backup file (not a JSON object).');
     }
     let accountsAdded = 0;
     let matchesMerged = 0;
@@ -385,7 +385,7 @@ class AccountStore {
     const tagLine = (rawTag || 'EUW').trim();
 
     if (!gameName) {
-      throw new Error('Bitte gib eine gültige Riot ID ein (z.B. Name#EUW).');
+      throw new Error('Please enter a valid Riot ID (e.g. Name#EUW).');
     }
 
     const id = `${gameName.toLowerCase()}#${tagLine.toLowerCase()}@${region.toUpperCase()}`;
@@ -575,7 +575,7 @@ class AccountStore {
     const key = String(gameId);
     const prev = this.data.matchArchives[accountId][key];
     if (!prev) {
-      throw new Error(`Match ${gameId} nicht im Archiv gefunden.`);
+      throw new Error(`Match ${gameId} not found in archive.`);
     }
 
     const updated = { ...prev };
@@ -723,7 +723,7 @@ class AccountStore {
       this.data.customItemSets = [];
     }
     const id = rawSet.id ? String(rawSet.id).trim() : `set_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const title = String(rawSet.title || 'Neues Item-Set').trim().slice(0, 60) || 'Neues Item-Set';
+    const title = String(rawSet.title || 'New Item Set').trim().slice(0, 60) || 'New Item Set';
     const championName = String(rawSet.championName || '').trim();
     const championId = Number(rawSet.championId) > 0 ? Number(rawSet.championId) : null;
     const lane = String(rawSet.lane || '').trim();
@@ -830,7 +830,7 @@ class AccountStore {
       this.data.customRunePages = [];
     }
     const id = rawPage.id ? String(rawPage.id).trim() : `rune_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const title = String(rawPage.title || 'Neue Runen-Seite').trim().slice(0, 40) || 'Neue Runen-Seite';
+    const title = String(rawPage.title || 'New Rune Page').trim().slice(0, 40) || 'New Rune Page';
     const championName = String(rawPage.championName || '').trim();
     const championId = Number(rawPage.championId) > 0 ? Number(rawPage.championId) : null;
     const primaryStyleId = Number(rawPage.primaryStyleId) || 8000;
