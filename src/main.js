@@ -452,7 +452,7 @@ function getSafeSummonerPadBounds() {
   const defaultBounds = {
     x: Math.round(db.x + 16),
     y: Math.round(db.y + db.height * 0.34),
-    width: 268,
+    width: 304,
     height: 278
   };
   if (
@@ -462,7 +462,7 @@ function getSafeSummonerPadBounds() {
     Number.isFinite(saved.width) &&
     Number.isFinite(saved.height)
   ) {
-    const w = Math.max(195, Math.min(480, Math.round(saved.width)));
+    const w = Math.max(220, Math.min(540, Math.round(saved.width)));
     const h = Math.max(190, Math.min(480, Math.round(saved.height)));
     const onAnyDisplay = screen.getAllDisplays().some((d) => {
       const b = d.bounds;

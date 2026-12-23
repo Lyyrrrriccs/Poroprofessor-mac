@@ -1800,3 +1800,80 @@ test('Security: Riot root CA pinned only for local URLs and no DOM-XSS innerHTML
   const rendererSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'renderer.js'), 'utf8');
   assert.ok(!rendererSrc.includes('hkL.innerHTML'), 'src/renderer/renderer.js must not assign hkL.innerHTML');
 });
+
+test('Enemy Ultimate Tracker: rank 1/2/3 CDs, Ability/Ultimate Haste math, shapeshifters & OCR pings', () => {
+  const { LcuConnector } = require('../src/lcu_connector');
+  const fake = Object.create(LcuConnector.prototype);
+  fake.latestDDragonVersion = ''; // disable background network fetch in unit test
+  fake.championNameToId = {
+    nocturne: 'Nocturne',
+    syndra: 'Syndra',
+    elise: 'Elise',
+    jayce: 'Jayce',
+    nidalee: 'Nidalee',
+    udyr: 'Udyr'
+  };
+  fake.championMap = {};
+  fake.championUltCache = {
+    Nocturne: { available: true, name: 'Paranoia', icon: 'paranoia.png', cooldowns: [140, 115, 90] },
+    Syndra: { available: true, name: 'Unleashed Power', icon: 'syndra_r.png', cooldowns: [120, 100, 80] }
+  };
+  fake.itemAbilityHasteMap = {
+    3118: 15, // Malignance AH (plus +20 Ultimate Haste unique)
+    3073: 0,  // Experimental Hexplate (+30 Ultimate Haste unique)
+    3158: 10  // Ionian Boots (+10 AH)
+  };
+
+  // Lv. 5 locked
+  const u5 = fake.extractUltimateInfo('Nocturne', 5, []);
+  assert.equal(u5.available, true);
+  assert.equal(u5.unlocked, false);
+  assert.equal(u5.rank, 0);
+  assert.equal(u5.baseCooldown, 140);
+
+  // Lv. 6 / 11 / 16 rank scaling
+  assert.equal(fake.extractUltimateInfo('Nocturne', 6, []).effectiveCdSec, 140);
+  assert.equal(fake.extractUltimateInfo('Nocturne', 11, []).effectiveCdSec, 115);
+  assert.equal(fake.extractUltimateInfo('Nocturne', 16, []).effectiveCdSec, 90);
+
+  // Ability Haste + unique Ultimate Haste (Malignance + duplicate Malignance must NOT stack ult haste)
+  const uSyndra = fake.extractUltimateInfo('Syndra', 11, [{ itemID: 3118 }, { itemID: 3118 }, { itemID: 3158 }]);
+  assert.equal(uSyndra.abilityHaste, 40); // 15 + 15 + 10
+  assert.equal(uSyndra.ultimateHaste, 20); // unique passive -> only once
+  assert.equal(uSyndra.effectiveCdSec, Math.round(100 * (100 / (100 + 60))));
+  assert.equal(uSyndra.hasHaste, true);
+
+  // Hexplate +30 Ult Haste on Nocturne Lv. 16
+  const uNocHex = fake.extractUltimateInfo('Nocturne', 16, [{ itemID: 3073 }]);
+  assert.equal(uNocHex.ultimateHaste, 30);
+  assert.equal(uNocHex.effectiveCdSec, Math.round(90 * (100 / 130)));
+
+  // Shapeshifters marked unavailable
+  for (const name of ['Elise', 'Jayce', 'Nidalee', 'Udyr']) {
+    const u = fake.extractUltimateInfo(name, 16, []);
+    assert.equal(u.available, false, `${name} should not be trackable`);
+  }
+
+  // OCR ping parsing: Lv. 6+ R & ult name matched; < Lv. 6 and ally Ready ignored
+  const enemies = [
+    { championName: 'Nocturne', position: 'JUNGLE', summonerSpells: [], ultimate: uNocHex },
+    { championName: 'Syndra', position: 'MIDDLE', summonerSpells: [], ultimate: uSyndra },
+    { championName: 'Ahri', position: 'TOP', summonerSpells: [], ultimate: { available: true, unlocked: false, name: 'Spirit Rush', effectiveCdSec: 130 } }
+  ];
+  const hits = parseChatLinesForEnemyPings(
+    [
+      '[15:10] Ally (Senna): Nocturne - R',
+      '[15:11] Ally (Senna): Syndra - Unleashed Power',
+      '[15:12] Ally (Senna): Ahri - R',
+      '[15:13] Ally (Senna): Nocturne - R - Ready'
+    ],
+    enemies
+  );
+  assert.equal(hits.length, 2);
+  assert.equal(hits[0].championName, 'Nocturne');
+  assert.equal(hits[0].spellName, 'R');
+  assert.equal(hits[0].effectiveCdSec, uNocHex.effectiveCdSec);
+  assert.equal(hits[1].championName, 'Syndra');
+  assert.equal(hits[1].spellName, 'R');
+  assert.equal(hits[1].effectiveCdSec, uSyndra.effectiveCdSec);
+});

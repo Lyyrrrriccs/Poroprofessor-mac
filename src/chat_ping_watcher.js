@@ -178,6 +178,37 @@ function parseChatLinesForEnemyPings(lines = [], enemyPlayers = []) {
             rawLine: lineStr
           });
         }
+
+        if (enemy.ultimate && enemy.ultimate.available && enemy.ultimate.unlocked) {
+          const ultAliases = ['r', 'ult', 'ulti', 'ultimate'];
+          if (enemy.ultimate.name && String(enemy.ultimate.name).trim().length >= 4) {
+            ultAliases.push(enemy.ultimate.name);
+          }
+          const tail = text.slice(Math.max(0, champIdx + 2));
+          let ultIdx = -1;
+          for (const rawAlias of ultAliases) {
+            const alias = normText(rawAlias);
+            if (!alias) continue;
+            const re = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(alias)}(?:$|[^a-z0-9])`);
+            const m = re.exec(tail);
+            if (m) {
+              ultIdx = Math.max(0, champIdx + 2) + m.index;
+              break;
+            }
+          }
+          if (ultIdx > champIdx && ultIdx - afterChampIdx <= 36) {
+            localHits.push({
+              championName: enemy.championName,
+              spellName: 'R',
+              spellKey: 'Ultimate',
+              effectiveCdSec: Number(enemy.ultimate.effectiveCdSec || enemy.ultimate.baseCooldown || 100),
+              role: String(enemy.position || 'NONE').toUpperCase(),
+              icon: enemy.ultimate.icon || '',
+              chatTimestamp,
+              rawLine: lineStr
+            });
+          }
+        }
       }
       return localHits;
     };

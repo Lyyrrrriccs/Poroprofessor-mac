@@ -200,6 +200,54 @@ function renderEnemyCards(state) {
         })
         .join('');
 
+      let ultTile = '';
+      const ult = p.ultimate;
+      if (ult && ult.available === false) {
+        const iconHtml = ult.icon
+          ? `<img class="ss-spell-icon" src="${escapeHtmlText(ult.icon)}" alt="R" />`
+          : '<div class="ss-ult-fallback">R</div>';
+        ultTile = `<button type="button" class="ss-spell-tile ult-tile ult-locked" disabled data-unlocked="0" title="${escapeHtmlText(ult.name || 'Ultimate')} — form/toggle ultimate (no fixed cooldown)">
+          ${iconHtml}
+          <div class="ss-spell-info">
+            <div class="ss-spell-name"><span class="ss-ult-chip">R</span> Form/Toggle</div>
+            <div class="ss-spell-time">N/A</div>
+          </div>
+        </button>`;
+      } else if (ult) {
+        const uKey = `${p.championName}_R`;
+        const ut = syncedTimers[uKey];
+        const uOnCd = Boolean(ut && ut.expiresAt > now);
+        const uRem = uOnCd ? Math.max(0, Math.ceil((ut.expiresAt - now) / 1000)) : 0;
+        const uTotal = uOnCd ? Math.max(1, Number(ut.durationSec || ult.effectiveCdSec || 100)) : Math.max(1, Number(ult.effectiveCdSec || 100));
+        const uPct = uOnCd ? Math.max(0, Math.min(100, (uRem / uTotal) * 100)) : 0;
+        const uSoon = uOnCd && uRem <= 20;
+        const uTabTag = uOnCd && ut.source === 'ping' ? '<span class="ss-tab-tag">TAB</span>' : '';
+        const totalHaste = (ult.abilityHaste || 0) + (ult.ultimateHaste || 0);
+        const uTitle = ult.unlocked
+          ? `${p.championName} R — ${ult.name} (Rank ${ult.rank || 1}, Base ${ult.baseCooldown}s → ${ult.effectiveCdSec}s${ult.hasHaste ? ` w/ ${totalHaste} Haste` : ''})`
+          : `${p.championName} R — ${ult.name} (unlocks at Level 6)`;
+        const iconHtml = ult.icon
+          ? `<img class="ss-spell-icon" src="${escapeHtmlText(ult.icon)}" alt="R" />`
+          : '<div class="ss-ult-fallback">R</div>';
+        const timeTxt = uOnCd ? fmtMMSS(uRem) : (ult.unlocked ? 'READY' : 'LV. 6');
+        ultTile = `<button type="button" class="ss-spell-tile ult-tile ${!ult.unlocked ? 'ult-locked' : ''} ${uOnCd ? 'on-cd' : ''} ${uSoon ? 'soon' : ''}"
+          data-key="${escapeHtmlText(uKey)}"
+          data-champ="${escapeHtmlText(p.championName)}"
+          data-role="${escapeHtmlText(roleKey)}"
+          data-spell="R"
+          data-icon="${escapeHtmlText(ult.icon || '')}"
+          data-cd="${ult.effectiveCdSec || ult.baseCooldown || 100}"
+          data-unlocked="${ult.unlocked ? '1' : '0'}"
+          title="${escapeHtmlText(uTitle)}">
+          ${iconHtml}
+          <div class="ss-spell-info">
+            <div class="ss-spell-name"><span class="ss-ult-chip">R</span> ${escapeHtmlText(ult.name || 'Ultimate')} ${uTabTag}</div>
+            <div class="ss-spell-time">${timeTxt}</div>
+          </div>
+          ${uOnCd ? `<div class="ss-spell-progress" style="width:${uPct.toFixed(1)}%"></div>` : ''}
+        </button>`;
+      }
+
       const subParts = [`Lv.${p.level || 1}`, `${p.kills || 0}/${p.deaths || 0}/${p.assists || 0}`];
       if (p.isDead && p.respawnTimer > 0) subParts.push(`💀 ${p.respawnTimer}s`);
 
@@ -207,11 +255,12 @@ function renderEnemyCards(state) {
         <div class="ss-e-meta">
           <div class="ss-e-top">
             <span class="ss-role-badge">${roleLbl}</span>
-            <span class="ss-e-champ">${p.championName || 'Enemy'}</span>
+            <span class="ss-e-champ">${escapeHtmlText(p.championName || 'Enemy')}</span>
           </div>
           <div class="ss-e-sub">${subParts.join(' • ')}</div>
         </div>
         ${spellTiles}
+        ${ultTile}
       </div>`;
     })
     .join('');
@@ -219,6 +268,7 @@ function renderEnemyCards(state) {
   if (setHtmlIfChanged(wrap, html)) {
     wrap.querySelectorAll('.ss-spell-tile').forEach((btn) => {
       btn.addEventListener('click', () => {
+        if (btn.disabled || btn.dataset.unlocked === '0') return;
         window.poromac.toggleSpellTimer({
           key: btn.dataset.key,
           championName: btn.dataset.champ,

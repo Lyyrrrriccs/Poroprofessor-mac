@@ -28,10 +28,34 @@ function isLocalRiotUrl(url) {
   }
 }
 
+const NON_TRACKABLE_ULT_IDS = new Set([
+  'elise',
+  'jayce',
+  'nidalee',
+  'udyr',
+  'quinn',
+  'anivia',
+  'kogmaw',
+  'corki',
+  'kassadin',
+  'zoe',
+  'shyvana',
+  'samira'
+]);
+
+const ULTIMATE_HASTE_ITEMS = {
+  3118: 20, // Malignance (+20 Ultimate Haste)
+  3073: 30  // Experimental Hexplate (+30 Ultimate Haste)
+};
+
 class LcuConnector {
   constructor() {
     this.credentials = null;
     this.championMap = {};
+    this.championNameToId = {};
+    this.championUltCache = {};
+    this._champUltInFlight = new Set();
+    this.itemAbilityHasteMap = {};
     this.runeTrees = [];
     this.latestDDragonVersion = '16.22.1';
     this.buildAdvisor = new BuildAdvisor(this.latestDDragonVersion);
@@ -330,6 +354,15 @@ class LcuConnector {
       ]);
       if (itemData && itemData.data) {
         this.buildAdvisor.loadLiveItemData(itemData, itemDataDe);
+        const ahMap = {};
+        for (const [id, item] of Object.entries(itemData.data)) {
+          const m = String(item?.description || '').match(/<attention>(\d+)<\/attention>\s*Ability Haste/i);
+          const ah = m ? parseInt(m[1], 10) : 0;
+          if (ah > 0) {
+            ahMap[Number(id)] = ah;
+          }
+        }
+        this.itemAbilityHasteMap = ahMap;
       }
       if (Array.isArray(runesEn) && runesEn.length > 0) {
         this.runeTrees = runesEn;
@@ -344,6 +377,12 @@ class LcuConnector {
             name: champ.name,
             icon: `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/img/champion/${champ.id}.png`
           };
+          if (champ.name) {
+            this.championNameToId[String(champ.name).toLowerCase()] = champ.id;
+          }
+          if (champ.id) {
+            this.championNameToId[String(champ.id).toLowerCase()] = champ.id;
+          }
         }
       }
     } catch (e) {
@@ -734,6 +773,127 @@ class LcuConnector {
     };
 
     return [mapOne(rawSpells.summonerSpellOne), mapOne(rawSpells.summonerSpellTwo)].filter(Boolean);
+  }
+
+  resolveChampionDDragonId(championName) {
+    const raw = String(championName || '').trim();
+    if (!raw) return '';
+    const lower = raw.toLowerCase();
+    if (this.championNameToId && this.championNameToId[lower]) {
+      return this.championNameToId[lower];
+    }
+    const stripped = lower.replace(/[^a-z0-9]/g, '');
+    if (stripped === 'wukong') return 'MonkeyKing';
+    if (this.championMap) {
+      for (const info of Object.values(this.championMap)) {
+        if (!info || !info.id) continue;
+        if (String(info.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === stripped) {
+          return info.id;
+        }
+        if (String(info.id).toLowerCase() === stripped) {
+          return info.id;
+        }
+      }
+    }
+    return raw.replace(/[^a-zA-Z0-9]/g, '');
+  }
+
+  ensureChampionUltimateLoaded(championName) {
+    if (!this.latestDDragonVersion || typeof this.fetchJson !== 'function') return;
+    const champId = this.resolveChampionDDragonId(championName);
+    if (!champId) return;
+    if (!this.championUltCache) this.championUltCache = {};
+    if (!this._champUltInFlight) this._champUltInFlight = new Set();
+    if (this.championUltCache[champId] || this._champUltInFlight.has(champId)) return;
+
+    this._champUltInFlight.add(champId);
+    const url = `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/data/en_US/champion/${encodeURIComponent(champId)}.json`;
+    Promise.resolve()
+      .then(() => this.fetchJson(url, { timeout: 6000 }))
+      .then((doc) => {
+        const entry = doc?.data?.[champId] || (doc?.data ? Object.values(doc.data)[0] : null);
+        const rSpell = Array.isArray(entry?.spells) ? entry.spells[3] : null;
+        const rawCds = Array.isArray(rSpell?.cooldown) ? rSpell.cooldown.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0) : [];
+        const available = !NON_TRACKABLE_ULT_IDS.has(champId.toLowerCase()) && (!rawCds.length || rawCds[0] > 12);
+        const imgFull = rSpell?.image?.full || '';
+        this.championUltCache[champId] = {
+          available,
+          name: rSpell?.name || 'Ultimate',
+          icon: imgFull ? `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/img/spell/${imgFull}` : '',
+          cooldowns: rawCds.length ? rawCds : [120, 100, 80]
+        };
+      })
+      .catch(() => {
+        // Keep uncached so next live poll can retry once online
+      })
+      .finally(() => {
+        this._champUltInFlight.delete(champId);
+      });
+  }
+
+  extractUltimateInfo(championName, level = 1, ownedItems = []) {
+    const champId = this.resolveChampionDDragonId(championName);
+    this.ensureChampionUltimateLoaded(championName);
+    const cached = (this.championUltCache && champId && this.championUltCache[champId]) || {
+      available: !NON_TRACKABLE_ULT_IDS.has(String(champId || '').toLowerCase()),
+      name: 'Ultimate',
+      icon: '',
+      cooldowns: [120, 100, 80]
+    };
+
+    if (!cached.available) {
+      return {
+        available: false,
+        unlocked: false,
+        rank: 0,
+        name: cached.name || 'Ultimate',
+        shortName: 'R',
+        icon: cached.icon || '',
+        baseCooldown: 0,
+        effectiveCdSec: 0,
+        abilityHaste: 0,
+        ultimateHaste: 0,
+        hasHaste: false
+      };
+    }
+
+    const lvl = Number(level) || 1;
+    const unlocked = lvl >= 6;
+    const rank = lvl >= 16 ? 3 : lvl >= 11 ? 2 : lvl >= 6 ? 1 : 0;
+    const cds = Array.isArray(cached.cooldowns) && cached.cooldowns.length ? cached.cooldowns : [120, 100, 80];
+    const baseCooldown = cds[Math.min(Math.max(0, (rank || 1) - 1), cds.length - 1)] || 100;
+
+    let abilityHaste = 0;
+    let ultimateHaste = 0;
+    const seenUltHasteIds = new Set();
+    const ahMap = this.itemAbilityHasteMap || {};
+    for (const it of Array.isArray(ownedItems) ? ownedItems : []) {
+      const id = Number(it?.itemID || it?.id);
+      if (!id) continue;
+      if (ahMap[id]) {
+        abilityHaste += Number(ahMap[id]) || 0;
+      }
+      if (ULTIMATE_HASTE_ITEMS[id] && !seenUltHasteIds.has(id)) {
+        seenUltHasteIds.add(id);
+        ultimateHaste += ULTIMATE_HASTE_ITEMS[id];
+      }
+    }
+
+    const totalHaste = abilityHaste + ultimateHaste;
+    const effectiveCdSec = Math.max(10, Math.round(baseCooldown * (100 / (100 + totalHaste))));
+    return {
+      available: true,
+      unlocked,
+      rank,
+      name: cached.name || 'Ultimate',
+      shortName: 'R',
+      icon: cached.icon || '',
+      baseCooldown,
+      effectiveCdSec,
+      abilityHaste,
+      ultimateHaste,
+      hasHaste: totalHaste > 0
+    };
   }
 
   /**
@@ -1143,6 +1303,7 @@ class LcuConnector {
       scoutMap[String(p.championName || '').toLowerCase()] ||
       null;
     const summonerSpells = this.extractSummonerSpells(p.summonerSpells || {}, rawItems, p.runes || null);
+    const ultimate = this.extractUltimateInfo(p.championName, p.level || 1, rawItems);
     return {
       name: nameStr,
       championName: p.championName,
@@ -1159,6 +1320,7 @@ class LcuConnector {
       inventorySlots: inv.slots,
       trinket: inv.trinket,
       summonerSpells,
+      ultimate,
       scouting: scout
     };
   }
@@ -1180,6 +1342,9 @@ class LcuConnector {
       const mapSessionTeam = (arr) =>
         arr.map((p) => {
           const cInfo = this.getChampionInfo(p.championId);
+          if (cInfo.name && cInfo.name !== 'Selecting...') {
+            this.ensureChampionUltimateLoaded(cInfo.name);
+          }
           return {
             name: p.summonerName || p.riotId || 'Summoner',
             championName: cInfo.name !== 'Selecting...' ? cInfo.name : 'Champion',

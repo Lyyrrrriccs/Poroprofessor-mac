@@ -7,10 +7,10 @@ const ROLE_LABELS = {
   NONE: '—'
 };
 
-const BASE_W = 268;
+const BASE_W = 304;
 const BASE_H = 278;
-const MIN_W = 195;
-const MAX_W = 480;
+const MIN_W = 220;
+const MAX_W = 540;
 const MIN_H = 190;
 const MAX_H = 480;
 
@@ -90,7 +90,7 @@ function updateCountdowns() {
       if (ov) ov.textContent = fmtShort(rem);
     } else {
       btn.classList.remove('on-cd', 'soon');
-      if (ov) ov.textContent = '';
+      if (ov) ov.textContent = btn.classList.contains('ult-locked') ? 'Lv6' : '';
     }
   });
 }
@@ -101,16 +101,21 @@ function renderPad() {
 
   const enemies = latestState?.phase === 'InProgress' ? getEnemies(latestState) : [];
   if (enemies.length === 0) {
-    listEl.innerHTML = `
+    const waitingHtml = `
       <div class="pad-waiting">
         <strong>Ready for In-Game</strong>
-        <span>Move &amp; resize this window freely.<br/>Clicking a spell immediately starts the timer on your <b>2nd Screen</b>.</span>
+        <span>Move &amp; resize this window freely.<br/>Clicking a spell or <b>R</b> immediately starts the timer on your <b>2nd Screen</b>.</span>
       </div>
     `;
+    if (listEl._lastHtml !== waitingHtml) {
+      listEl._lastHtml = waitingHtml;
+      listEl.innerHTML = waitingHtml;
+    }
     return;
   }
 
-  listEl.innerHTML = enemies
+  const escAttr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const html = enemies
     .map((p) => {
       const roleKey = String(p.position || 'NONE').toUpperCase();
       const roleLbl = ROLE_LABELS[roleKey] || '—';
@@ -119,28 +124,61 @@ function renderPad() {
         .map((sp) => {
           const key = `${p.championName}_${sp.name}`;
           return `<button type="button" tabindex="-1" class="pad-spell-btn"
-            data-key="${key}"
-            data-champ="${p.championName}"
-            data-role="${roleKey}"
-            data-spell="${sp.name}"
-            data-icon="${sp.icon || ''}"
+            data-key="${escAttr(key)}"
+            data-champ="${escAttr(p.championName)}"
+            data-role="${escAttr(roleKey)}"
+            data-spell="${escAttr(sp.name)}"
+            data-icon="${escAttr(sp.icon || '')}"
             data-cd="${sp.effectiveCdSec || sp.baseCooldown || 300}"
-            title="${p.championName} ${sp.name} (${sp.effectiveCdSec || 300}s CD) — Click to start timer on 2nd Screen">
-            <img src="${sp.icon || ''}" alt="${sp.name}" />
+            title="${escAttr(`${p.championName} ${sp.name} (${sp.effectiveCdSec || 300}s CD) — Click to start timer on 2nd Screen`)}">
+            <img src="${escAttr(sp.icon || '')}" alt="${escAttr(sp.name)}" />
             <span class="pad-cd-ov"></span>
           </button>`;
         })
         .join('');
 
+      let ultHtml = '';
+      const ult = p.ultimate;
+      if (ult && ult.available !== false) {
+        const ultKey = `${p.championName}_R`;
+        const totalHaste = (ult.abilityHaste || 0) + (ult.ultimateHaste || 0);
+        const ultTitle = ult.unlocked
+          ? `${p.championName} R — ${ult.name} (${ult.effectiveCdSec || 100}s CD${ult.hasHaste ? `, ${totalHaste} Haste` : ''}) — Click to start timer`
+          : `${p.championName} R — unlocks at Level 6`;
+        const iconInner = ult.icon
+          ? `<img src="${escAttr(ult.icon)}" alt="R" />`
+          : '<span class="pad-ult-fallback">R</span>';
+        ultHtml = `<button type="button" tabindex="-1" class="pad-spell-btn ult-btn${ult.unlocked ? '' : ' ult-locked'}"
+          data-key="${escAttr(ultKey)}"
+          data-champ="${escAttr(p.championName)}"
+          data-role="${escAttr(roleKey)}"
+          data-spell="R"
+          data-icon="${escAttr(ult.icon || '')}"
+          data-cd="${ult.effectiveCdSec || ult.baseCooldown || 100}"
+          data-unlocked="${ult.unlocked ? '1' : '0'}"
+          title="${escAttr(ultTitle)}">
+          ${iconInner}
+          <span class="pad-ult-badge">R</span>
+          <span class="pad-cd-ov">${ult.unlocked ? '' : 'Lv6'}</span>
+        </button>`;
+      }
+
       return `<div class="pad-row ${p.isDead ? 'dead' : ''}">
         <div class="pad-meta">
           <span class="pad-role">${roleLbl}</span>
-          <span class="pad-champ">${p.championName || 'Enemy'}</span>
+          <span class="pad-champ">${escAttr(p.championName || 'Enemy')}</span>
         </div>
-        <div class="pad-spells">${btnsHtml}</div>
+        <div class="pad-spells">${btnsHtml}${ultHtml}</div>
       </div>`;
     })
     .join('');
+
+  if (listEl._lastHtml === html) {
+    updateCountdowns();
+    return;
+  }
+  listEl._lastHtml = html;
+  listEl.innerHTML = html;
 
   // Zero-focus-steal press on mousedown so clicking never tabs out of League!
   listEl.querySelectorAll('.pad-spell-btn').forEach((btn) => {
@@ -148,6 +186,10 @@ function renderPad() {
       if (e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
+      if (btn.dataset.unlocked === '0') {
+        window.poromac.refocusGameIfInGame?.();
+        return;
+      }
       window.poromac.toggleSpellTimer({
         key: btn.dataset.key,
         championName: btn.dataset.champ,

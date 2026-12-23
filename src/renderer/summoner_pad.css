@@ -228,6 +228,53 @@ body {
   filter: grayscale(0.8) brightness(0.45);
 }
 
+.pad-spell-btn.ult-btn {
+  border-color: rgba(167, 139, 250, 0.72);
+  background: rgba(88, 28, 135, 0.32);
+}
+
+.pad-spell-btn.ult-btn:hover {
+  border-color: #c4b5fd;
+}
+
+.pad-spell-btn.ult-locked {
+  opacity: 0.42;
+  border-color: rgba(148, 163, 184, 0.35);
+  cursor: default;
+}
+
+.pad-spell-btn.ult-locked:hover {
+  transform: none;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.pad-ult-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(13px * var(--pad-scale));
+  font-weight: 900;
+  color: #ddd6fe;
+  background: linear-gradient(135deg, rgba(109, 40, 217, 0.65), rgba(30, 27, 75, 0.85));
+}
+
+.pad-ult-badge {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  font-size: calc(7px * var(--pad-scale));
+  font-weight: 900;
+  line-height: 1;
+  padding: 1px 2.5px;
+  border-radius: 3px;
+  background: rgba(76, 29, 149, 0.92);
+  border: 1px solid rgba(196, 181, 253, 0.65);
+  color: #ede9fe;
+  pointer-events: none;
+}
+
 .pad-cd-ov {
   position: absolute;
   inset: 0;

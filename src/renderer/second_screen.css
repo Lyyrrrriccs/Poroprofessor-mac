@@ -938,8 +938,8 @@ html, body {
 
 .ss-enemy-card {
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(135px, 0.95fr) 1fr 1fr 1fr;
+  gap: 10px;
   align-items: center;
   padding: 12px 14px;
   border-radius: 12px;
@@ -994,8 +994,8 @@ html, body {
   overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 12px;
+  gap: 10px;
+  padding: 8px 10px;
   border-radius: 12px;
   border: 1.5px solid rgba(52, 211, 153, 0.45);
   background: rgba(16, 185, 129, 0.1);
@@ -1010,6 +1010,58 @@ html, body {
   border-color: var(--gold);
 }
 
+.ss-spell-tile.ult-tile {
+  border-color: rgba(167, 139, 250, 0.55);
+  background: rgba(139, 92, 246, 0.12);
+}
+
+.ss-spell-tile.ult-tile .ss-spell-time {
+  color: #c4b5fd;
+}
+
+.ss-spell-tile.ult-locked {
+  opacity: 0.52;
+  border-color: rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.55);
+  cursor: default;
+}
+
+.ss-spell-tile.ult-locked:hover {
+  transform: none;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.ss-spell-tile.ult-locked .ss-spell-time {
+  color: #94a3b8;
+  font-size: 18px;
+}
+
+.ss-ult-chip {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(124, 58, 237, 0.35);
+  border: 1px solid rgba(196, 181, 253, 0.6);
+  color: #ede9fe;
+  flex-shrink: 0;
+}
+
+.ss-ult-fallback {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: #ddd6fe;
+  background: linear-gradient(135deg, rgba(109, 40, 217, 0.65), rgba(30, 27, 75, 0.85));
+  border: 1.5px solid rgba(196, 181, 253, 0.45);
+  flex-shrink: 0;
+}
+
 .ss-spell-tile.on-cd {
   background: rgba(239, 68, 68, 0.16);
   border-color: rgba(248, 113, 113, 0.75);
@@ -1021,8 +1073,8 @@ html, body {
 }
 
 .ss-spell-icon {
-  width: 56px;
-  height: 56px;
+  width: 46px;
+  height: 46px;
   border-radius: 10px;
   object-fit: cover;
   flex-shrink: 0;
@@ -1062,7 +1114,7 @@ html, body {
 
 .ss-spell-time {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 900;
   line-height: 1.05;
   color: #6ee7b7;
