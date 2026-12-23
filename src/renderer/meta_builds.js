@@ -52,6 +52,9 @@ let state = {
   currentBuild: null,
   currentChampMeta: null,
   itemTab: 'slots',
+  counterLane: '',
+  counterMode: 'split',
+  counterSearch: '',
   detailReqId: 0
 };
 
@@ -385,33 +388,107 @@ function renderRunes(runes) {
   `;
 }
 
-function renderMatchupList(elId, cids) {
-  const el = document.getElementById(elId);
-  if (!el) return;
-  if (!Array.isArray(cids) || !cids.length) {
-    el.innerHTML = '<span class="meta-hint">Keine Matchup-Daten</span>';
-    return;
-  }
-  el.innerHTML = cids
-    .map((cid) => {
-      const c = state.championById[cid] || state.championById[String(cid)];
-      if (!c) return '';
-      return `
-        <button type="button" class="mu-chip" data-champ="${escapeHtml(c.name)}">
-          <img src="${escapeHtml(c.icon)}" alt="${escapeHtml(c.name)}" />
-          <span>${escapeHtml(c.name)}</span>
-        </button>
-      `;
-    })
-    .filter(Boolean)
-    .join('') || '<span class="meta-hint">Keine Matchup-Daten</span>';
+function renderCounterCard(entry, showPr = false) {
+  const c = state.championById[entry.id] || state.championById[String(entry.id)];
+  if (!c) return '';
+  const hasDelta = entry.d2 !== null && entry.d2 !== undefined && Number.isFinite(Number(entry.d2));
+  const deltaNum = hasDelta ? Number(entry.d2) : 0;
+  const deltaCls = deltaNum < 0 ? 'neg' : 'pos';
+  const deltaTxt = hasDelta ? `Δ ${deltaNum >= 0 ? '+' : ''}${deltaNum.toFixed(1)}%` : '';
+  return `
+    <button type="button" class="mu-card" data-champ="${escapeHtml(c.name)}" title="Zu ${escapeHtml(c.name)} wechseln">
+      <img src="${escapeHtml(c.icon)}" alt="${escapeHtml(c.name)}" loading="lazy" />
+      <div class="mu-card-body">
+        <div class="mu-card-top">
+          <span class="mu-card-name">${escapeHtml(c.name)}</span>
+          ${deltaTxt ? `<span class="mu-delta ${deltaCls}">${escapeHtml(deltaTxt)}</span>` : ''}
+        </div>
+        <div class="mu-card-sub">
+          <strong class="${wrClass(entry.wr)}">${entry.wr !== null && entry.wr !== undefined ? fmtPct(entry.wr, 1) : '—'}</strong>
+          <span>${showPr && entry.pr !== null ? `PR ${fmtPct(entry.pr, 1)} • ` : ''}${entry.n ? fmtNum(entry.n) : '—'}</span>
+        </div>
+      </div>
+    </button>
+  `;
+}
 
-  el.querySelectorAll('.mu-chip').forEach((btn) => {
+function bindCounterCardClicks(container) {
+  container?.querySelectorAll('.mu-card').forEach((btn) => {
     btn.addEventListener('click', () => {
       const name = btn.getAttribute('data-champ');
       if (name) selectChampion(name, '');
     });
   });
+}
+
+function renderCountersSection() {
+  const b = state.currentBuild;
+  const weakEl = document.getElementById('countersWeakList');
+  const strongEl = document.getElementById('countersStrongList');
+  const commonEl = document.getElementById('counterCommonView');
+  const splitView = document.getElementById('counterSplitView');
+  if (!weakEl || !strongEl || !commonEl || !splitView || !b) return;
+
+  const ms = b.matchupStats;
+  const laneKey = state.counterLane && ms?.byLane?.[state.counterLane]
+    ? state.counterLane
+    : (ms?.defaultLane || String(b.lane || 'middle').toLowerCase());
+  state.counterLane = laneKey;
+
+  document.querySelectorAll('#counterLaneTabs .meta-mini-tab').forEach((btn) => {
+    const ln = btn.getAttribute('data-clane');
+    btn.classList.toggle('active', ln === laneKey);
+    btn.disabled = Boolean(ms?.byLane) && !ms.byLane[ln];
+  });
+
+  document.querySelectorAll('#counterModeTabs .meta-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-cmode') === state.counterMode);
+  });
+
+  const q = state.counterSearch.trim().toLowerCase();
+  const filterBySearch = (arr) => {
+    if (!q) return arr;
+    return arr.filter((entry) => {
+      const c = state.championById[entry.id] || state.championById[String(entry.id)];
+      return c && c.name.toLowerCase().includes(q);
+    });
+  };
+
+  if (ms?.byLane?.[laneKey]) {
+    const data = ms.byLane[laneKey];
+    if (state.counterMode === 'common') {
+      splitView.classList.add('hidden');
+      commonEl.classList.remove('hidden');
+      const list = filterBySearch(data.common || []);
+      commonEl.innerHTML = list.map((e) => renderCounterCard(e, true)).filter(Boolean).join('')
+        || '<span class="meta-hint">Keine Matchups für diesen Filter gefunden.</span>';
+      bindCounterCardClicks(commonEl);
+    } else {
+      commonEl.classList.add('hidden');
+      splitView.classList.remove('hidden');
+      const weak = filterBySearch(data.weak || []);
+      const strong = filterBySearch(data.strong || []);
+      weakEl.innerHTML = weak.map((e) => renderCounterCard(e, false)).filter(Boolean).join('')
+        || '<span class="meta-hint">Keine Counter-Daten für diesen Filter.</span>';
+      strongEl.innerHTML = strong.map((e) => renderCounterCard(e, false)).filter(Boolean).join('')
+        || '<span class="meta-hint">Keine Matchup-Daten für diesen Filter.</span>';
+      bindCounterCardClicks(weakEl);
+      bindCounterCardClicks(strongEl);
+    }
+    return;
+  }
+
+  // Fallback to header.counters IDs when offline before upgrade
+  commonEl.classList.add('hidden');
+  splitView.classList.remove('hidden');
+  const weakFallback = filterBySearch((b.counters?.weak || []).map((id) => ({ id, wr: null, d2: null, pr: null, n: 0 })));
+  const strongFallback = filterBySearch((b.counters?.strong || []).map((id) => ({ id, wr: null, d2: null, pr: null, n: 0 })));
+  weakEl.innerHTML = weakFallback.map((e) => renderCounterCard(e, false)).filter(Boolean).join('')
+    || '<span class="meta-hint">Keine Counter-Daten vorhanden — klicke oben auf „🔄 Neu laden“.</span>';
+  strongEl.innerHTML = strongFallback.map((e) => renderCounterCard(e, false)).filter(Boolean).join('')
+    || '<span class="meta-hint">Keine Matchup-Daten vorhanden.</span>';
+  bindCounterCardClicks(weakEl);
+  bindCounterCardClicks(strongEl);
 }
 
 function renderDetail() {
@@ -512,10 +589,10 @@ function renderDetail() {
   renderPopularView(b.itemStats);
   applyItemTab();
 
-  // Runes & Matchups
+  // Runes & Counters
   renderRunes(b.runes);
-  renderMatchupList('matchupsStrong', b.counters?.strong);
-  renderMatchupList('matchupsWeak', b.counters?.weak);
+  state.counterLane = b.matchupStats?.defaultLane || String(b.lane || '').toLowerCase();
+  renderCountersSection();
 }
 
 function applyItemTab() {
@@ -626,6 +703,26 @@ function wireEvents() {
       state.itemTab = btn.getAttribute('data-tab') || 'slots';
       applyItemTab();
     });
+  });
+
+  document.querySelectorAll('#counterLaneTabs .meta-mini-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      state.counterLane = btn.getAttribute('data-clane') || '';
+      renderCountersSection();
+    });
+  });
+
+  document.querySelectorAll('#counterModeTabs .meta-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.counterMode = btn.getAttribute('data-cmode') || 'split';
+      renderCountersSection();
+    });
+  });
+
+  document.getElementById('counterSearchInput')?.addEventListener('input', (e) => {
+    state.counterSearch = e.target.value || '';
+    renderCountersSection();
   });
 
   document.getElementById('btnMetaRefreshAll')?.addEventListener('click', async () => {

@@ -153,36 +153,53 @@
             <div id="metaPopularView" class="meta-popular-view hidden"></div>
           </section>
 
-          <!-- Bottom Row: Runes + Matchups -->
-          <section class="meta-bottom-grid">
-            <div class="meta-card meta-runes-card">
-              <div class="meta-section-head">
-                <h2>⚡ Runen-Setup</h2>
-                <div class="meta-rune-head-right">
-                  <span class="meta-rune-wr" id="runeWrBadge">—</span>
-                  <button type="button" class="meta-btn primary small" id="btnImportRunes">
-                    ⚡ Runen importieren
-                  </button>
+          <!-- Counters & Matchups Section (Full-Width Lolalytics style) -->
+          <section class="meta-card meta-counters-card">
+            <div class="meta-section-head">
+              <h2>⚔️ Counters &amp; Matchups</h2>
+              <div class="meta-counter-controls">
+                <div class="meta-counter-lanes" id="counterLaneTabs">
+                  <button type="button" class="meta-mini-tab" data-clane="top">Top</button>
+                  <button type="button" class="meta-mini-tab" data-clane="jungle">Jgl</button>
+                  <button type="button" class="meta-mini-tab" data-clane="middle">Mid</button>
+                  <button type="button" class="meta-mini-tab" data-clane="bottom">Bot</button>
+                  <button type="button" class="meta-mini-tab" data-clane="support">Sup</button>
+                </div>
+                <input type="text" id="counterSearchInput" class="meta-counter-search" placeholder="Gegner filtern..." autocomplete="off" />
+                <div class="meta-tabs" id="counterModeTabs">
+                  <button type="button" class="meta-tab active" data-cmode="split">Counter &amp; Stark gegen</button>
+                  <button type="button" class="meta-tab" data-cmode="common">🔥 Häufigste</button>
                 </div>
               </div>
-              <div class="meta-rune-body" id="metaRuneBody">—</div>
-              <div class="meta-rune-feedback hidden" id="metaRuneFeedback"></div>
             </div>
 
-            <div class="meta-card meta-matchups-card">
-              <div class="meta-section-head">
-                <h2>⚔️ Matchups</h2>
-                <span class="meta-hint">Klick wechselt zum Champion</span>
+            <div class="meta-counter-split" id="counterSplitView">
+              <div class="meta-counter-col weak">
+                <div class="mu-label weak">⚠️ Counter (Schwach gegen — niedrigstes Δ)</div>
+                <div class="meta-mu-grid" id="countersWeakList"></div>
               </div>
-              <div class="meta-matchup-group">
-                <div class="mu-label strong">💪 Stark gegen</div>
-                <div class="meta-mu-list" id="matchupsStrong"></div>
-              </div>
-              <div class="meta-matchup-group">
-                <div class="mu-label weak">⚠️ Schwach gegen</div>
-                <div class="meta-mu-list" id="matchupsWeak"></div>
+              <div class="meta-counter-col strong">
+                <div class="mu-label strong">💪 Stark gegen (Du counterst — höchstes Δ)</div>
+                <div class="meta-mu-grid" id="countersStrongList"></div>
               </div>
             </div>
+
+            <div class="meta-mu-grid common hidden" id="counterCommonView"></div>
+          </section>
+
+          <!-- Runes Card -->
+          <section class="meta-card meta-runes-card">
+            <div class="meta-section-head">
+              <h2>⚡ Runen-Setup</h2>
+              <div class="meta-rune-head-right">
+                <span class="meta-rune-wr" id="runeWrBadge">—</span>
+                <button type="button" class="meta-btn primary small" id="btnImportRunes">
+                  ⚡ Runen importieren
+                </button>
+              </div>
+            </div>
+            <div class="meta-rune-body" id="metaRuneBody">—</div>
+            <div class="meta-rune-feedback hidden" id="metaRuneFeedback"></div>
           </section>
         </div>
       </main>

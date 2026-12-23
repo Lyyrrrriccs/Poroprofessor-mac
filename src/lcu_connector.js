@@ -152,7 +152,7 @@ class LcuConnector {
     const exact = key ? this.lolalytics.cache.get(key) : null;
     let build = null;
 
-    if (forceRefresh || !exact || !exact.itemStats) {
+    if (forceRefresh || !exact || !exact.itemStats || !exact.matchupStats) {
       build = await this.lolalytics.fetchBuild(name, position, { forceRefresh: true });
     } else {
       build = exact;

@@ -1443,7 +1443,7 @@ test('lolalytics_client: parseLolalyticsHtml extracts per-item WR stats, cores, 
       /* 0 */ {
         summary: '1', header: '2', runes: '3', spells: '3', nav: '4',
         boots: '5', startItem: '6', item1: '7', item2: '8', item3: '9',
-        item4: 'a', item5: 'b', popularItem: 'c', winningItem: 'd'
+        item4: 'a', item5: 'b', popularItem: 'c', winningItem: 'd', enemy: 'r'
       },
       /* 1 */ { pick: 'e', win: 'f' },
       /* 2 */ {
@@ -1474,7 +1474,15 @@ test('lolalytics_client: parseLolalyticsHtml extracts per-item WR stats, cores, 
       /* 23 (n, skill) */ { id: 'QEW' },
       /* 24 (o, win items) */ { core: 'q' },
       /* 25 (p) */ { set: [3078, 3047, 3071], wr: 54.78, n: 26895 },
-      /* 26 (q) */ { set: [3078, 3071, 6333], wr: 59.36, n: 5731 }
+      /* 26 (q) */ { set: [3078, 3071, 6333], wr: 59.36, n: 5731 },
+      /* 27 (r, enemy) */ { jungle: 's' },
+      /* 28 (s, jungle enemies) */ [
+        [143, 47.05, 0.37, -4.0, 0.91, 1237],   // Zyra (hard counter, qualified)
+        [11, 57.18, 8.98, 4.61, 2.58, 3522],    // Master Yi (best matchup, qualified)
+        [64, 52.96, 3.38, -0.99, 8.47, 11554],  // Lee Sin (most common, qualified)
+        [59, 52.27, 4.16, -0.21, 4.99, 6811],   // Jarvan IV (qualified, so pool >= 4)
+        [999, 10.0, -40.0, -40.0, 0.01, 5]      // Low-sample noise (must be excluded from weak/strong)
+      ]
     ]
   };
   const html = `<html><body><script type="qwik/json">${JSON.stringify(fixture)}</script></body></html>`;
@@ -1500,4 +1508,9 @@ test('lolalytics_client: parseLolalyticsHtml extracts per-item WR stats, cores, 
   assert.equal(p.itemStats.item5[0].id, 3053);
   assert.equal(p.itemStats.popular[0].id, 3078);
   assert.equal(p.itemStats.winning[0].id, 3026);
+  // Matchup stats: low-game noise (n=5) filtered out via fallback n>=20
+  assert.equal(p.matchupStats.defaultLane, 'jungle');
+  assert.equal(p.matchupStats.byLane.jungle.weak[0].id, 143);
+  assert.equal(p.matchupStats.byLane.jungle.strong[0].id, 11);
+  assert.equal(p.matchupStats.byLane.jungle.common[0].id, 64);
 });

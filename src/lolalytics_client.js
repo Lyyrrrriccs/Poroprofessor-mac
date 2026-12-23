@@ -85,6 +85,49 @@ function parseItemStatList(rawList, limit = 8) {
   return out;
 }
 
+function parseMatchupStats(rawEnemy, primaryLane = '', totalGames = 0) {
+  if (!rawEnemy || typeof rawEnemy !== 'object') return null;
+  const lanes = ['top', 'jungle', 'middle', 'bottom', 'support'];
+  const minN = Math.min(500, Math.max(80, Math.round((Number(totalGames) || 0) * 0.004)));
+  const byLane = {};
+  let hasAny = false;
+
+  for (const laneKey of lanes) {
+    const rawList = rawEnemy[laneKey];
+    if (!Array.isArray(rawList) || rawList.length === 0) continue;
+
+    const rows = [];
+    for (const row of rawList) {
+      if (!Array.isArray(row) || row.length < 6) continue;
+      const id = Number(row[0]);
+      if (!Number.isFinite(id) || id <= 0) continue;
+      const wr = Number.isFinite(Number(row[1])) ? Number(Number(row[1]).toFixed(2)) : null;
+      const d2 = Number.isFinite(Number(row[3])) ? Number(Number(row[3]).toFixed(2)) : null;
+      const pr = Number.isFinite(Number(row[4])) ? Number(Number(row[4]).toFixed(2)) : null;
+      const n = Number.isFinite(Number(row[5])) ? Math.round(Number(row[5])) : 0;
+      if (wr === null || d2 === null) continue;
+      rows.push({ id, wr, d2, pr, n });
+    }
+    if (!rows.length) continue;
+
+    hasAny = true;
+    let pool = rows.filter((r) => r.n >= minN);
+    if (pool.length < 8) pool = rows.filter((r) => r.n >= 20);
+    if (pool.length < 4) pool = rows;
+
+    byLane[laneKey] = {
+      weak: [...pool].sort((a, b) => a.d2 - b.d2).slice(0, 12),
+      strong: [...pool].sort((a, b) => b.d2 - a.d2).slice(0, 12),
+      common: [...rows].sort((a, b) => b.n - a.n).slice(0, 12)
+    };
+  }
+
+  if (!hasAny) return null;
+  const normPrimary = String(primaryLane || '').toLowerCase();
+  const defaultLane = byLane[normPrimary] ? normPrimary : (lanes.find((l) => byLane[l]) || 'middle');
+  return { defaultLane, byLane };
+}
+
 function toChampionSlug(championName) {
   const cleaned = String(championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!cleaned) return '';
@@ -351,6 +394,7 @@ function parseLolalyticsHtml(html, { championName = '', position = '' } = {}) {
 
   const mostCommonCore = parseCoreSummary(summary.pick?.items?.core);
   const highestWinCore = parseCoreSummary(summary.win?.items?.core);
+  const matchupStats = root.enemy ? parseMatchupStats(deref(root.enemy), lane, games) : null;
 
   return {
     source: 'lolalytics',
@@ -367,6 +411,7 @@ function parseLolalyticsHtml(html, { championName = '', position = '' } = {}) {
     games,
     damageSplit,
     counters,
+    matchupStats,
     laneRates,
     bootsId,
     supportUpgradeId,
