@@ -706,19 +706,6 @@ class LcuConnector {
     const currentGold = Math.round(activePlayer.currentGold || 0);
     const ownedItems = Array.isArray(me.items) ? me.items : [];
 
-    const myLiveChamp = me.championName || 'Ahri';
-    const myLivePos = me.position || 'MIDDLE';
-    this.lolalytics.ensureBuild(myLiveChamp, myLivePos);
-    const lolaLiveBuild = this.lolalytics.getCachedBuild(myLiveChamp, myLivePos);
-    const buildAnalysis = this.buildAdvisor.generateRecommendations({
-      championName: myLiveChamp,
-      position: myLivePos,
-      currentGold,
-      ownedItems,
-      enemyTeam,
-      externalBuild: lolaLiveBuild
-    });
-
     const champStatsClean = activePlayer.championStats
       ? {
           abilityPower: Math.round(activePlayer.championStats.abilityPower || 0),
@@ -732,6 +719,21 @@ class LcuConnector {
           moveSpeed: Math.round(activePlayer.championStats.moveSpeed || 335)
         }
       : null;
+
+    const myLiveChamp = me.championName || 'Ahri';
+    const rawLivePos = String(me.position || '').toUpperCase();
+    const myLivePos = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(rawLivePos) ? rawLivePos : '';
+    this.lolalytics.ensureBuild(myLiveChamp, myLivePos);
+    const lolaLiveBuild = this.lolalytics.getCachedBuild(myLiveChamp, myLivePos);
+    const buildAnalysis = this.buildAdvisor.generateRecommendations({
+      championName: myLiveChamp,
+      position: myLivePos,
+      currentGold,
+      ownedItems,
+      enemyTeam,
+      externalBuild: lolaLiveBuild,
+      liveStats: champStatsClean
+    });
 
     const liveStackPace = stackTracker.computeLiveStackPace({
       championName: me.championName || '',
@@ -912,12 +914,22 @@ class LcuConnector {
       // Ignore if session details aren't available
     }
 
+    const realPos = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'].includes(String(myPosition || '').toUpperCase())
+      ? String(myPosition).toUpperCase()
+      : '';
+    let lolaFallbackBuild = null;
+    if (myChampName && myChampName !== 'Champion') {
+      this.lolalytics.ensureBuild(myChampName, realPos);
+      lolaFallbackBuild = this.lolalytics.getCachedBuild(myChampName, realPos);
+    }
+
     const buildAnalysis = this.buildAdvisor.generateRecommendations({
       championName: myChampName,
-      position: myPosition,
+      position: realPos,
       currentGold: 500,
       ownedItems: [],
-      enemyTeam: chaosTeam
+      enemyTeam: chaosTeam,
+      externalBuild: lolaFallbackBuild
     });
 
     return {

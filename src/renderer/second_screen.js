@@ -832,9 +832,11 @@ function renderBuildAdvisor(build) {
       if (src.tier) parts.push(src.tier);
       if (src.winrate !== null && src.winrate !== undefined) parts.push(`${src.winrate}% WR`);
       srcPill.textContent = parts.join(' • ');
-      srcPill.classList.remove('hidden');
+      srcPill.classList.remove('fallback', 'hidden');
     } else {
-      srcPill.classList.add('hidden');
+      srcPill.textContent = '⚙️ Lokal (Fallback)';
+      srcPill.classList.add('fallback');
+      srcPill.classList.remove('hidden');
     }
   }
 

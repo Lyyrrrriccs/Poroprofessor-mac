@@ -1894,6 +1894,12 @@ html, body {
   color: #6ee7b7;
 }
 
+.ss-source-pill.fallback {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+}
+
 .ss-build-runes {
   background: rgba(56, 189, 248, 0.08);
   border: 1px solid rgba(56, 189, 248, 0.3);

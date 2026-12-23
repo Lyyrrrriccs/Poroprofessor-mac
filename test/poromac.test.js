@@ -1033,7 +1033,8 @@ test('macro_coach: contest vs trade, plates & soul-point, lv6 & item spikes, roa
 
 test('lolalytics_client & build_advisor: Qwik SSR parsing, slug/lane mapping, live runes (incl. 8992) & externalBuild override', () => {
   // 1. Slug & lane mapping
-  assert.equal(lolalyticsClient.toChampionSlug('Wukong'), 'monkeyking');
+  assert.equal(lolalyticsClient.toChampionSlug('Wukong'), 'wukong');
+  assert.equal(lolalyticsClient.toChampionSlug('MonkeyKing'), 'wukong');
   assert.equal(lolalyticsClient.toChampionSlug("Kai'Sa"), 'kaisa');
   assert.equal(lolalyticsClient.toChampionSlug('Dr. Mundo'), 'drmundo');
   assert.equal(lolalyticsClient.toChampionSlug('Nunu & Willump'), 'nunu');
@@ -1110,6 +1111,55 @@ test('lolalytics_client & build_advisor: Qwik SSR parsing, slug/lane mapping, li
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+
+  // 5. Wukong with NONE position never falls back to MAGE items
+  const wukongLocal = ba.generateRecommendations({
+    championName: 'Wukong',
+    position: 'NONE',
+    currentGold: 3300,
+    ownedItems: [],
+    enemyTeam: []
+  });
+  assert.equal(wukongLocal.archetype, 'BRUISER');
+  assert.equal(wukongLocal.buildSource.name, 'Lokal');
+  const wukongLocalIds = wukongLocal.nextItems.map((i) => i.id);
+  assert.equal(wukongLocalIds.includes(3020), false);
+  assert.equal(wukongLocalIds.includes(3118), false);
+  assert.equal(wukongLocalIds.includes(4645), false);
+
+  // 6. Wukong with Lolalytics externalBuild uses Plated Steelcaps / Trinity Force / Black Cleaver
+  const wukongLola = ba.generateRecommendations({
+    championName: 'Wukong',
+    position: 'NONE',
+    currentGold: 3300,
+    ownedItems: [],
+    enemyTeam: [],
+    externalBuild: {
+      source: 'lolalytics',
+      patch: '16.24',
+      lane: 'jungle',
+      tier: 'S',
+      winrate: 52.7,
+      games: 136300,
+      bootsId: 3047,
+      coreIds: [3078, 3071, 6333, 3026, 3156]
+    }
+  });
+  assert.equal(wukongLola.buildSource.name, 'Lolalytics');
+  assert.equal(wukongLola.archetype, 'BRUISER');
+  const wukongLolaIds = wukongLola.nextItems.map((i) => i.id);
+  assert.ok(wukongLolaIds.includes(3047) || wukongLolaIds.includes(3078) || wukongLolaIds.includes(3071));
+  assert.equal(wukongLolaIds.includes(3020), false);
+  assert.equal(wukongLolaIds.includes(3118), false);
+  assert.equal(wukongLolaIds.includes(4645), false);
+
+  // 7. Unknown champion with empty position & AD melee liveStats infers BRUISER (not MAGE)
+  assert.equal(
+    ba.inferArchetype('FutureADChamp', '', {
+      liveStats: { attackDamage: 72, abilityPower: 0, attackRange: 175 }
+    }),
+    'BRUISER'
+  );
 });
 
 test('ai_coach & lcu_connector: ADC vs Support role disambiguation (roaming support / 1v2 bot), exact KP math & Senna Support preservation', () => {

@@ -164,7 +164,9 @@ const CHAMPION_CORE_OVERRIDES = {
   kayn: { boots: 3158, core: [6692, 3071, 6694, 6333, 3026] },
   gangplank: { boots: 3158, core: [3078, 6676, 3031, 3036, 3026] },
   zoe: { boots: 3020, core: [6655, 4645, 4628, 3089, 3135] },
-  seraphine: { boots: 3158, core: [6617, 2065, 3504, 3107, 3116] }
+  seraphine: { boots: 3158, core: [6617, 2065, 3504, 3107, 3116] },
+  wukong: { boots: 3047, core: [3078, 3071, 6333, 3026, 3156] },
+  monkeyking: { boots: 3047, core: [3078, 3071, 6333, 3026, 3156] }
 };
 
 // Champion Classification Database (Damage Profile, Healer, Tank, Hard CC, Crit)
@@ -217,6 +219,28 @@ const CHAMPION_TRAITS = {
   Garen: { dmg: 'AD', archetype: 'BRUISER', tank: true },
   Sett: { dmg: 'AD', archetype: 'BRUISER', tank: true, cc: true },
   Illaoi: { dmg: 'AD', archetype: 'BRUISER', healer: true, tank: true },
+  Wukong: { dmg: 'AD', archetype: 'BRUISER', cc: true },
+  MonkeyKing: { dmg: 'AD', archetype: 'BRUISER', cc: true },
+  Vi: { dmg: 'AD', archetype: 'BRUISER', cc: true },
+  'Xin Zhao': { dmg: 'AD', archetype: 'BRUISER', healer: true, cc: true },
+  'Jarvan IV': { dmg: 'AD', archetype: 'BRUISER', cc: true },
+  Hecarim: { dmg: 'AD', archetype: 'BRUISER', healer: true, cc: true },
+  Nocturne: { dmg: 'AD', archetype: 'BRUISER', burst: true },
+  Olaf: { dmg: 'AD', archetype: 'BRUISER', healer: true },
+  Trundle: { dmg: 'AD', archetype: 'BRUISER', healer: true, tank: true },
+  Volibear: { dmg: 'MIXED', archetype: 'BRUISER', healer: true, tank: true, cc: true },
+  Udyr: { dmg: 'MIXED', archetype: 'BRUISER', tank: true, cc: true },
+  "Rek'Sai": { dmg: 'AD', archetype: 'BRUISER', burst: true, cc: true },
+  "Bel'Veth": { dmg: 'AD', archetype: 'BRUISER', auto: true },
+  Pantheon: { dmg: 'AD', archetype: 'BRUISER', burst: true, cc: true },
+  Gnar: { dmg: 'AD', archetype: 'BRUISER', tank: true, cc: true },
+  Kled: { dmg: 'AD', archetype: 'BRUISER', tank: true },
+  Riven: { dmg: 'AD', archetype: 'BRUISER', cc: true },
+  Yorick: { dmg: 'AD', archetype: 'BRUISER', tank: true },
+  Ambessa: { dmg: 'AD', archetype: 'BRUISER' },
+  Graves: { dmg: 'AD', archetype: 'BRUISER', burst: true },
+  'Master Yi': { dmg: 'AD', archetype: 'BRUISER', auto: true },
+  Shyvana: { dmg: 'MIXED', archetype: 'BRUISER', tank: true },
 
   // ADCs / Marksmen
   Jinx: { dmg: 'AD', archetype: 'ADC', crit: true, auto: true },
@@ -231,6 +255,20 @@ const CHAMPION_TRAITS = {
   Samira: { dmg: 'AD', archetype: 'ADC', crit: true, healer: true },
   Ashe: { dmg: 'AD', archetype: 'ADC', auto: true, cc: true },
   Tristana: { dmg: 'AD', archetype: 'ADC', crit: true, auto: true },
+  Kindred: { dmg: 'AD', archetype: 'ADC', crit: true, auto: true },
+  Sivir: { dmg: 'AD', archetype: 'ADC', crit: true, auto: true },
+  'Miss Fortune': { dmg: 'AD', archetype: 'ADC', crit: true },
+  Xayah: { dmg: 'AD', archetype: 'ADC', crit: true, auto: true },
+  "Kog'Maw": { dmg: 'MIXED', archetype: 'ADC', auto: true },
+  Smolder: { dmg: 'AD', archetype: 'ADC', crit: true },
+  Senna: { dmg: 'AD', archetype: 'ADC', crit: true, healer: true },
+  Aphelios: { dmg: 'AD', archetype: 'ADC', crit: true, auto: true },
+  Kalista: { dmg: 'AD', archetype: 'ADC', auto: true },
+  Twitch: { dmg: 'AD', archetype: 'ADC', crit: true, auto: true },
+  Varus: { dmg: 'MIXED', archetype: 'ADC', auto: true, cc: true },
+  Zeri: { dmg: 'AD', archetype: 'ADC', crit: true, auto: true },
+  Nilah: { dmg: 'AD', archetype: 'ADC', crit: true, healer: true },
+  Corki: { dmg: 'MIXED', archetype: 'ADC', crit: true },
 
   // Tanks & Supports
   Thresh: { dmg: 'AP', archetype: 'SUPPORT_TANK', tank: true, cc: true },
@@ -245,11 +283,29 @@ const CHAMPION_TRAITS = {
   Zac: { dmg: 'AP', archetype: 'TANK', tank: true, healer: true, cc: true },
   Sejuani: { dmg: 'AP', archetype: 'TANK', tank: true, cc: true },
   Amumu: { dmg: 'AP', archetype: 'TANK', tank: true, cc: true },
+  "K'Sante": { dmg: 'AD', archetype: 'TANK', tank: true, cc: true },
+  Poppy: { dmg: 'AD', archetype: 'TANK', tank: true, cc: true },
+  Skarner: { dmg: 'AD', archetype: 'TANK', tank: true, cc: true },
+  Rammus: { dmg: 'AP', archetype: 'TANK', tank: true, cc: true },
+  'Nunu & Willump': { dmg: 'AP', archetype: 'TANK', tank: true, healer: true, cc: true },
   Soraka: { dmg: 'AP', archetype: 'SUPPORT_ENCHANTER', healer: true },
   Yuumi: { dmg: 'AP', archetype: 'SUPPORT_ENCHANTER', healer: true },
   Nami: { dmg: 'AP', archetype: 'SUPPORT_ENCHANTER', healer: true, cc: true },
   Lulu: { dmg: 'AP', archetype: 'SUPPORT_ENCHANTER', cc: true }
 };
+
+const CHAMPION_TRAITS_NORM = Object.entries(CHAMPION_TRAITS).reduce((acc, [name, trait]) => {
+  const key = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (key && !acc[key]) acc[key] = trait;
+  return acc;
+}, {});
+
+function getChampionTrait(championName) {
+  if (!championName) return null;
+  if (CHAMPION_TRAITS[championName]) return CHAMPION_TRAITS[championName];
+  const key = String(championName).toLowerCase().replace(/[^a-z0-9]/g, '');
+  return (key && CHAMPION_TRAITS_NORM[key]) || null;
+}
 
 // Core Build Templates per Champion / Archetype
 const ARCHETYPE_BUILDS = {
@@ -422,16 +478,38 @@ class BuildAdvisor {
     };
   }
 
-  inferArchetype(championName, position) {
-    const trait = CHAMPION_TRAITS[championName];
+  inferArchetype(championName, position, { externalBuild = null, liveStats = null } = {}) {
+    const trait = getChampionTrait(championName);
     if (trait && trait.archetype && ARCHETYPE_BUILDS[trait.archetype]) {
       return trait.archetype;
     }
-    const pos = (position || '').toUpperCase();
+
+    if (externalBuild && typeof externalBuild === 'object') {
+      if (externalBuild.supportUpgradeId) return 'SUPPORT_TANK';
+      if (externalBuild.bootsId === 3020) return 'MAGE';
+      if (externalBuild.bootsId === 3006) return 'ADC';
+      const extLane = String(externalBuild.lane || '').toLowerCase();
+      if (extLane === 'bottom') return 'ADC';
+      if (extLane === 'support') return 'SUPPORT_TANK';
+      if (extLane === 'top' || extLane === 'jungle') return 'BRUISER';
+    }
+
+    if (
+      liveStats &&
+      typeof liveStats.attackDamage === 'number' &&
+      typeof liveStats.abilityPower === 'number' &&
+      liveStats.abilityPower < 35 &&
+      liveStats.attackDamage >= 55
+    ) {
+      return (liveStats.attackRange || 0) >= 425 ? 'ADC' : 'BRUISER';
+    }
+
+    const pos = String(position || '').toUpperCase();
     if (pos === 'BOTTOM') return 'ADC';
     if (pos === 'UTILITY') return 'SUPPORT_TANK';
     if (pos === 'TOP') return 'BRUISER';
     if (pos === 'JUNGLE') return 'BRUISER';
+    if (pos === 'MIDDLE') return 'MAGE';
     return 'MAGE';
   }
 
@@ -456,7 +534,7 @@ class BuildAdvisor {
 
     for (const enemy of enemyTeam) {
       const champ = enemy.championName || '';
-      const trait = CHAMPION_TRAITS[champ] || { dmg: 'AD', archetype: 'BRUISER' };
+      const trait = getChampionTrait(champ) || { dmg: 'AD', archetype: 'BRUISER' };
       const kills = enemy.kills || 0;
       const assists = enemy.assists || 0;
       const deaths = enemy.deaths || 0;
@@ -581,8 +659,8 @@ class BuildAdvisor {
   /**
    * Generates a complete situational build recommendation for the active player
    */
-  generateRecommendations({ championName, position, currentGold = 0, ownedItems = [], enemyTeam = [], externalBuild = null }) {
-    const archetype = this.inferArchetype(championName, position);
+  generateRecommendations({ championName, position, currentGold = 0, ownedItems = [], enemyTeam = [], externalBuild = null, liveStats = null }) {
+    const archetype = this.inferArchetype(championName, position, { externalBuild, liveStats });
     const baseTemplate = ARCHETYPE_BUILDS[archetype] || ARCHETYPE_BUILDS.MAGE;
     const champKey = String(championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const override = CHAMPION_CORE_OVERRIDES[champKey] || null;

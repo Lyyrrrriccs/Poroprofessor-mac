@@ -8,10 +8,11 @@ const https = require('https');
 const zlib = require('zlib');
 
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const FAILURE_RETRY_MS = 60 * 1000; // 1 minute backoff after fetch error
 const FETCH_TIMEOUT_MS = 6500;
 
 const SPECIAL_CHAMP_SLUGS = {
-  wukong: 'monkeyking',
+  monkeyking: 'wukong',
   nunuwillump: 'nunu',
   renataglasc: 'renata',
   drmundo: 'drmundo',
@@ -343,6 +344,7 @@ class LolalyticsClient {
   constructor() {
     this.cache = new Map();
     this.inFlight = new Map();
+    this.failedAt = new Map();
   }
 
   _cacheKey(championName, position) {
@@ -368,10 +370,14 @@ class LolalyticsClient {
     if (!key) return;
     if (this.getCachedBuild(championName, position)) return;
     if (this.inFlight.has(key)) return;
+    const lastFail = this.failedAt.get(key) || 0;
+    if (lastFail && Date.now() - lastFail < FAILURE_RETRY_MS) return;
     this.fetchBuild(championName, position).catch(() => {});
   }
 
   async fetchBuild(championName, position) {
+    const slug = toChampionSlug(championName);
+    const lane = toLolalyticsLane(position);
     const key = this._cacheKey(championName, position);
     const url = buildLolalyticsUrl(championName, position);
     if (!key || !url) return null;
@@ -385,13 +391,41 @@ class LolalyticsClient {
 
     const p = (async () => {
       try {
-        const html = await fetchHtml(url);
-        const parsed = parseLolalyticsHtml(html, { championName, position });
-        if (parsed) {
-          this.cache.set(key, parsed);
+        let parsed = null;
+        let usedDefaultUrl = !lane;
+        try {
+          const html = await fetchHtml(url);
+          parsed = parseLolalyticsHtml(html, { championName, position });
+        } catch (_laneErr) {
+          parsed = null;
         }
-        return parsed;
+
+        if ((!parsed || !Array.isArray(parsed.coreIds) || parsed.coreIds.length === 0) && lane) {
+          const defaultUrl = buildLolalyticsUrl(championName, '');
+          if (defaultUrl && defaultUrl !== url) {
+            try {
+              const fallbackHtml = await fetchHtml(defaultUrl);
+              parsed = parseLolalyticsHtml(fallbackHtml, { championName, position: '' });
+              usedDefaultUrl = true;
+            } catch (_fallbackErr) {
+              parsed = null;
+            }
+          }
+        }
+
+        if (parsed && Array.isArray(parsed.coreIds) && parsed.coreIds.length > 0) {
+          this.failedAt.delete(key);
+          this.cache.set(key, parsed);
+          if (usedDefaultUrl && slug) {
+            this.cache.set(`${slug}_auto`, parsed);
+          }
+          return parsed;
+        }
+
+        this.failedAt.set(key, Date.now());
+        return null;
       } catch (_err) {
+        this.failedAt.set(key, Date.now());
         return null;
       } finally {
         this.inFlight.delete(key);
