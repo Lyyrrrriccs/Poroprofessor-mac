@@ -1189,3 +1189,73 @@ test('ai_coach & lcu_connector: ADC vs Support role disambiguation (roaming supp
   assert.equal(team[3].role, 'BOTTOM');
   assert.equal(team[4].role, 'UTILITY');
 });
+
+test('macro_coach: No-Leash Jungle Gank-Timer (clear profiles, CS camps, DEAD_SAFE, LV6_SPIKE & late-game cleanup)', () => {
+  // 1. Early-Ganker (Shaco)
+  const shacoPre = macroCoach.computeJungleGankTimer({
+    gameTime: 120,
+    enemies: [{ championName: 'Shaco', position: 'JUNGLE', level: 2, cs: 4, isDead: false, respawnTimer: 0 }]
+  });
+  assert.equal(shacoPre.state, 'PRE_CLEAR');
+  assert.equal(shacoPre.severity, 'safe');
+
+  const shacoWard = macroCoach.computeJungleGankTimer({
+    gameTime: 140,
+    enemies: [{ championName: 'Shaco', position: 'JUNGLE', level: 3, cs: 8, isDead: false, respawnTimer: 0 }]
+  });
+  assert.equal(shacoWard.state, 'WARD_NOW');
+  assert.equal(shacoWard.severity, 'warn');
+
+  const shacoGank = macroCoach.computeJungleGankTimer({
+    gameTime: 165,
+    enemies: [{ championName: 'Shaco', position: 'JUNGLE', level: 3, cs: 12, isDead: false, respawnTimer: 0 }]
+  });
+  assert.equal(shacoGank.state, 'GANK_DANGER_1');
+  assert.equal(shacoGank.severity, 'danger');
+  assert.ok(shacoGank.csRead.includes('3-Camp-Gank'));
+
+  // 2. Fast Full-Clear (Lillia)
+  const lilliaFull = macroCoach.computeJungleGankTimer({
+    gameTime: 195,
+    enemies: [{ championName: 'Lillia', position: 'JUNGLE', level: 4, cs: 24, isDead: false, respawnTimer: 0 }]
+  });
+  assert.equal(lilliaFull.state, 'GANK_DANGER_1');
+  assert.ok(lilliaFull.csRead.includes('Full Clear'));
+
+  const lilliaReset = macroCoach.computeJungleGankTimer({
+    gameTime: 245,
+    enemies: [{ championName: 'Lillia', position: 'JUNGLE', level: 4, cs: 28, isDead: false, respawnTimer: 0 }]
+  });
+  assert.equal(lilliaReset.state, 'RESET_WINDOW');
+  assert.ok(lilliaReset.csRead.includes('Recallen'));
+
+  const lilliaWave2 = macroCoach.computeJungleGankTimer({
+    gameTime: 290,
+    enemies: [{ championName: 'Lillia', position: 'JUNGLE', level: 5, cs: 40, isDead: false, respawnTimer: 0 }]
+  });
+  assert.equal(lilliaWave2.state, 'GANK_DANGER_2');
+
+  // 3. Lv.6 Ult-Gank Spike (Nocturne)
+  const nocLv6 = macroCoach.computeJungleGankTimer({
+    gameTime: 420,
+    enemies: [{ championName: 'Nocturne', position: 'JUNGLE', level: 6, cs: 56, isDead: false, respawnTimer: 0 }]
+  });
+  assert.equal(nocLv6.state, 'LV6_SPIKE');
+  assert.equal(nocLv6.severity, 'danger');
+
+  // 4. DEAD_SAFE active even after 16:00
+  const deadLate = macroCoach.computeJungleGankTimer({
+    gameTime: 1100,
+    enemies: [{ championName: 'Nocturne', position: 'JUNGLE', level: 11, cs: 120, isDead: true, respawnTimer: 20 }]
+  });
+  assert.equal(deadLate.state, 'DEAD_SAFE');
+  assert.equal(deadLate.severity, 'safe');
+  assert.equal(deadLate.countdownSec, 42);
+
+  // 5. Alive after 16:00 returns null
+  const aliveLate = macroCoach.computeJungleGankTimer({
+    gameTime: 1100,
+    enemies: [{ championName: 'Nocturne', position: 'JUNGLE', level: 11, cs: 120, isDead: false, respawnTimer: 0 }]
+  });
+  assert.equal(aliveLate, null);
+});

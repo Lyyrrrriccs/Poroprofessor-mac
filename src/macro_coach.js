@@ -11,6 +11,25 @@
 const PLATES_FALL_SEC = 840; // 14:00
 const PLATES_URGENT_SEC = 690; // 11:30
 
+// Season 2026 No-Leash Jungle Clear Profiles
+const EARLY_GANK_JUNGLERS = new Set([
+  'shaco', 'elise', 'leesin', 'jarvaniv', 'xinzhao', 'nunu', 'nunuwillump',
+  'reksai', 'kindred', 'twitch', 'nidalee', 'pantheon', 'sylas', 'talon',
+  'poppy', 'belveth', 'graves', 'rengar', 'khazix'
+]);
+
+const FAST_CLEAR_JUNGLERS = new Set([
+  'lillia', 'karthus', 'zyra', 'brand', 'shyvana', 'fiddlesticks', 'udyr',
+  'diana', 'hecarim', 'nocturne', 'viego', 'kayn', 'ivern', 'morgana',
+  'zed', 'masteryi', 'evelynn', 'rumble', 'gwen'
+]);
+
+const LV6_GANK_JUNGLERS = new Set([
+  'nocturne', 'evelynn', 'vi', 'fiddlesticks', 'amumu', 'hecarim', 'briar',
+  'malphite', 'diana', 'skarner', 'rengar', 'warwick', 'sejuani', 'zac',
+  'jarvaniv', 'wukong', 'shyvana', 'karthus'
+]);
+
 const HIGH_IMPACT_ULT_CHAMPS = new Set([
   'nocturne', 'shen', 'karthus', 'twistedfate', 'pantheon', 'galio',
   'malphite', 'amumu', 'nautilus', 'leona', 'pyke', 'evelynn', 'vi',
@@ -523,6 +542,162 @@ function computeRoamWindow({ gameTime = 0, position = 'MIDDLE', waveTimer = null
   };
 }
 
+function computeJungleGankTimer({ gameTime = 0, enemies = [], activePlayer = null } = {}) {
+  const gt = Math.max(0, Number(gameTime) || 0);
+  const enemyList = Array.isArray(enemies) ? enemies : [];
+  const enemyJgl =
+    enemyList.find((p) => p && String(p.position || '').toUpperCase() === 'JUNGLE') ||
+    enemyList.find(
+      (p) =>
+        p &&
+        Array.isArray(p.summonerSpells) &&
+        p.summonerSpells.some((sp) => String(sp?.name || '').toLowerCase().includes('smite'))
+    ) ||
+    null;
+
+  if (!enemyJgl) return null;
+
+  const champ = enemyJgl.championName || 'Gegner-JGL';
+  const champKey = normChampKey(champ);
+  const level = Number(enemyJgl.level) || 1;
+  const cs = Number(enemyJgl.cs || 0);
+  const camps = Math.floor(cs / 4);
+  const isDead = Boolean(enemyJgl.isDead);
+  const respawnSec = isDead ? Math.max(0, Math.ceil(Number(enemyJgl.respawnTimer) || 0)) : 0;
+
+  let profileKey = 'STANDARD';
+  let profileLabel = 'Standard-Clear';
+  let wardAtSec = 175;
+  let gankStartSec = 200;
+  let gankPeakEndSec = 235;
+  if (EARLY_GANK_JUNGLERS.has(champKey)) {
+    profileKey = 'EARLY';
+    profileLabel = 'Early-Ganker (Lv.2–3)';
+    wardAtSec = 135;
+    gankStartSec = 150;
+    gankPeakEndSec = 215;
+  } else if (FAST_CLEAR_JUNGLERS.has(champKey)) {
+    profileKey = 'FAST';
+    profileLabel = 'Fast Full-Clear';
+    wardAtSec = 170;
+    gankStartSec = 190;
+    gankPeakEndSec = 230;
+  }
+
+  let csRead = '';
+  if (cs >= 28 && gt <= 270) {
+    csRead = `${cs} CS (Full Clear + Scuttle) → geht gleich Recallen!`;
+  } else if (cs >= 24 && gt <= 255) {
+    csRead = `${cs} CS (6 Camps / Full Clear) → Scuttle / Gank-Fenster!`;
+  } else if (cs >= 12 && cs < 20 && gt <= 215) {
+    csRead = `${cs} CS (~${camps} Camps) → 3-Camp-Gank! Andere Seite noch up.`;
+  } else if (cs > 0) {
+    csRead = `${cs} CS (~${camps} Camps)`;
+  }
+
+  // Priority 1: Enemy JGL is dead -> guaranteed safe window at ANY game time!
+  if (isDead) {
+    const safeSec = respawnSec + 22;
+    return {
+      championName: champ,
+      level,
+      cs,
+      camps,
+      csRead,
+      isDead: true,
+      respawnSec,
+      profileKey,
+      profileLabel,
+      state: 'DEAD_SAFE',
+      severity: 'safe',
+      countdownSec: safeSec,
+      badge: `🟢 JGL TOT — SAFE (~${fmtMMSS(safeSec)})`,
+      title: `${champ} tot (${respawnSec}s Respawn + ~22s Weg)`,
+      detail: 'Kein Gank-Risiko — sicher pushen, traden oder tief warden!'
+    };
+  }
+
+  // Hide alive Jungle Gank-Timer after 16:00 to keep late-game Macro Panel clean
+  if (gt > 960) return null;
+
+  let state = 'MID_TRACK';
+  let severity = 'info';
+  let countdownSec = 0;
+  let wardInSec = 0;
+  let badge = '';
+  let title = '';
+  let detail = '';
+
+  if (gt < wardAtSec) {
+    state = 'PRE_CLEAR';
+    severity = 'safe';
+    countdownSec = Math.max(0, Math.ceil(gankStartSec - gt));
+    wardInSec = Math.max(0, Math.ceil(wardAtSec - gt));
+    badge = `🟢 ${champ} CLEART (${profileLabel})`;
+    title = `Ward in ${fmtMMSS(wardInSec)} • 1. Gank-Fenster ab ~${fmtMMSS(gankStartSec)}`;
+    detail = csRead || 'Solo-Clear (kein Leash in Season 2026) — Prio spielen, ab Ward-Timer absichern.';
+  } else if (gt < gankStartSec) {
+    state = 'WARD_NOW';
+    severity = 'warn';
+    countdownSec = Math.max(0, Math.ceil(gankStartSec - gt));
+    badge = `🟡 JETZT WARDEN — Gank in ~${fmtMMSS(countdownSec)}`;
+    title = `${champ} (${profileLabel}) nähert sich 1. Gank-Fenster`;
+    detail = csRead || 'River-/Tri-Brush jetzt tief warden & wave sauber managen.';
+  } else if (gt <= gankPeakEndSec) {
+    state = 'GANK_DANGER_1';
+    severity = 'danger';
+    countdownSec = Math.max(0, Math.ceil(gankPeakEndSec - gt));
+    badge = `🚨 GANK-GEFAHR #1 (${fmtMMSS(countdownSec)})`;
+    title = `${champ} (${profileLabel}) — Scuttle / 1. Gank-Fenster aktiv!`;
+    detail = csRead || 'Achtung auf River/Flanke — nicht blind überextenden.';
+  } else if (gt < 265) {
+    state = 'RESET_WINDOW';
+    severity = 'info';
+    countdownSec = Math.max(0, Math.ceil(265 - gt));
+    badge = `🔵 RESET / 2. CLEAR (~${fmtMMSS(countdownSec)})`;
+    title = `${champ} vermutlich Base / 2. Clear startet`;
+    detail = csRead || 'Gutes Fenster für eigenen Reset, Push oder Vision-Aufbau.';
+  } else if (gt <= 330) {
+    state = 'GANK_DANGER_2';
+    severity = 'warn';
+    countdownSec = Math.max(0, Math.ceil(330 - gt));
+    badge = `🟡 2. GANK-WELLE (${fmtMMSS(countdownSec)})`;
+    title = `${champ} — 2. Clear-Ende / Gank-Fenster aktiv`;
+    detail = csRead || 'Frischer Clear abgeschlossen — auf Sidelanes & Mid-Hover achten.';
+  } else if (level >= 6 && level <= 8 && LV6_GANK_JUNGLERS.has(champKey)) {
+    state = 'LV6_SPIKE';
+    severity = 'danger';
+    badge = `🚨 ${champ.toUpperCase()} LV.${level} ULT-GANK!`;
+    title = `${champ} hat Ult-Spike — hohe Gank-/Dive-Gefahr!`;
+    detail = csRead || 'Defensive Wards & Flash-Timing beachten, nicht low unter Turm bleiben.';
+  } else {
+    state = 'MID_TRACK';
+    severity = 'info';
+    badge = `🌲 JGL-TRACK: ${champ} (Lv.${level})`;
+    title = csRead || 'Gegner-Jungler aktiv — auf Minimap-Sichtung achten';
+    detail = 'Klicke „Gesehen: Top / Mid / Bot“, sobald er kurz auftaucht.';
+  }
+
+  return {
+    championName: champ,
+    level,
+    cs,
+    camps,
+    csRead,
+    isDead: false,
+    respawnSec: 0,
+    profileKey,
+    profileLabel,
+    state,
+    severity,
+    countdownSec,
+    wardInSec,
+    badge,
+    title,
+    detail
+  };
+}
+
 function computeLiveMacroState({
   gameTime = 0,
   gameMode = 'CLASSIC',
@@ -561,13 +736,19 @@ function computeLiveMacroState({
     objectives,
     isDead: Boolean(activePlayer?.isDead)
   });
+  const jungleGank = computeJungleGankTimer({
+    gameTime,
+    enemies,
+    activePlayer
+  });
 
   return {
     objectiveCall,
     plates,
     soulStatus,
     enemySpikes,
-    roamWindow
+    roamWindow,
+    jungleGank
   };
 }
 
@@ -577,6 +758,7 @@ module.exports = {
   computeObjectiveDecision,
   computeEnemySpikes,
   computeRoamWindow,
+  computeJungleGankTimer,
   HIGH_IMPACT_ULT_CHAMPS,
   TACTICAL_ITEMS,
   PLATES_FALL_SEC

@@ -29,6 +29,7 @@ let lastAutoAiSig = '';
 let lastAutoAiRunAt = 0;
 let autoAiDebounceTimer = null;
 let aiRequestInFlight = false;
+let jglSpotted = null; // { side: 'TOP'|'MID'|'BOT', expiresAt: number }
 const seenSpikeKeys = new Map(); // key -> timestamp ms when first detected
 
 const OLED_ORBIT = [
@@ -261,7 +262,21 @@ function renderObjectiveCard(cardId, timerId, obj) {
 
 function updateBuffTimersUi() {
   const now = Date.now();
-  document.querySelectorAll('.ss-buff-btn').forEach((btn) => {
+  document.querySelectorAll('.ss-jgl-spot-btn[data-spot]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const side = btn.dataset.spot;
+    if (!side) return;
+    jglSpotted = { side, expiresAt: Date.now() + 28000 };
+    if (latestState) renderJungleGankBox(latestState, 0);
+  });
+});
+
+document.getElementById('ssJglSpotClear')?.addEventListener('click', () => {
+  jglSpotted = null;
+  if (latestState) renderJungleGankBox(latestState, 0);
+});
+
+document.querySelectorAll('.ss-buff-btn').forEach((btn) => {
     const camp = btn.dataset.camp;
     const el = document.getElementById(`ssCamp_${camp}`);
     const exp = buffTimers[camp];
@@ -599,6 +614,8 @@ function renderMacroCoachPanel(state, elapsedSec = 0) {
   if (titleEl) titleEl.textContent = oc.title || '—';
   if (detailEl) detailEl.textContent = oc.detail || '—';
 
+  renderJungleGankBox(state, elapsedSec);
+
   // Enemy Power-Spikes
   const spikesBox = document.getElementById('ssMacroSpikesBox');
   if (spikesBox) {
@@ -624,6 +641,95 @@ function renderMacroCoachPanel(state, elapsedSec = 0) {
   }
 }
 
+function renderJungleGankBox(state, elapsedSec = 0) {
+  const box = document.getElementById('ssJungleGankBox');
+  if (!box) return;
+  const jg = state?.macroCoach?.jungleGank;
+  if (!jg) {
+    box.classList.add('hidden');
+    return;
+  }
+
+  const now = Date.now();
+  if (jg.isDead) {
+    jglSpotted = null;
+  } else if (jglSpotted && jglSpotted.expiresAt <= now) {
+    jglSpotted = null;
+  }
+
+  box.classList.remove('hidden');
+
+  const csPill = document.getElementById('ssJglCsPill');
+  if (csPill) {
+    csPill.textContent = jg.cs > 0
+      ? `${jg.cs} CS • ${jg.camps} Camps`
+      : `${jg.championName} Lv.${jg.level}`;
+  }
+
+  // Highlight active sighting button
+  const activeSide = jglSpotted ? jglSpotted.side : null;
+  box.querySelectorAll('.ss-jgl-spot-btn[data-spot]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.spot === activeSide);
+  });
+  const clearBtn = document.getElementById('ssJglSpotClear');
+  if (clearBtn) clearBtn.classList.toggle('hidden', !activeSide);
+
+  let severity = jg.severity || 'info';
+  let badge = jg.badge || '🌲 JGL GANK-TIMER';
+  let title = jg.title || '—';
+  let detail = jg.detail || '—';
+
+  const liveCd = Math.max(0, Math.ceil((Number(jg.countdownSec) || 0) - elapsedSec));
+  if (jg.state === 'DEAD_SAFE') {
+    badge = `🟢 JGL TOT — SAFE (~${fmtMMSS(liveCd)})`;
+  } else if (jg.state === 'WARD_NOW') {
+    badge = `🟡 JETZT WARDEN — Gank in ~${fmtMMSS(liveCd)}`;
+  } else if (jg.state === 'GANK_DANGER_1') {
+    badge = `🚨 GANK-GEFAHR #1 (${fmtMMSS(liveCd)})`;
+  } else if (jg.state === 'RESET_WINDOW') {
+    badge = `🔵 RESET / 2. CLEAR (~${fmtMMSS(liveCd)})`;
+  } else if (jg.state === 'GANK_DANGER_2') {
+    badge = `🟡 2. GANK-WELLE (${fmtMMSS(liveCd)})`;
+  } else if (jg.state === 'PRE_CLEAR') {
+    const liveWard = Math.max(0, Math.ceil((Number(jg.wardInSec) || 0) - elapsedSec));
+    title = `Ward in ${fmtMMSS(liveWard)} • 1. Gank-Fenster ab ~${fmtMMSS((Number(state.gameTime) || 0) + elapsedSec + liveCd)}`;
+  }
+
+  // Optional 1-click sighting override
+  if (jglSpotted && !jg.isDead) {
+    const remSec = Math.max(1, Math.ceil((jglSpotted.expiresAt - now) / 1000));
+    const myPos = String(state?.activePlayer?.position || '').toUpperCase();
+    const side = jglSpotted.side;
+    const isBot = myPos === 'BOTTOM' || myPos === 'UTILITY';
+    const isTop = myPos === 'TOP';
+    const isMid = myPos === 'MIDDLE';
+    const isOpposite = (side === 'TOP' && isBot) || (side === 'BOT' && isTop);
+    const isSame = (side === 'TOP' && isTop) || (side === 'BOT' && isBot) || (side === 'MID' && isMid);
+
+    if (isOpposite) {
+      severity = 'safe';
+      badge = `🟢 SAFE (~${remSec}s) — ${jg.championName} ${side} gesehen!`;
+      title = 'Gegner-Jungler auf der anderen Map-Seite';
+      detail = 'Du kannst auf deiner Lane gefahrlos Druck machen, traden oder tief warden!';
+    } else if (isSame) {
+      severity = 'danger';
+      badge = `🚨 ACHTUNG (${remSec}s) — ${jg.championName} ${side}!`;
+      title = `Gegner-Jungler direkt auf deiner Seite (${side})`;
+      detail = 'Sofort zurückfallen, Bush/Flanke prüfen & nicht all-in gehen!';
+    } else {
+      severity = 'info';
+      badge = `👁️ ${jg.championName} ${side} gesehen (${remSec}s)`;
+      title = `Vor Kurzem ${side} gesichtet`;
+      detail = 'River-Übergänge & nächstes Camp im Blick behalten.';
+    }
+  }
+
+  box.className = `ss-jgl-gank ${severity}`;
+  document.getElementById('ssJglGankBadge').textContent = badge;
+  document.getElementById('ssJglGankTitle').textContent = title;
+  document.getElementById('ssJglGankDetail').textContent = detail;
+}
+
 function renderInGame(state) {
   document.getElementById('ssViewWaiting').classList.add('hidden');
   document.getElementById('ssViewChampSelect').classList.add('hidden');
@@ -635,6 +741,7 @@ function renderInGame(state) {
   renderOcrDebug(state);
   if ((Number(state.gameTime) || 0) < 30) {
     seenSpikeKeys.clear();
+    jglSpotted = null;
   }
   clearTimeout(autoAiDebounceTimer);
   lastAutoAiSig = '';
@@ -1188,6 +1295,7 @@ setInterval(() => {
 window.poromac.onLeagueStateUpdate((state) => {
   if (state.phase !== 'InProgress') {
     seenSpikeKeys.clear();
+    jglSpotted = null;
   }
   latestState = state;
   lastStateReceivedAt = Date.now();
@@ -1398,6 +1506,20 @@ document.getElementById('ssCopySpellsBtn')?.addEventListener('click', async () =
     btn.textContent = '✅ Kopiert!';
     setTimeout(() => { btn.textContent = '📋 Kopieren'; }, 1600);
   }
+});
+
+document.querySelectorAll('.ss-jgl-spot-btn[data-spot]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const side = btn.dataset.spot;
+    if (!side) return;
+    jglSpotted = { side, expiresAt: Date.now() + 28000 };
+    if (latestState) renderJungleGankBox(latestState, 0);
+  });
+});
+
+document.getElementById('ssJglSpotClear')?.addEventListener('click', () => {
+  jglSpotted = null;
+  if (latestState) renderJungleGankBox(latestState, 0);
 });
 
 document.querySelectorAll('.ss-buff-btn').forEach((btn) => {
