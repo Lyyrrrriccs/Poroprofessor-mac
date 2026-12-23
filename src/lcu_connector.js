@@ -3,7 +3,7 @@ const { exec, spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { BuildAdvisor } = require('./build_advisor');
+const { BuildAdvisor, ITEM_CATALOG } = require('./build_advisor');
 const stackTracker = require('./stack_tracker');
 const runeRecommender = require('./rune_recommender');
 const draftAdvisor = require('./draft_advisor');
@@ -11,7 +11,7 @@ const wardAnalyzer = require('./ward_analyzer');
 const objectiveNotifier = require('./objective_notifier');
 const waveTimer = require('./wave_timer');
 const macroCoach = require('./macro_coach');
-const { LolalyticsClient } = require('./lolalytics_client');
+const { LolalyticsClient, toChampionSlug } = require('./lolalytics_client');
 
 const httpsAgent = new https.Agent({
   rejectUnauthorized: false
@@ -50,6 +50,142 @@ class LcuConnector {
       delayMs: 120,
       ...opts
     });
+  }
+
+  async getLolalyticsOverviewData() {
+    await Promise.race([
+      Promise.resolve(this._ddragonReady).catch(() => {}),
+      new Promise((r) => setTimeout(r, 3000))
+    ]);
+
+    const championById = {};
+    const seenSlugs = new Set();
+    const champions = [];
+
+    for (const [cidStr, champ] of Object.entries(this.championMap || {})) {
+      if (!champ || !champ.name) continue;
+      const cid = Number(cidStr);
+      championById[cid] = { id: champ.id, name: champ.name, icon: champ.icon };
+      const slug = toChampionSlug(champ.name);
+      if (slug) seenSlugs.add(slug);
+      const b = this.lolalytics.getCachedBuild(champ.name, '');
+      champions.push({
+        cid: Number.isFinite(cid) && cid > 0 ? cid : (b?.cid || null),
+        id: champ.id,
+        name: champ.name,
+        slug,
+        icon: champ.icon,
+        patch: b?.patch || '',
+        lane: b?.lane || '',
+        tier: b?.tier || '',
+        winrate: b?.winrate ?? null,
+        pickrate: b?.pickrate ?? null,
+        banrate: b?.banrate ?? null,
+        games: b?.games || 0,
+        bootsId: b?.bootsId || null,
+        coreIds: Array.isArray(b?.coreIds) ? b.coreIds : [],
+        laneRates: b?.laneRates || null,
+        hasItemStats: Boolean(b?.itemStats)
+      });
+    }
+
+    // Fallback when offline before Data Dragon loaded: expose persisted cache entries
+    for (const [key, b] of this.lolalytics.cache.entries()) {
+      if (!key.endsWith('_auto') || !b || !b.championName) continue;
+      const slug = toChampionSlug(b.championName);
+      if (!slug || seenSlugs.has(slug)) continue;
+      seenSlugs.add(slug);
+      const iconId = b.championName.replace(/[^a-zA-Z0-9]/g, '');
+      champions.push({
+        cid: b.cid || null,
+        id: iconId,
+        name: b.championName,
+        slug,
+        icon: `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/img/champion/${iconId}.png`,
+        patch: b.patch || '',
+        lane: b.lane || '',
+        tier: b.tier || '',
+        winrate: b.winrate ?? null,
+        pickrate: b.pickrate ?? null,
+        banrate: b.banrate ?? null,
+        games: b.games || 0,
+        bootsId: b.bootsId || null,
+        coreIds: Array.isArray(b.coreIds) ? b.coreIds : [],
+        laneRates: b.laneRates || null,
+        hasItemStats: Boolean(b.itemStats)
+      });
+    }
+
+    const itemCatalog = {};
+    for (const [idStr, meta] of Object.entries(ITEM_CATALOG || {})) {
+      if (meta && meta.name) {
+        itemCatalog[idStr] = { name: meta.name, cost: meta.cost ?? 0 };
+      }
+    }
+    for (const [idStr, meta] of Object.entries(this.buildAdvisor.liveCatalog || {})) {
+      if (meta && meta.name) {
+        itemCatalog[idStr] = { name: meta.name, cost: meta.cost ?? 0 };
+      }
+    }
+
+    return {
+      ddragonVersion: this.latestDDragonVersion,
+      syncStatus: this.lolalytics.getSyncStatus(),
+      champions,
+      championById,
+      itemCatalog
+    };
+  }
+
+  async getLolalyticsChampionDetail(championName, position = '', { forceRefresh = false } = {}) {
+    await Promise.race([
+      Promise.resolve(this._ddragonReady).catch(() => {}),
+      new Promise((r) => setTimeout(r, 2000))
+    ]);
+
+    const name = String(championName || '').trim();
+    if (!name) {
+      return { ok: false, error: 'Kein Champion angegeben', ddragonVersion: this.latestDDragonVersion };
+    }
+
+    const key = this.lolalytics._cacheKey(name, position);
+    const exact = key ? this.lolalytics.cache.get(key) : null;
+    let build = null;
+
+    if (forceRefresh || !exact || !exact.itemStats) {
+      build = await this.lolalytics.fetchBuild(name, position, { forceRefresh: true });
+    } else {
+      build = exact;
+    }
+
+    if (!build) {
+      build = this.lolalytics.getCachedBuild(name, position);
+    }
+
+    const targetSlug = toChampionSlug(name);
+    let champMeta = null;
+    for (const [cidStr, c] of Object.entries(this.championMap || {})) {
+      if (c && toChampionSlug(c.name) === targetSlug) {
+        champMeta = { cid: Number(cidStr) || null, id: c.id, name: c.name, icon: c.icon };
+        break;
+      }
+    }
+    if (!champMeta) {
+      const iconId = name.replace(/[^a-zA-Z0-9]/g, '');
+      champMeta = {
+        cid: build?.cid || null,
+        id: iconId,
+        name: build?.championName || name,
+        icon: `https://ddragon.leagueoflegends.com/cdn/${this.latestDDragonVersion}/img/champion/${iconId}.png`
+      };
+    }
+
+    return {
+      ok: Boolean(build),
+      champion: champMeta,
+      build: build || null,
+      ddragonVersion: this.latestDDragonVersion
+    };
   }
 
   async initDDragon() {

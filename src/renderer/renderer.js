@@ -649,6 +649,10 @@ document.getElementById('btnAccountsHub')?.addEventListener('click', () => {
   window.poromac.openProfileWindow();
 });
 
+document.getElementById('btnMetaBuilds')?.addEventListener('click', () => {
+  window.poromac.openMetaWindow?.();
+});
+
 document.getElementById('btnOpenSettings')?.addEventListener('click', () => {
   window.poromac.openSettings?.();
 });

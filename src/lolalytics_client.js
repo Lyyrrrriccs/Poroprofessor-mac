@@ -66,6 +66,25 @@ function isSupportQuestId(id) {
   return id >= 3850 && id <= 3877;
 }
 
+function parseItemStatList(rawList, limit = 8) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (const row of rawList) {
+    if (!Array.isArray(row) || row.length < 4) continue;
+    const id = Number(row[0]);
+    if (!Number.isFinite(id) || id <= 0 || id === 9999) continue;
+    const wr = Number.isFinite(Number(row[1])) ? Number(Number(row[1]).toFixed(2)) : null;
+    const pr = Number.isFinite(Number(row[2])) ? Number(Number(row[2]).toFixed(2)) : null;
+    const n = Number.isFinite(Number(row[3])) ? Math.round(Number(row[3])) : 0;
+    const time = row.length >= 5 && Number.isFinite(Number(row[4])) && Number(row[4]) > 0
+      ? Math.round(Number(row[4]))
+      : null;
+    out.push({ id, wr, pr, n, time });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 function toChampionSlug(championName) {
   const cleaned = String(championName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!cleaned) return '';
@@ -172,6 +191,43 @@ function parseLolalyticsHtml(html, { championName = '', position = '' } = {}) {
   const tier = typeof header.tier === 'string' ? header.tier : '';
   const winrate = Number.isFinite(Number(header.wr)) ? Number(Number(header.wr).toFixed(1)) : null;
   const games = Number.isFinite(Number(header.n)) ? Math.round(Number(header.n)) : 0;
+  const cid = Number.isFinite(Number(header.cid)) && Number(header.cid) > 0 ? Number(header.cid) : null;
+  const pickrate = Number.isFinite(Number(header.pr)) ? Number(Number(header.pr).toFixed(2)) : null;
+  const banrate = Number.isFinite(Number(header.br)) ? Number(Number(header.br).toFixed(2)) : null;
+  const rank = Number.isFinite(Number(header.rank)) && Number(header.rank) > 0 ? Number(header.rank) : null;
+  const rankTotal = Number.isFinite(Number(header.rankTotal)) && Number(header.rankTotal) > 0 ? Number(header.rankTotal) : null;
+
+  let damageSplit = null;
+  if (header.damage && typeof header.damage === 'object') {
+    const phys = Math.max(0, Number(header.damage.physical) || 0);
+    const mag = Math.max(0, Number(header.damage.magic) || 0);
+    const tr = Math.max(0, Number(header.damage.true) || 0);
+    const total = phys + mag + tr;
+    if (total > 0) {
+      const physical = Math.round((phys / total) * 100);
+      const magic = Math.round((mag / total) * 100);
+      const trueDmg = Math.max(0, 100 - physical - magic);
+      damageSplit = { physical, magic, true: trueDmg };
+    }
+  }
+
+  const counters = {
+    strong: Array.isArray(header.counters?.strong)
+      ? header.counters.strong.map(Number).filter((n) => Number.isFinite(n) && n > 0).slice(0, 6)
+      : [],
+    weak: Array.isArray(header.counters?.weak)
+      ? header.counters.weak.map(Number).filter((n) => Number.isFinite(n) && n > 0).slice(0, 6)
+      : []
+  };
+
+  let laneRates = null;
+  const nav = root.nav ? deref(root.nav) : null;
+  if (nav?.lanes && typeof nav.lanes === 'object') {
+    laneRates = {};
+    for (const k of ['top', 'jungle', 'middle', 'bottom', 'support']) {
+      laneRates[k] = Number.isFinite(Number(nav.lanes[k])) ? Number(Number(nav.lanes[k]).toFixed(1)) : 0;
+    }
+  }
 
   // --- Runes ---
   const rSet = build.runes?.set || {};
@@ -269,19 +325,57 @@ function parseLolalyticsHtml(html, { championName = '', position = '' } = {}) {
     ? rawSkillPrio.slice(0, 3).split('').join(' > ')
     : 'Q > W > E';
 
+  // --- Per-Item Winrate / Pickrate Stats ---
+  const itemStats = {
+    boots: parseItemStatList(root.boots ? deref(root.boots) : null, 6),
+    start: parseItemStatList(root.startItem ? deref(root.startItem) : null, 6),
+    item1: parseItemStatList(root.item1 ? deref(root.item1) : null, 8),
+    item2: parseItemStatList(root.item2 ? deref(root.item2) : null, 8),
+    item3: parseItemStatList(root.item3 ? deref(root.item3) : null, 8),
+    item4: parseItemStatList(root.item4 ? deref(root.item4) : null, 8),
+    item5: parseItemStatList(root.item5 ? deref(root.item5) : null, 8),
+    popular: parseItemStatList(root.popularItem ? deref(root.popularItem) : null, 10),
+    winning: parseItemStatList(root.winningItem ? deref(root.winningItem) : null, 8)
+  };
+
+  const parseCoreSummary = (coreNode) => {
+    if (!coreNode || !Array.isArray(coreNode.set) || coreNode.set.length === 0) return null;
+    const ids = coreNode.set.map(Number).filter((n) => Number.isFinite(n) && n > 0 && n !== 9999);
+    if (!ids.length) return null;
+    return {
+      ids,
+      wr: Number.isFinite(Number(coreNode.wr)) ? Number(Number(coreNode.wr).toFixed(2)) : null,
+      n: Number.isFinite(Number(coreNode.n)) ? Math.round(Number(coreNode.n)) : 0
+    };
+  };
+
+  const mostCommonCore = parseCoreSummary(summary.pick?.items?.core);
+  const highestWinCore = parseCoreSummary(summary.win?.items?.core);
+
   return {
     source: 'lolalytics',
+    cid,
     championName,
     patch,
     lane,
     tier,
     winrate,
+    pickrate,
+    banrate,
+    rank,
+    rankTotal,
     games,
+    damageSplit,
+    counters,
+    laneRates,
     bootsId,
     supportUpgradeId,
     startIds,
     coreIds,
     situationalIds,
+    mostCommonCore,
+    highestWinCore,
+    itemStats,
     spells,
     skillOrder,
     runes,

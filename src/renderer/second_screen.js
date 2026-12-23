@@ -1393,6 +1393,10 @@ document.getElementById('ssOpenHubBtn')?.addEventListener('click', () => {
   window.poromac.openProfileWindow();
 });
 
+document.getElementById('ssOpenMetaBtn')?.addEventListener('click', () => {
+  window.poromac.openMetaWindow?.();
+});
+
 document.getElementById('ssSettingsBtn')?.addEventListener('click', () => {
   window.poromac.openSettings?.();
 });

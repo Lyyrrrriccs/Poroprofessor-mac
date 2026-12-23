@@ -1436,3 +1436,68 @@ test('lolalytics_client: persistent disk cache, stale-while-revalidate, lane fal
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('lolalytics_client: parseLolalyticsHtml extracts per-item WR stats, cores, damageSplit, counters & laneRates', () => {
+  const fixture = {
+    objs: [
+      /* 0 */ {
+        summary: '1', header: '2', runes: '3', spells: '3', nav: '4',
+        boots: '5', startItem: '6', item1: '7', item2: '8', item3: '9',
+        item4: 'a', item5: 'b', popularItem: 'c', winningItem: 'd'
+      },
+      /* 1 */ { pick: 'e', win: 'f' },
+      /* 2 */ {
+        patch: 'g', lane: 'h', tier: 'i', wr: 52.72, pr: 5.03, br: 4.54,
+        n: 136449, cid: 62, rank: 23, rankTotal: 77,
+        damage: 'j', counters: 'k'
+      },
+      /* 3 */ {},
+      /* 4 */ { lanes: 'l' },
+      /* 5 (boots) */ [[3047, 53.72, 45.43, 61988, 16], [9999, 43.51, 5.49, 7490, 0]],
+      /* 6 (start) */ [[1101, 52.99, 62.56, 85365]],
+      /* 7 (item1) */ [[3078, 53.05, 91.92, 125421, 11]],
+      /* 8 (item2) */ [[3071, 54.6, 67.53, 92142, 19]],
+      /* 9 (item3) */ [[6333, 58.63, 33.4, 45577, 26]],
+      /* 10 (a, item4) */ [[3026, 64.52, 8.46, 11537, 31]],
+      /* 11 (b, item5) */ [[3053, 62.6, 0.79, 1075, 36]],
+      /* 12 (c, popular) */ [[3078, 53.02, 94.4, 128814, 12]],
+      /* 13 (d, winning) */ [[3026, 64.88, 19.95, 27222, 29]],
+      /* 14 (e, pick) */ { items: 'm', runes: '3', sums: '3', skillpriority: 'n' },
+      /* 15 (f, win) */ { items: 'o' },
+      /* 16 (g) */ '16.24',
+      /* 17 (h) */ 'jungle',
+      /* 18 (i) */ 'A-',
+      /* 19 (j, damage) */ { physical: 15000, magic: 3000, true: 2000 },
+      /* 20 (k, counters) */ { strong: [238, 126], weak: [14, 143] },
+      /* 21 (l, lanes) */ { top: 12.9, jungle: 84.4, middle: 1.2, bottom: 0.3, support: 1.2 },
+      /* 22 (m, pick items) */ { core: 'p' },
+      /* 23 (n, skill) */ { id: 'QEW' },
+      /* 24 (o, win items) */ { core: 'q' },
+      /* 25 (p) */ { set: [3078, 3047, 3071], wr: 54.78, n: 26895 },
+      /* 26 (q) */ { set: [3078, 3071, 6333], wr: 59.36, n: 5731 }
+    ]
+  };
+  const html = `<html><body><script type="qwik/json">${JSON.stringify(fixture)}</script></body></html>`;
+  const p = lolalyticsClient.parseLolalyticsHtml(html, { championName: 'Wukong', position: '' });
+  assert.ok(p);
+  assert.equal(p.cid, 62);
+  assert.equal(p.pickrate, 5.03);
+  assert.equal(p.banrate, 4.54);
+  assert.equal(p.rank, 23);
+  assert.equal(p.rankTotal, 77);
+  assert.deepEqual(p.damageSplit, { physical: 75, magic: 15, true: 10 });
+  assert.deepEqual(p.counters, { strong: [238, 126], weak: [14, 143] });
+  assert.equal(p.laneRates.jungle, 84.4);
+  assert.deepEqual(p.mostCommonCore, { ids: [3078, 3047, 3071], wr: 54.78, n: 26895 });
+  assert.deepEqual(p.highestWinCore, { ids: [3078, 3071, 6333], wr: 59.36, n: 5731 });
+  // Synthetic ID 9999 must be filtered out from boots!
+  assert.equal(p.itemStats.boots.length, 1);
+  assert.equal(p.itemStats.boots[0].id, 3047);
+  assert.equal(p.itemStats.item1[0].wr, 53.05);
+  assert.equal(p.itemStats.item2[0].id, 3071);
+  assert.equal(p.itemStats.item3[0].id, 6333);
+  assert.equal(p.itemStats.item4[0].id, 3026);
+  assert.equal(p.itemStats.item5[0].id, 3053);
+  assert.equal(p.itemStats.popular[0].id, 3078);
+  assert.equal(p.itemStats.winning[0].id, 3026);
+});

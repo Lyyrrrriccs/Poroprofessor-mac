@@ -12,6 +12,7 @@ const analyticsEngine = require('./analytics_engine');
 
 let overlayWindow = null;
 let profileWindow = null;
+let metaWindow = null;
 let secondScreenWindow = null;
 let secondScreenDisplayId = null;
 let hasAutoOpenedSecondScreen = false;
@@ -668,6 +669,10 @@ function updateTrayMenu() {
       click: () => openProfileWindow()
     },
     {
+      label: '📊 Champion & Item-WR Übersicht',
+      click: () => openMetaWindow()
+    },
+    {
       label: 'Einstellungen öffnen',
       click: () => openSettingsInProfileWindow()
     },
@@ -678,7 +683,10 @@ function updateTrayMenu() {
     {
       label: '🔄 Lolalytics Builds aktualisieren',
       click: () => {
-        connector.syncAllLolalyticsBuilds({ forceRefresh: true }).catch(() => {});
+        connector.syncAllLolalyticsBuilds({
+          forceRefresh: true,
+          onProgress: broadcastLolalyticsSyncProgress
+        }).catch(() => {});
       }
     },
     {
@@ -1068,6 +1076,54 @@ function openProfileWindow() {
   profileWindow.loadFile(path.join(__dirname, 'renderer', 'profile.html'));
   profileWindow.on('closed', () => {
     profileWindow = null;
+  });
+}
+
+function broadcastLolalyticsSyncProgress(status) {
+  if (metaWindow && !metaWindow.isDestroyed()) {
+    metaWindow.webContents.send('lolalytics-sync-progress', status);
+  }
+}
+
+function openMetaWindow(initialChampion = null) {
+  if (metaWindow && !metaWindow.isDestroyed()) {
+    if (metaWindow.isMinimized()) metaWindow.restore();
+    metaWindow.show();
+    metaWindow.focus();
+    if (initialChampion) {
+      metaWindow.webContents.send('meta-select-champion', initialChampion);
+    }
+    return;
+  }
+
+  const iconPath = path.join(getAssetsDir(), 'icon.png');
+  metaWindow = new BrowserWindow({
+    width: 1320,
+    height: 860,
+    minWidth: 980,
+    minHeight: 640,
+    title: 'PoroMac — Champion & Item-WR (Lolalytics)',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    backgroundColor: '#060913',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 14 } : undefined,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  metaWindow.loadFile(path.join(__dirname, 'renderer', 'meta_builds.html'));
+  if (initialChampion) {
+    metaWindow.webContents.once('did-finish-load', () => {
+      if (metaWindow && !metaWindow.isDestroyed()) {
+        metaWindow.webContents.send('meta-select-champion', initialChampion);
+      }
+    });
+  }
+  metaWindow.on('closed', () => {
+    metaWindow = null;
   });
 }
 
@@ -1951,7 +2007,34 @@ app.whenReady().then(() => {
 
   ipcMain.handle('lolalytics-refresh-all', async () => {
     try {
-      const status = await connector.syncAllLolalyticsBuilds({ forceRefresh: true });
+      const status = await connector.syncAllLolalyticsBuilds({
+        forceRefresh: true,
+        onProgress: broadcastLolalyticsSyncProgress
+      });
+      return { ok: true, status };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+
+  ipcMain.on('open-meta-window', (_event, champName) => {
+    openMetaWindow(champName || null);
+  });
+
+  ipcMain.handle('meta-get-overview', () => {
+    return connector.getLolalyticsOverviewData();
+  });
+
+  ipcMain.handle('meta-get-champion', (_event, { championName, position = '', forceRefresh = false } = {}) => {
+    return connector.getLolalyticsChampionDetail(championName, position, { forceRefresh });
+  });
+
+  ipcMain.handle('meta-refresh-all', async () => {
+    try {
+      const status = await connector.syncAllLolalyticsBuilds({
+        forceRefresh: true,
+        onProgress: broadcastLolalyticsSyncProgress
+      });
       return { ok: true, status };
     } catch (err) {
       return { ok: false, error: err.message };
@@ -1978,7 +2061,10 @@ app.whenReady().then(() => {
 
   // Automatically refresh ALL champion builds from Lolalytics on every app restart!
   setTimeout(() => {
-    connector.syncAllLolalyticsBuilds({ forceRefresh: true }).catch(() => {});
+    connector.syncAllLolalyticsBuilds({
+      forceRefresh: true,
+      onProgress: broadcastLolalyticsSyncProgress
+    }).catch(() => {});
   }, 3000);
 });
 

@@ -16,6 +16,18 @@ contextBridge.exposeInMainWorld('poromac', {
   openProfileWindow: () => {
     ipcRenderer.send('open-profile-window');
   },
+  openMetaWindow: (championName) => {
+    ipcRenderer.send('open-meta-window', championName || null);
+  },
+  getMetaOverview: () => ipcRenderer.invoke('meta-get-overview'),
+  getMetaChampion: (payload) => ipcRenderer.invoke('meta-get-champion', payload),
+  refreshMetaAll: () => ipcRenderer.invoke('meta-refresh-all'),
+  onLolalyticsSyncProgress: (callback) => {
+    ipcRenderer.on('lolalytics-sync-progress', (_event, data) => callback(data));
+  },
+  onMetaSelectChampion: (callback) => {
+    ipcRenderer.on('meta-select-champion', (_event, champName) => callback(champName));
+  },
   selectPostGameMatch: (gameId) => {
     ipcRenderer.send('select-post-game-match', gameId);
   },

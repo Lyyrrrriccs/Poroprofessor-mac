@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoroMac — Champion &amp; Item-WR (Lolalytics)</title>
+  <link rel="stylesheet" href="meta_builds.css" />
+</head>
+<body>
+  <div class="meta-app">
+    <!-- Top Header Bar (macOS hiddenInset draggable) -->
+    <header class="meta-topbar">
+      <div class="meta-brand">
+        <span class="meta-logo">📊</span>
+        <span class="meta-title">Champion &amp; Item-WR</span>
+        <span class="meta-subtitle">Lolalytics Live Explorer</span>
+        <span class="meta-pill patch" id="metaPatchPill">Patch —</span>
+        <span class="meta-pill sync" id="metaSyncPill">Lade Cache...</span>
+      </div>
+      <div class="meta-topbar-actions">
+        <button type="button" class="meta-btn" id="btnMetaRefreshAll" title="Alle Champions frisch von Lolalytics laden und lokal speichern">
+          🔄 Alle aktualisieren
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="meta-layout">
+      <!-- Left Sidebar: Champion Tier List -->
+      <aside class="meta-sidebar">
+        <div class="meta-filters">
+          <input type="text" id="metaSearchInput" class="meta-search" placeholder="Champion suchen..." autocomplete="off" />
+          <div class="meta-lane-chips" id="metaLaneChips">
+            <button type="button" class="meta-chip active" data-lane="all">Alle</button>
+            <button type="button" class="meta-chip" data-lane="top">Top</button>
+            <button type="button" class="meta-chip" data-lane="jungle">Jgl</button>
+            <button type="button" class="meta-chip" data-lane="middle">Mid</button>
+            <button type="button" class="meta-chip" data-lane="bottom">Bot</button>
+            <button type="button" class="meta-chip" data-lane="support">Sup</button>
+          </div>
+          <div class="meta-sort-row">
+            <span class="meta-count" id="metaChampCount">0 Champions</span>
+            <select id="metaSortSelect" class="meta-select" title="Champions sortieren">
+              <option value="wr">Winrate ↓</option>
+              <option value="tier">Tier</option>
+              <option value="games">Spiele ↓</option>
+              <option value="pr">Pickrate ↓</option>
+              <option value="name">A–Z</option>
+            </select>
+          </div>
+        </div>
+        <div class="meta-champ-list" id="metaChampList"></div>
+      </aside>
+
+      <!-- Right Detail Pane -->
+      <main class="meta-detail" id="metaDetail">
+        <div class="meta-empty" id="metaEmptyState">
+          <div class="meta-empty-icon">🛡️</div>
+          <h2>Wähle einen Champion</h2>
+          <p>Links einen Champion anklicken, um Live-Winrates für Schuhe, 1.–5. Item, Core-Builds, Runen und Matchups anzuzeigen.</p>
+        </div>
+
+        <div class="meta-content hidden" id="metaContent">
+          <!-- Hero Header -->
+          <section class="meta-card meta-hero">
+            <div class="meta-hero-main">
+              <img id="heroChampIcon" class="meta-hero-icon" src="" alt="" />
+              <div class="meta-hero-info">
+                <div class="meta-hero-title-row">
+                  <h1 id="heroChampName">—</h1>
+                  <span class="meta-tier-badge" id="heroTierBadge">—</span>
+                  <span class="meta-rank-pill" id="heroRankPill">—</span>
+                </div>
+                <div class="meta-hero-meta-row" id="heroMetaRow">
+                  <span id="heroSkillOrder">Skill: —</span>
+                  <div class="meta-hero-spells" id="heroSpells"></div>
+                </div>
+                <div class="meta-dmg-wrap" id="heroDmgWrap">
+                  <div class="meta-dmg-bar">
+                    <div class="dmg-phys" id="dmgPhysBar" style="width:50%"></div>
+                    <div class="dmg-mag" id="dmgMagBar" style="width:40%"></div>
+                    <div class="dmg-true" id="dmgTrueBar" style="width:10%"></div>
+                  </div>
+                  <div class="meta-dmg-labels" id="dmgLabels">AD — / AP — / True —</div>
+                </div>
+              </div>
+              <div class="meta-hero-actions">
+                <button type="button" class="meta-btn small" id="btnHeroRefreshChamp" title="Diesen Champion frisch von Lolalytics neu laden">
+                  🔄 Neu laden
+                </button>
+                <button type="button" class="meta-btn small ghost" id="btnHeroOpenExternal" title="Auf lolalytics.com im Browser öffnen">
+                  ↗ Lolalytics
+                </button>
+              </div>
+            </div>
+
+            <div class="meta-kpi-row">
+              <div class="meta-kpi">
+                <span class="lbl">Winrate</span>
+                <strong id="kpiWr">—</strong>
+              </div>
+              <div class="meta-kpi">
+                <span class="lbl">Pickrate</span>
+                <strong id="kpiPr">—</strong>
+              </div>
+              <div class="meta-kpi">
+                <span class="lbl">Banrate</span>
+                <strong id="kpiBr">—</strong>
+              </div>
+              <div class="meta-kpi">
+                <span class="lbl">Analysierte Spiele</span>
+                <strong id="kpiGames">—</strong>
+              </div>
+            </div>
+
+            <div class="meta-lane-switcher" id="heroLaneSwitcher"></div>
+          </section>
+
+          <!-- Loading Indicator inside Detail -->
+          <div class="meta-loading hidden" id="metaDetailLoading">
+            ⏳ Lade detaillierte Item-Winrates von Lolalytics...
+          </div>
+
+          <!-- Core Builds Row -->
+          <section class="meta-core-grid" id="metaCoreGrid">
+            <div class="meta-card meta-core-card">
+              <div class="meta-core-head">
+                <span class="core-title">🏆 Most Common Core</span>
+                <span class="core-stats" id="mostCommonStats">—</span>
+              </div>
+              <div class="meta-core-items" id="mostCommonItems"></div>
+            </div>
+            <div class="meta-card meta-core-card win">
+              <div class="meta-core-head">
+                <span class="core-title">⚡ Highest Winrate Core</span>
+                <span class="core-stats" id="highestWinStats">—</span>
+              </div>
+              <div class="meta-core-items" id="highestWinItems"></div>
+            </div>
+          </section>
+
+          <!-- Item Winrates Section -->
+          <section class="meta-card meta-items-section">
+            <div class="meta-section-head">
+              <h2>🛡️ Item-Winrates</h2>
+              <div class="meta-tabs" id="metaItemViewTabs">
+                <button type="button" class="meta-tab active" data-tab="slots">Nach Slot (Schuhe &amp; 1.–5. Item)</button>
+                <button type="button" class="meta-tab" data-tab="popular">🔥 Beliebte &amp; Höchste WR</button>
+              </div>
+            </div>
+
+            <div id="metaSlotsView" class="meta-slots-view"></div>
+            <div id="metaPopularView" class="meta-popular-view hidden"></div>
+          </section>
+
+          <!-- Bottom Row: Runes + Matchups -->
+          <section class="meta-bottom-grid">
+            <div class="meta-card meta-runes-card">
+              <div class="meta-section-head">
+                <h2>⚡ Runen-Setup</h2>
+                <div class="meta-rune-head-right">
+                  <span class="meta-rune-wr" id="runeWrBadge">—</span>
+                  <button type="button" class="meta-btn primary small" id="btnImportRunes">
+                    ⚡ Runen importieren
+                  </button>
+                </div>
+              </div>
+              <div class="meta-rune-body" id="metaRuneBody">—</div>
+              <div class="meta-rune-feedback hidden" id="metaRuneFeedback"></div>
+            </div>
+
+            <div class="meta-card meta-matchups-card">
+              <div class="meta-section-head">
+                <h2>⚔️ Matchups</h2>
+                <span class="meta-hint">Klick wechselt zum Champion</span>
+              </div>
+              <div class="meta-matchup-group">
+                <div class="mu-label strong">💪 Stark gegen</div>
+                <div class="meta-mu-list" id="matchupsStrong"></div>
+              </div>
+              <div class="meta-matchup-group">
+                <div class="mu-label weak">⚠️ Schwach gegen</div>
+                <div class="meta-mu-list" id="matchupsWeak"></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="meta_builds.js"></script>
+</body>
+</html>
