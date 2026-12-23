@@ -2162,13 +2162,6 @@ body.ingame-topbar-hidden .ingame-layout {
   transition: none !important;
 }
 
-.hud-topbar,
-.overlay-panel,
-.postgame-workspace {
-  transform: translate(var(--oled-x, 0px), var(--oled-y, 0px));
-  transition: transform 2.4s ease-in-out;
-}
-
 body.hud-drag-mode .hud-widget {
   cursor: move !important;
   outline: 1.5px dashed rgba(10, 200, 185, 0.85);

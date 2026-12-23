@@ -24,7 +24,7 @@ Ein natives, **100 % Riot-konformes League of Legends Dashboard & Overlay für m
 - **Season-2026-Wave-Timer & Roam-Fenster:** `0:30` Spawn mit `MinionsSpawning`-Kalibrierung, Mid (24s) vs. Side (32s), Live-`moveSpeed`, permanenter **Homeguard / Homeguard+** ab 14:00 und rollenspezifische Roam-/Deep-Ward-Fenster.
 - **Objective Ward-Base Notifier:** 90s Vorwarnung vor Dragon / Voidgrubs / Herald / Baron inkl. Gold-/Control-Ward-Check, 3 Top-Spots & optionalem Signalton.
 - **Smart In-Game Build Advisor:** Direkt unter den Summoner-Timern (AD/AP-Split, Threat-Badges, 6+1 Inventar, Recall-Gold-Check & nächste Items/Komponenten).
-- **OLED Burn-in Schutz:** Automatisches Pixel-Shift auf 2. Bildschirm & Clickpad.
+- **OLED Burn-in Schutz:** Automatisches Pixel-Shift ausschließlich für die In-Game-Overlays (Clickpad & HUD-Widgets).
 
 ### 👁️ Post-Game, Ward-Analyse & Accounts Hub
 - **Interaktive Ward-Placement-Analyse:** Jeder Ward auf der Summoner's-Rift-Minimap mit Score, Feedback & Vektor-Pfeil zum *★ Besseren Spot* (optionales Match-V5-Timeline-Upgrade).

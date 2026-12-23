@@ -9,8 +9,6 @@
   --red: #f87171;
   --cyan: #38bdf8;
   --pink: #f472b6;
-  --oled-x: 0px;
-  --oled-y: 0px;
 }
 
 * {
@@ -40,8 +38,6 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transform: translate(var(--oled-x), var(--oled-y));
-  transition: transform 2.4s ease-in-out;
 }
 
 /* Top Bar */

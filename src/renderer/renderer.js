@@ -636,9 +636,10 @@ const OLED_SHIFT_STEPS = [
   [-7, 0], [-5, -4], [-1, -6], [4, -5], [6, -2], [2, 1]
 ];
 let oledShiftIdx = 0;
+let isInGamePhase = false;
 
 function applyOledPixelShiftStep() {
-  if (hudSettings.hud.oledPixelShift === false) {
+  if (!isInGamePhase || hudSettings.hud.oledPixelShift === false) {
     document.documentElement.style.setProperty('--oled-x', '0px');
     document.documentElement.style.setProperty('--oled-y', '0px');
     return;
@@ -2402,6 +2403,16 @@ window.poromac.onLeagueStateUpdate((state) => {
   if (state.phase !== 'PostGame' && replay2d.playing) {
     replay2d.playing = false;
     update2dTransportUI();
+  }
+
+  // Track in-game phase so OLED pixel shift applies strictly to in-game overlays
+  const nowInGame = state.phase === 'InProgress';
+  if (nowInGame !== isInGamePhase) {
+    isInGamePhase = nowInGame;
+    if (!isInGamePhase) {
+      document.documentElement.style.setProperty('--oled-x', '0px');
+      document.documentElement.style.setProperty('--oled-y', '0px');
+    }
   }
 
   // Auto-hide the PoroMac Topbar while In-Game for a clean Borderless HUD

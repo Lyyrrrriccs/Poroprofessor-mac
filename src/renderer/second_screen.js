@@ -13,10 +13,8 @@ let waveLaneOverride = null; // null = auto from position, 'mid' or 'side'
 let syncedTimers = {}; // { [key]: { key, championName, role, spellName, icon, startedAt, expiresAt, durationSec, source } }
 const buffTimers = {}; // { [camp]: expiresAt }
 let soundEnabled = true;
-let oledEnabled = true;
 let autoCopyEnabled = true;
 let ocrDebugOpen = false;
-let oledStep = 0;
 let lastChimedAlertKey = null;
 let lastPingText = '';
 let lastPingUntil = 0;
@@ -31,11 +29,6 @@ let autoAiDebounceTimer = null;
 let aiRequestInFlight = false;
 let jglSpotted = null; // { side: 'TOP'|'MID'|'BOT', expiresAt: number }
 const seenSpikeKeys = new Map(); // key -> timestamp ms when first detected
-
-const OLED_ORBIT = [
-  [0, 0], [3, -2], [6, 0], [5, 3], [2, 5], [-2, 5],
-  [-5, 3], [-6, 0], [-4, -3], [0, -5], [4, -4], [2, -1]
-];
 
 function fmtMMSS(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -70,20 +63,6 @@ function playChime(severity) {
     // Non-fatal if audio unavailable
   }
 }
-
-function updateOledShift() {
-  const root = document.documentElement;
-  if (!oledEnabled) {
-    root.style.setProperty('--oled-x', '0px');
-    root.style.setProperty('--oled-y', '0px');
-    return;
-  }
-  const [x, y] = OLED_ORBIT[oledStep % OLED_ORBIT.length];
-  oledStep++;
-  root.style.setProperty('--oled-x', `${x}px`);
-  root.style.setProperty('--oled-y', `${y}px`);
-}
-setInterval(updateOledShift, 60000);
 
 function updateTabOcrButton(status) {
   const btn = document.getElementById('ssTabOcrBtn');
@@ -1353,10 +1332,6 @@ window.poromac.onSettingsUpdated((settings) => {
     autoChampSelectAi = settings.autoChampSelectAi;
     updateAutoAiButtonUi();
   }
-  if (typeof settings?.hud?.oledPixelShift === 'boolean') {
-    oledEnabled = settings.hud.oledPixelShift;
-    updateOledShift();
-  }
 });
 
 // UI controls
@@ -1370,12 +1345,6 @@ document.getElementById('ssSoundToggle')?.addEventListener('click', () => {
   soundEnabled = !soundEnabled;
   document.getElementById('ssSoundToggle').textContent = soundEnabled ? '🔔 Sound: ON' : '🔕 Sound: OFF';
   window.poromac.saveSettings({ wardBaseSound: soundEnabled });
-});
-
-document.getElementById('ssOledToggle')?.addEventListener('click', () => {
-  oledEnabled = !oledEnabled;
-  updateOledShift();
-  window.poromac.saveSettings({ hud: { oledPixelShift: oledEnabled } });
 });
 
 document.getElementById('ssWaveLaneToggle')?.addEventListener('click', () => {
@@ -1567,9 +1536,6 @@ window.poromac.getSettings().then((s) => {
     const cfg = res?.config || res || {};
     aiConfigReady = Boolean(cfg.hasKey || cfg.provider === 'ollama');
   }).catch(() => {});
-  if (typeof s?.hud?.oledPixelShift === 'boolean') {
-    oledEnabled = s.hud.oledPixelShift;
-  }
 }).catch(() => {});
 
 window.poromac.getDisplaysInfo().then((info) => {

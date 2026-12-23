@@ -4,7 +4,7 @@ const SHOTS = [
     alt: 'PoroMac 2. Bildschirm Live Companion — In-Game Ansicht',
     badge: 'LIVE IN-GAME',
     title: '2. Bildschirm Live Companion',
-    desc: 'Alle spielentscheidenden Informationen auf einem ruhigen, OLED-freundlichen Dashboard auf deinem zweiten Monitor — in unter einer halben Sekunde erfassbar.',
+    desc: 'Alle spielentscheidenden Informationen auf einem ruhigen, dunklen Dashboard auf deinem zweiten Monitor — in unter einer halben Sekunde erfassbar.',
     bullets: [
       'Objective Ward-Base Notifier mit Gold-/Control-Ward-Check & 3 Top-Spots',
       'Season-2026-Wave-Timer inkl. Homeguard-Rückweg & Roam-Fenster',
