@@ -756,7 +756,10 @@ function renderJungleGankBox(state, elapsedSec = 0) {
   box.className = `ss-jgl-gank ${severity}`;
   document.getElementById('ssJglGankBadge').textContent = badge;
   document.getElementById('ssJglGankTitle').textContent = title;
-  document.getElementById('ssJglGankDetail').textContent = detail;
+  const clearHint = state?.enemyJglClear
+    ? ` • Zen'Kih fastest: ${state.enemyJglClear.time} (${state.enemyJglClear.startCamp || 'Standard'} start)`
+    : '';
+  document.getElementById('ssJglGankDetail').textContent = `${detail}${clearHint}`;
 }
 
 function renderInGame(state) {
@@ -1227,6 +1230,31 @@ function renderChampSelect(state) {
       setHtmlIfChanged(document.getElementById('ssCrbTags'), tags.join(''));
     } else {
       runeBar.classList.add('hidden');
+    }
+  }
+
+  const clearEl = document.getElementById('ssCrbClear');
+  if (clearEl) {
+    const jc = state.jungleClear?.fastest;
+    if (jc) {
+      clearEl.classList.remove('hidden');
+      const ytBtn = jc.videoUrl
+        ? `<button type="button" class="ss-clear-btn yt" data-clear-yt="${escapeHtmlText(jc.videoUrl)}">▶ Watch Clear</button>`
+        : '';
+      const html = `<span class="ss-clear-text">🌲 Fastest Clear: <strong>${escapeHtmlText(jc.time)}</strong> (${jc.smites} Smite${jc.smites > 1 ? 's' : ''}${jc.patch ? ` • ${escapeHtmlText(jc.patch)}` : ''}) • ${escapeHtmlText(jc.path || '')}</span>${ytBtn}<button type="button" class="ss-clear-btn" data-open-clears="${escapeHtmlText(jc.champion || '')}">All Clears</button>`;
+      if (setHtmlIfChanged(clearEl, html)) {
+        clearEl.querySelector('[data-clear-yt]')?.addEventListener('click', (e) => {
+          const url = e.currentTarget.getAttribute('data-clear-yt');
+          if (url) window.poromac.openExternal?.(url);
+        });
+        clearEl.querySelector('[data-open-clears]')?.addEventListener('click', (e) => {
+          const champ = e.currentTarget.getAttribute('data-open-clears');
+          window.poromac.openMetaWindow?.({ championName: champ || null, view: 'clears' });
+        });
+      }
+    } else {
+      clearEl.classList.add('hidden');
+      setHtmlIfChanged(clearEl, '');
     }
   }
 

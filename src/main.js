@@ -8,6 +8,7 @@ const { AccountStore } = require('./account_store');
 const { AiCoach } = require('./ai_coach');
 const { ChatPingWatcher } = require('./chat_ping_watcher');
 const { normalizeEloTier, normalizeRegion, AUTO_SYNC_INTERVAL_MS } = require('./lolalytics_client');
+const { JungleClearsClient, ZENKIH_SHEET_URL, CLEARSPEEDS_URL } = require('./jungle_clears_client');
 const stackTracker = require('./stack_tracker');
 const analyticsEngine = require('./analytics_engine');
 
@@ -52,6 +53,7 @@ let pollTick = 0;
 let activeLiveSession = null;
 const hydratingAccounts = new Set();
 const connector = new LcuConnector();
+const jungleClears = new JungleClearsClient();
 const aiCoach = new AiCoach();
 const chatPingWatcher = new ChatPingWatcher(path.join(__dirname, '..', 'bin', 'poromac-chat-ocr'));
 
@@ -60,6 +62,23 @@ function broadcastLeagueState(payload) {
     ...payload,
     summonerPadOpen: Boolean(summonerPadWindow && !summonerPadWindow.isDestroyed())
   };
+  if (enriched.phase === 'ChampSelect') {
+    const myChamp = enriched.myChampion?.name || enriched.myBuildPreset?.championName || '';
+    if (myChamp) {
+      const jc = jungleClears.getChampionClears(myChamp);
+      if (jc && jc.fastest) {
+        enriched.jungleClear = jc;
+      }
+    }
+  } else if (enriched.phase === 'InProgress') {
+    const enemyJgl = enriched.macroCoach?.jungleGank?.championName || '';
+    if (enemyJgl) {
+      const jc = jungleClears.getChampionClears(enemyJgl);
+      if (jc && jc.fastest) {
+        enriched.enemyJglClear = jc.fastest;
+      }
+    }
+  }
   lastBroadcastState = enriched;
   if (overlayWindow && !overlayWindow.isDestroyed()) {
     overlayWindow.webContents.send('league-state-update', enriched);
@@ -1654,6 +1673,7 @@ app.whenReady().then(() => {
   if (!gotSingleInstanceLock) return;
   accountStore = new AccountStore(app.getPath('userData'));
   connector.attachLolalyticsStorage(app.getPath('userData'));
+  jungleClears.attachStorage(app.getPath('userData'));
   connector.setCustomBuildProvider((champName) => accountStore?.getActiveAdvisorBuildForChampion(champName) || null);
   createOverlayWindow();
   createTray();
@@ -2343,6 +2363,42 @@ app.whenReady().then(() => {
     }
   });
 
+  const decorateJungleClears = (data) => {
+    const entries = (data?.entries || []).map((entry) => {
+      const ddId = connector.resolveChampionDDragonId(entry.champion);
+      const icon = ddId
+        ? `https://ddragon.leagueoflegends.com/cdn/${connector.latestDDragonVersion}/img/champion/${ddId}.png`
+        : '';
+      return { ...entry, icon, championId: ddId || entry.champion };
+    });
+    return {
+      ok: true,
+      seasonLabel: data?.seasonLabel || 'S16/2026',
+      sheetUrl: ZENKIH_SHEET_URL,
+      clearspeedsUrl: CLEARSPEEDS_URL,
+      updatedAt: data?.updatedAt || 0,
+      uniqueChampions: data?.uniqueChampions || 0,
+      entries
+    };
+  };
+
+  ipcMain.handle('get-jungle-clears', async (_event, { forceRefresh = false } = {}) => {
+    let syncError = '';
+    if (forceRefresh || !jungleClears.isFresh()) {
+      try {
+        await jungleClears.sync({ forceRefresh: Boolean(forceRefresh) });
+      } catch (err) {
+        syncError = err?.message || 'Could not refresh Zen’Kih spreadsheet.';
+      }
+    }
+    const payload = decorateJungleClears(jungleClears.getData());
+    return syncError ? { ...payload, syncError } : payload;
+  });
+
+  ipcMain.handle('get-champion-jungle-clears', (_event, championName) => {
+    return { ok: true, ...jungleClears.getChampionClears(championName) };
+  });
+
   ipcMain.on('quit-app', () => {
     app.quit();
   });
@@ -2377,14 +2433,16 @@ app.whenReady().then(() => {
     }
   };
 
-  // Automatically refresh ALL champion builds from Lolalytics on every app restart!
+  // Automatically refresh ALL champion builds from Lolalytics + Zen'Kih jungle clears on restart!
   setTimeout(() => {
     runScheduledStatsSync('startup');
+    jungleClears.sync({ forceRefresh: false }).catch(() => {});
   }, 3000);
 
   // Check every 30 minutes whether the 12h auto-sync window has elapsed
   setInterval(() => {
     runScheduledStatsSync('periodic-12h');
+    jungleClears.sync({ forceRefresh: false }).catch(() => {});
   }, 30 * 60 * 1000);
 
   // Also check after macOS/Windows wakes from sleep
@@ -2397,6 +2455,7 @@ app.whenReady().then(() => {
 
 app.on('will-quit', () => {
   connector.lolalytics.saveNow();
+  jungleClears.saveNow();
   chatPingWatcher.stop('stopped');
   globalShortcut.unregisterAll();
 });

@@ -878,6 +878,7 @@ html, body {
   flex-direction: column;
   gap: 12px;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
 }
 
@@ -1100,6 +1101,9 @@ html, body {
   display: flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ss-tab-tag {
@@ -1147,8 +1151,85 @@ html, body {
   flex-direction: column;
   gap: 12px;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
   padding-right: 4px;
+}
+
+.ss-crb-clear {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  font-size: 11px;
+  color: #d1fae5;
+}
+
+.ss-clear-text {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.ss-clear-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ss-clear-btn.yt {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+}
+
+.ss-clear-btn:hover {
+  filter: brightness(1.15);
+}
+
+@media (max-width: 1320px) {
+  .ss-enemy-card {
+    grid-template-columns: minmax(115px, 0.85fr) repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+  .ss-e-champ {
+    font-size: 16px;
+  }
+  .ss-spell-icon,
+  .ss-ult-fallback {
+    width: 38px;
+    height: 38px;
+  }
+  .ss-spell-time {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .ss-ingame {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .ss-right-col,
+  .ss-main-col {
+    overflow: visible;
+  }
+  .ss-lobby-grid,
+  .ss-draft-cols {
+    grid-template-columns: 1fr;
+  }
 }
 
 .ss-right-col > .ss-panel {

@@ -488,6 +488,7 @@ input:focus, select:focus {
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
   padding: 14px 16px;
+  min-width: 0;
 }
 
 .panel-label {
@@ -2907,9 +2908,45 @@ input:focus, select:focus {
   align-items: start;
 }
 
+@media (max-width: 1180px) {
+  .sidebar {
+    width: 245px;
+  }
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .overview-grid > .stat-panel:last-child {
+    grid-column: 1 / -1;
+  }
+  .mid-grid {
+    grid-template-columns: 1fr;
+  }
+  .opgg-card-header {
+    grid-template-columns: 105px minmax(190px, 1.25fr) 115px minmax(145px, 1fr) 30px;
+  }
+}
+
 @media (max-width: 980px) {
+  .sidebar {
+    width: 220px;
+  }
   .ward-layout {
     grid-template-columns: 1fr;
+  }
+  .ward-map-stage {
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+  .top-champs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .opgg-card-header {
+    grid-template-columns: 96px minmax(0, 1fr) 105px 30px;
+  }
+  .opgg-col-teams {
+    display: none;
   }
 }
 

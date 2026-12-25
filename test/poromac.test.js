@@ -1877,3 +1877,55 @@ test('Enemy Ultimate Tracker: rank 1/2/3 CDs, Ability/Ultimate Haste math, shape
   assert.equal(hits[1].spellName, 'R');
   assert.equal(hits[1].effectiveCdSec, uSyndra.effectiveCdSec);
 });
+
+test('Jungle Clears: Zen\'Kih HTML parsing, YouTube unwrapping, sections & disk cache', () => {
+  const { JungleClearsClient, parseZenKihSheetHtml, unwrapYoutubeUrl } = require('../src/jungle_clears_client');
+
+  assert.equal(
+    unwrapYoutubeUrl('https://www.google.com/url?q=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DrxiMY68qgGs&sa=D'),
+    'https://www.youtube.com/watch?v=rxiMY68qgGs'
+  );
+  assert.equal(unwrapYoutubeUrl('https://evil.example.com/phish'), '');
+  assert.equal(unwrapYoutubeUrl('javascript:alert(1)'), '');
+
+  const html = `
+    <table>
+      <tr><td>Champion</td><td>Patch</td><td>Camps</td><td>Smite(s)</td><td>Time</td><td>Path</td><td>Link</td><td>Player</td><td>Notes</td></tr>
+      <tr><td>Meta Junglers:</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Aatrox</td><td>26.16</td><td>6</td><td>1</td><td>02:41</td><td>Blue-&gt;Gromp-&gt;Wolves-&gt;Raptors-&gt;Krugs-&gt;Red</td><td><a href="https://www.google.com/url?q=https://www.youtube.com/watch?v%3DrxiMY68qgGs&amp;sa=D">link</a></td><td>MikeBEASTon</td><td>QEQ</td></tr>
+      <tr><td>Wukong</td><td>26.12</td><td>6</td><td>1</td><td>02:58</td><td>Red-&gt;Krugs-&gt;Raptors-&gt;Recall-&gt;Wolves-&gt;Gromp-&gt;Blue</td><td>https://youtu.be/abc123def</td><td>Zen&#39;Kih</td><td>QEW</td></tr>
+      <tr><td>Off-Meta Junglers:</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Amumu</td><td>26.17</td><td>6</td><td>2</td><td>02:36</td><td>Blue-&gt;Gromp-&gt;Wolves-&gt;Raptors-&gt;Red-&gt;Krugs</td><td><a href="https://www.youtube.com/watch?v=3evGboNJssY">vid</a></td><td>MikeBEASTon</td><td>WEQ</td></tr>
+      <tr><td>Outdated Clears:</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Wukong</td><td>25.01</td><td>6</td><td>2</td><td>02:20</td><td>Blue-&gt;Full</td><td></td><td>Old</td><td>old</td></tr>
+      <tr><td>Helpful resources:</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>Ignored</td><td>26.01</td><td>6</td><td>1</td><td>01:30</td><td>Fake</td><td></td><td>X</td><td>Y</td></tr>
+    </table>
+  `;
+  const parsed = parseZenKihSheetHtml(html, { seasonLabel: 'S16/2026' });
+  assert.equal(parsed.entries.length, 4);
+  assert.equal(parsed.uniqueChampions, 3);
+  assert.equal(parsed.entries[0].champion, 'Wukong'); // sorted by timeSec asc
+  assert.equal(parsed.byChampion.wukong.fastest.time, '02:58'); // prefers non-outdated clear
+  assert.equal(parsed.byChampion.wukong.fastest.hasRecall, true);
+  assert.equal(parsed.byChampion.wukong.fastest.videoUrl, 'https://youtu.be/abc123def');
+  assert.equal(parsed.byChampion.aatrox.fastest.startCamp, 'Blue');
+  assert.equal(parsed.byChampion.amumu.fastest.category, 'offmeta');
+  assert.equal(parsed.byChampion.aatrox.fastest.videoUrl, 'https://www.youtube.com/watch?v=rxiMY68qgGs');
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-clears-'));
+  try {
+    const c1 = new JungleClearsClient();
+    c1.attachStorage(dir);
+    c1.cache = parsed;
+    c1.saveNow();
+
+    const c2 = new JungleClearsClient();
+    c2.attachStorage(dir);
+    assert.equal(c2.isFresh(), true);
+    assert.equal(c2.getChampionClears('MonkeyKing').fastest.time, '02:58');
+    assert.equal(c2.getChampionClears('Aatrox').fastest.time, '02:41');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

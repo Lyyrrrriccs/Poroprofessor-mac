@@ -22,6 +22,7 @@
           <button type="button" class="meta-vtab active" data-view="meta">📊 Meta &amp; WR</button>
           <button type="button" class="meta-vtab" data-view="editor">🛠️ Item Editor</button>
           <button type="button" class="meta-vtab" data-view="runes">⚡ Rune Editor</button>
+          <button type="button" class="meta-vtab" data-view="clears">🌲 Jungle Clears</button>
         </div>
         <button type="button" class="meta-btn small ghost" id="btnOpenWrPopup" title="Open a separate window with item WR &amp; rune WR for the selected champion">
           📊 WR Window
@@ -444,6 +445,49 @@
           </div>
         </div>
       </aside>
+    </div>
+
+    <!-- Jungle Clear Speeds & YouTube Links Workspace (Zen'Kih Spreadsheet) -->
+    <div class="jc-layout hidden" id="jungleClearsView">
+      <div class="jc-toolbar meta-card">
+        <div class="jc-toolbar-row">
+          <input type="text" id="jcSearchInput" class="meta-search jc-search" placeholder="Search champion, path, player or notes..." autocomplete="off" />
+          <div class="jc-cat-chips" id="jcCatChips">
+            <button type="button" class="meta-chip active" data-cat="all">All</button>
+            <button type="button" class="meta-chip" data-cat="meta">Meta</button>
+            <button type="button" class="meta-chip" data-cat="offmeta">Off-Meta</button>
+            <button type="button" class="meta-chip" data-cat="nonmeta">Non-Meta</button>
+          </div>
+          <select id="jcStartSelect" class="meta-select" title="Filter by starting camp">
+            <option value="all">All Starts</option>
+            <option value="Blue">Blue Start</option>
+            <option value="Red">Red Start</option>
+            <option value="Raptors">Raptors Start</option>
+            <option value="Wolves">Wolves Start</option>
+            <option value="Krugs">Krugs Start</option>
+            <option value="Gromp">Gromp Start</option>
+          </select>
+          <select id="jcSmiteSelect" class="meta-select" title="Filter by smite count">
+            <option value="all">1 &amp; 2 Smites</option>
+            <option value="1">1 Smite</option>
+            <option value="2">2 Smites</option>
+          </select>
+          <select id="jcSortSelect" class="meta-select" title="Sort clears">
+            <option value="time">Fastest ↑</option>
+            <option value="name">Champion A–Z</option>
+            <option value="patch">Newest Patch</option>
+          </select>
+        </div>
+        <div class="jc-toolbar-row meta-row">
+          <div class="jc-stats-strip" id="jcStatsStrip">Loading Zen'Kih S16/2026 spreadsheet...</div>
+          <div class="jc-actions">
+            <button type="button" class="meta-btn small" id="btnJcRefresh">🔄 Sync Sheet</button>
+            <button type="button" class="meta-btn small ghost" id="btnJcOpenSheet">📄 Zen'Kih Sheet</button>
+            <button type="button" class="meta-btn small ghost" id="btnJcOpenClearspeeds">🌐 Clearspeeds.gg</button>
+          </div>
+        </div>
+      </div>
+      <div class="jc-list" id="jcList"></div>
     </div>
   </div>
 

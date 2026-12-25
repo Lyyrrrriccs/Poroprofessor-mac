@@ -127,6 +127,8 @@ contextBridge.exposeInMainWorld('poromac', {
   toggleSpellTimer: (payload) => ipcRenderer.send('toggle-spell-timer', payload),
   clearAllSpellTimers: () => ipcRenderer.send('clear-all-spell-timers'),
   getSpellTimers: () => ipcRenderer.invoke('get-spell-timers'),
+  getJungleClears: (opts) => ipcRenderer.invoke('get-jungle-clears', opts),
+  getChampionJungleClears: (champName) => ipcRenderer.invoke('get-champion-jungle-clears', champName),
   onSummonerTimersSync: (callback) => {
     ipcRenderer.on('summoner-timers-sync', (_event, data) => callback(data));
   },

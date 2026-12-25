@@ -160,6 +160,7 @@ body {
   align-items: center;
   gap: calc(5px * var(--pad-scale));
   min-width: 0;
+  overflow: hidden;
   flex: 1;
 }
 
@@ -185,14 +186,14 @@ body {
 .pad-spells {
   display: flex;
   align-items: center;
-  gap: calc(5px * var(--pad-scale));
+  gap: calc(4px * var(--pad-scale));
   flex-shrink: 0;
 }
 
 .pad-spell-btn {
   position: relative;
-  width: calc(32px * var(--pad-scale));
-  height: calc(32px * var(--pad-scale));
+  width: calc(28px * var(--pad-scale));
+  height: calc(28px * var(--pad-scale));
   border-radius: 7px;
   overflow: hidden;
   border: 1.5px solid rgba(52, 211, 153, 0.6);

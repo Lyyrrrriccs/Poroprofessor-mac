@@ -955,7 +955,7 @@ function wireEvents() {
   });
 
   window.poromac.onMetaSwitchView?.((viewName) => {
-    switchMetaView(['editor', 'runes'].includes(viewName) ? viewName : 'meta');
+    switchMetaView(['editor', 'runes', 'clears'].includes(viewName) ? viewName : 'meta');
   });
 
   window.poromac.onWrPopupClosed?.(() => {
@@ -985,6 +985,7 @@ function wireEvents() {
 
   wireEditorEvents();
   wireRuneEditorEvents();
+  wireJungleClearsEvents();
 }
 
 // --- Item Editor (Shop Browser, Descriptions, Drag & Drop, Live Champ Item-WR, Custom Sets & LCU Export) ---
@@ -1015,10 +1016,11 @@ const editorState = {
 };
 
 function switchMetaView(viewName = 'meta') {
-  editorState.view = ['editor', 'runes'].includes(viewName) ? viewName : 'meta';
+  editorState.view = ['editor', 'runes', 'clears'].includes(viewName) ? viewName : 'meta';
   const metaView = document.getElementById('metaExplorerView');
   const edView = document.getElementById('metaEditorView');
   const reView = document.getElementById('metaRuneEditorView');
+  const jcView = document.getElementById('jungleClearsView');
   document.querySelectorAll('#metaViewTabs .meta-vtab').forEach((btn) => {
     btn.classList.toggle('active', btn.getAttribute('data-view') === editorState.view);
   });
@@ -1026,6 +1028,12 @@ function switchMetaView(viewName = 'meta') {
   metaView?.classList.toggle('hidden', editorState.view !== 'meta');
   edView?.classList.toggle('hidden', editorState.view !== 'editor');
   reView?.classList.toggle('hidden', editorState.view !== 'runes');
+  jcView?.classList.toggle('hidden', editorState.view !== 'clears');
+
+  if (editorState.view === 'clears') {
+    loadJungleClears({ forceRefresh: false });
+    return;
+  }
 
   if (editorState.view === 'editor' || editorState.view === 'runes') {
     if (!editorState.userClosedWrPopup) {
@@ -2337,6 +2345,198 @@ function wireRuneEditorEvents() {
     } catch (err) {
       showReFeedback(`⚠️ Import failed: ${err.message}`, 'err');
     }
+  });
+}
+
+// --- Jungle Clears Explorer (Zen'Kih Spreadsheet + YouTube Links) ---
+const jcState = {
+  loaded: false,
+  loading: false,
+  entries: [],
+  seasonLabel: 'S16/2026',
+  sheetUrl: 'https://docs.google.com/spreadsheets/d/1jE8bnlnIJnmWv9pnVW9veMKRXJNaaJf5tneQB3xUkbI/edit',
+  clearspeedsUrl: 'https://clearspeeds.gg/',
+  updatedAt: 0,
+  uniqueChampions: 0,
+  syncError: '',
+  search: '',
+  cat: 'all',
+  startCamp: 'all',
+  smites: 'all',
+  sortBy: 'time'
+};
+
+async function loadJungleClears({ forceRefresh = false } = {}) {
+  if (jcState.loading) return;
+  if (!forceRefresh && jcState.loaded && jcState.entries.length > 0) {
+    renderJungleClears();
+    return;
+  }
+  jcState.loading = true;
+  const statsEl = document.getElementById('jcStatsStrip');
+  const refreshBtn = document.getElementById('btnJcRefresh');
+  if (statsEl) statsEl.textContent = forceRefresh ? 'Syncing Zen’Kih spreadsheet...' : 'Loading cached jungle clears...';
+  if (refreshBtn) refreshBtn.disabled = true;
+
+  try {
+    const res = await window.poromac.getJungleClears?.({ forceRefresh });
+    if (res && Array.isArray(res.entries)) {
+      jcState.entries = res.entries;
+      jcState.seasonLabel = res.seasonLabel || jcState.seasonLabel;
+      jcState.sheetUrl = res.sheetUrl || jcState.sheetUrl;
+      jcState.clearspeedsUrl = res.clearspeedsUrl || jcState.clearspeedsUrl;
+      jcState.updatedAt = res.updatedAt || 0;
+      jcState.uniqueChampions = res.uniqueChampions || 0;
+      jcState.syncError = res.syncError || '';
+      jcState.loaded = true;
+    }
+  } catch (err) {
+    jcState.syncError = err?.message || 'Failed to load jungle clears.';
+  } finally {
+    jcState.loading = false;
+    if (refreshBtn) refreshBtn.disabled = false;
+    renderJungleClears();
+  }
+}
+
+function getFilteredJungleClears() {
+  const q = jcState.search.trim().toLowerCase();
+  const list = jcState.entries.filter((e) => {
+    if (jcState.cat !== 'all' && e.category !== jcState.cat) return false;
+    if (jcState.cat === 'all' && e.category === 'outdated') return false;
+    if (jcState.startCamp !== 'all' && String(e.startCamp || '').toLowerCase() !== jcState.startCamp.toLowerCase()) return false;
+    if (jcState.smites !== 'all' && String(e.smites) !== String(jcState.smites)) return false;
+    if (q) {
+      const hay = `${e.champion} ${e.path} ${e.player} ${e.notes} ${e.patch}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (jcState.sortBy === 'name') {
+    list.sort((a, b) => a.champion.localeCompare(b.champion) || a.timeSec - b.timeSec);
+  } else if (jcState.sortBy === 'patch') {
+    list.sort((a, b) => String(b.patch || '').localeCompare(String(a.patch || ''), undefined, { numeric: true }) || a.timeSec - b.timeSec);
+  } else {
+    list.sort((a, b) => a.timeSec - b.timeSec || a.champion.localeCompare(b.champion));
+  }
+  return list;
+}
+
+function formatCacheAgeShort(ts) {
+  if (!ts) return 'Not synced yet';
+  const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (mins < 1) return 'Just synced';
+  if (mins < 60) return `Synced ${mins}m ago`;
+  return `Synced ${Math.round(mins / 60)}h ago`;
+}
+
+function renderJungleClears() {
+  const listEl = document.getElementById('jcList');
+  const statsEl = document.getElementById('jcStatsStrip');
+  if (!listEl) return;
+
+  const filtered = getFilteredJungleClears();
+  if (statsEl) {
+    const fastest = filtered[0]?.time || '—';
+    const errTxt = jcState.syncError ? ` • ⚠️ ${jcState.syncError}` : '';
+    statsEl.textContent = `Zen’Kih ${jcState.seasonLabel} • ${filtered.length} clears (${jcState.uniqueChampions} champions) • Fastest shown: ${fastest} • ${formatCacheAgeShort(jcState.updatedAt)}${errTxt}`;
+  }
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="jc-empty">${jcState.loading ? 'Loading Zen’Kih jungle clears...' : 'No matching jungle clears found.'}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered
+    .map((e) => {
+      const tCls = e.timeSec < 180 ? 'fast' : e.timeSec < 195 ? 'mid' : 'std';
+      const catLbl = e.category === 'offmeta' ? 'Off-Meta' : e.category === 'nonmeta' ? 'Non-Meta' : e.category === 'outdated' ? 'Outdated' : 'Meta';
+      const recallPill = e.hasRecall ? '<span class="jc-pill recall">Recall</span>' : '';
+      const ytBtn = e.videoUrl
+        ? `<button type="button" class="jc-yt-btn" data-yt="${escapeHtml(e.videoUrl)}" title="Open YouTube clear demonstration">▶ YouTube</button>`
+        : '<span class="jc-no-vid">No video</span>';
+      return `
+        <div class="jc-row">
+          <button type="button" class="jc-champ-btn" data-jump-champ="${escapeHtml(e.champion)}" title="Open ${escapeHtml(e.champion)} in Meta &amp; WR">
+            ${e.icon ? `<img src="${escapeHtml(e.icon)}" alt="${escapeHtml(e.champion)}" loading="lazy" />` : '<span class="jc-champ-fallback">🌲</span>'}
+            <div class="jc-champ-meta">
+              <strong>${escapeHtml(e.champion)}</strong>
+              <span><span class="jc-cat ${escapeHtml(e.category)}">${catLbl}</span>${e.patch ? ` • ${escapeHtml(e.patch)}` : ''}</span>
+            </div>
+          </button>
+          <div class="jc-time-col">
+            <span class="jc-time ${tCls}">${escapeHtml(e.time)}</span>
+            <span class="jc-smite">${e.camps}C • ${e.smites} Smite${e.smites > 1 ? 's' : ''}</span>
+          </div>
+          <div class="jc-path-col">
+            <div class="jc-path">${escapeHtml(e.path || '—')} ${recallPill}</div>
+            <div class="jc-sub">${e.player ? `by ${escapeHtml(e.player)}` : ''}${e.notes ? `${e.player ? ' • ' : ''}${escapeHtml(e.notes)}` : ''}</div>
+          </div>
+          <div class="jc-yt-col">${ytBtn}</div>
+        </div>
+      `;
+    })
+    .join('');
+
+  listEl.querySelectorAll('.jc-yt-btn[data-yt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const url = btn.getAttribute('data-yt');
+      if (url) window.poromac.openExternal?.(url);
+    });
+  });
+
+  listEl.querySelectorAll('.jc-champ-btn[data-jump-champ]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const champ = btn.getAttribute('data-jump-champ');
+      if (champ) {
+        switchMetaView('meta');
+        selectChampion(champ, 'JUNGLE');
+      }
+    });
+  });
+}
+
+function wireJungleClearsEvents() {
+  document.getElementById('jcSearchInput')?.addEventListener('input', (e) => {
+    jcState.search = e.target.value || '';
+    renderJungleClears();
+  });
+
+  document.querySelectorAll('#jcCatChips .meta-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#jcCatChips .meta-chip').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      jcState.cat = btn.getAttribute('data-cat') || 'all';
+      renderJungleClears();
+    });
+  });
+
+  document.getElementById('jcStartSelect')?.addEventListener('change', (e) => {
+    jcState.startCamp = e.target.value || 'all';
+    renderJungleClears();
+  });
+
+  document.getElementById('jcSmiteSelect')?.addEventListener('change', (e) => {
+    jcState.smites = e.target.value || 'all';
+    renderJungleClears();
+  });
+
+  document.getElementById('jcSortSelect')?.addEventListener('change', (e) => {
+    jcState.sortBy = e.target.value || 'time';
+    renderJungleClears();
+  });
+
+  document.getElementById('btnJcRefresh')?.addEventListener('click', () => {
+    loadJungleClears({ forceRefresh: true });
+  });
+
+  document.getElementById('btnJcOpenSheet')?.addEventListener('click', () => {
+    window.poromac.openExternal?.(jcState.sheetUrl);
+  });
+
+  document.getElementById('btnJcOpenClearspeeds')?.addEventListener('click', () => {
+    window.poromac.openExternal?.(jcState.clearspeedsUrl);
   });
 }
 
