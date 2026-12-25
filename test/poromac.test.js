@@ -1929,3 +1929,84 @@ test('Jungle Clears: Zen\'Kih HTML parsing, YouTube unwrapping, sections & disk 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('analytics_engine: Radar/Elo benchmarks, Matchup bans, Tilt detector, Heatmap & H2H Gold Swing', () => {
+  const now = Date.now();
+  const matches = [
+    {
+      gameId: '1', win: true, role: 'MIDDLE', gameDuration: 1800, gameCreation: now - 4 * 3600 * 1000,
+      kills: 8, deaths: 2, assists: 7, cs: 230, csPerMin: 7.7, goldEarned: 13800, damageDealt: 28000, visionScore: 34,
+      details: { kp: 68, controlWards: 2, damageToObjectives: 14000, damageToTurrets: 6500 },
+      laneDiffs: { csd10: 14, gd10: 550, csd15: 22, gd15: 750, xpd15: 420 },
+      minuteFrames: [
+        { minute: 0, csDiff: 0, goldDiff: 0, teamGoldDiff: 0 },
+        { minute: 10, csDiff: 14, goldDiff: 550, teamGoldDiff: -2400 },
+        { minute: 15, csDiff: 22, goldDiff: 750, xpDiff: 420, teamGoldDiff: 1800 },
+        { minute: 30, csDiff: 30, goldDiff: 1200, teamGoldDiff: 4500 }
+      ],
+      combatEvents: [
+        { x: 7500, y: 7500, minute: 8, type: 'kill' },
+        { x: 5200, y: 9800, minute: 11, type: 'death' }
+      ],
+      scoreboard: {
+        BLUE: [{ isMe: true, role: 'MIDDLE', championName: 'Ahri', gold: 13800, cs: 230, dmg: 28000, visionScore: 34, kp: 68, dmgToObjectives: 14000, dmgToTurrets: 6500, champLevel: 16 }],
+        RED: [{ isMe: false, role: 'MIDDLE', championName: 'Zed', gold: 11200, cs: 190, dmg: 19000, visionScore: 18, kp: 45, dmgToObjectives: 3000, dmgToTurrets: 2000, champLevel: 14 }]
+      }
+    },
+    {
+      gameId: '2', win: false, role: 'MIDDLE', gameDuration: 1800, gameCreation: now - 3 * 3600 * 1000 - 20 * 60 * 1000,
+      kills: 2, deaths: 7, assists: 3, cs: 180, csPerMin: 6.0, goldEarned: 10000, damageDealt: 15000, visionScore: 20,
+      details: { kp: 35, controlWards: 0, damageToObjectives: 4000, damageToTurrets: 2000 },
+      combatEvents: [{ x: 5300, y: 9600, minute: 9, type: 'death' }],
+      scoreboard: {
+        BLUE: [{ isMe: true, role: 'MIDDLE', championName: 'Ahri' }],
+        RED: [{ isMe: false, role: 'MIDDLE', championName: 'Nautilus' }]
+      }
+    },
+    {
+      gameId: '3', win: false, role: 'MIDDLE', gameDuration: 1800, gameCreation: now - 2.5 * 3600 * 1000 - 15 * 60 * 1000,
+      kills: 1, deaths: 8, assists: 2, cs: 170, csPerMin: 5.7, goldEarned: 9500, damageDealt: 14000, visionScore: 18,
+      details: { kp: 30, controlWards: 0, damageToObjectives: 3000, damageToTurrets: 1500 },
+      scoreboard: {
+        BLUE: [{ isMe: true, role: 'MIDDLE', championName: 'Ahri' }],
+        RED: [{ isMe: false, role: 'MIDDLE', championName: 'Nautilus' }, { isMe: false, role: 'JUNGLE', championName: 'Zed' }]
+      }
+    }
+  ];
+
+  // 1. Radar & Elo Benchmarks
+  const radar = analyticsEngine.computePlaystyleRadarAndBenchmarks(matches);
+  assert.equal(radar.sampleSize, 3);
+  assert.equal(radar.primaryRole, 'MIDDLE');
+  assert.equal(radar.categories.length, 6);
+  assert.ok(radar.overallScore > 0 && radar.overallScore <= 100);
+  assert.ok(radar.badges.some((b) => b.label.includes('Early Laner')));
+
+  // 2. Matchup History & Ban Candidates
+  const mu = analyticsEngine.computeMatchupHistory(matches);
+  assert.equal(mu.totalMatchesAnalyzed, 3);
+  assert.equal(mu.toughest[0].championName, 'Nautilus');
+  assert.equal(mu.toughest[0].winrate, 0);
+  assert.equal(mu.best[0].championName, 'Zed');
+
+  // 3. Tilt & Session Detector
+  const tilt = analyticsEngine.computeTiltAndSessionAnalysis(matches);
+  assert.equal(tilt.totalGames, 3);
+  assert.equal(tilt.sessionCount, 1);
+  assert.equal(tilt.byGameNum[0].winrate, 100);
+  assert.equal(tilt.afterLoss.instant.games, 1);
+
+  // 4. Combat Heatmap
+  const hm = analyticsEngine.computeAggregateCombatHeatmap(matches);
+  assert.equal(hm.matchesWithMapData, 2);
+  assert.equal(hm.totalKills, 1);
+  assert.equal(hm.totalDeaths, 2);
+  assert.equal(hm.earlyDeaths, 2);
+  assert.equal(hm.topDeathZone, 'River');
+
+  // 5. H2H & Gold Swing
+  const h2h = analyticsEngine.computeHeadToHeadAndGoldSwing(matches[0]);
+  assert.equal(h2h.laneDiffs.gd15, 750);
+  assert.equal(h2h.swingAlert.type, 'comeback');
+  assert.equal(h2h.h2hRows.length, 7);
+});

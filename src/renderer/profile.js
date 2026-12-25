@@ -360,6 +360,102 @@ function renderDonutMetricCard(title, winPlayers, losePlayers, getter) {
   `;
 }
 
+let hmTypeFilter = 'death';
+let hmPhaseFilter = 'all';
+let matchupSearchQuery = '';
+
+function renderMatchH2HAndMapSection(m) {
+  const sb = m?.scoreboard;
+  const blue = Array.isArray(sb?.BLUE) ? sb.BLUE : [];
+  const red = Array.isArray(sb?.RED) ? sb.RED : [];
+  let me = blue.find((p) => p && p.isMe);
+  let enemyTeam = red;
+  if (!me) {
+    me = red.find((p) => p && p.isMe);
+    enemyTeam = blue;
+  }
+  const opp = me ? enemyTeam.find((p) => p && p.role && me.role && p.role === me.role && me.role !== 'OTHER') : null;
+
+  const fmtVal = (v, kind) => {
+    if (kind === 'k') return `${(Number(v || 0) / 1000).toFixed(1)}k`;
+    if (kind === 'pct') return `${Math.round(Number(v || 0))}%`;
+    return String(Math.round(Number(v || 0)));
+  };
+
+  let h2hHtml = '<div class="opgg-loading-box">No Head-to-Head lane opponent data yet — click <strong>↻ Reload</strong> under <strong>Misc</strong>.</div>';
+  if (me && opp) {
+    const rows = [
+      { label: 'Gold', me: Number(me.gold) || 0, opp: Number(opp.gold) || 0, fmt: 'k' },
+      { label: 'CS', me: Number(me.cs) || 0, opp: Number(opp.cs) || 0, fmt: 'int' },
+      { label: 'Damage', me: Number(me.dmg) || 0, opp: Number(opp.dmg) || 0, fmt: 'k' },
+      { label: 'Vision', me: Number(me.visionScore) || 0, opp: Number(opp.visionScore) || 0, fmt: 'int' },
+      { label: 'KP%', me: Number(me.kp) || 0, opp: Number(opp.kp) || 0, fmt: 'pct' },
+      { label: 'Obj/Turret', me: (Number(me.dmgToObjectives) || 0) + (Number(me.dmgToTurrets) || 0), opp: (Number(opp.dmgToObjectives) || 0) + (Number(opp.dmgToTurrets) || 0), fmt: 'k' },
+      { label: 'Level', me: Number(me.champLevel) || 1, opp: Number(opp.champLevel) || 1, fmt: 'int' }
+    ];
+    h2hHtml = `
+      <div class="h2h-card">
+        <div class="h2h-head">
+          <div class="h2h-side me"><img src="${escapeHtml(me.championIcon || '')}" alt="" /><span>${escapeHtml(me.championName || 'You')}</span></div>
+          <span class="h2h-vs">VS</span>
+          <div class="h2h-side opp"><span>${escapeHtml(opp.championName || 'Opponent')}</span><img src="${escapeHtml(opp.championIcon || '')}" alt="" /></div>
+        </div>
+        <div class="h2h-rows">
+          ${rows.map((r) => {
+            const total = Math.max(1, r.me + r.opp);
+            const mePct = Math.round((r.me / total) * 100);
+            const oppPct = 100 - mePct;
+            const winCls = r.me > r.opp ? 'lead' : (r.me < r.opp ? 'trail' : '');
+            return `
+              <div class="h2h-row">
+                <span class="h2h-val me ${winCls}">${fmtVal(r.me, r.fmt)}</span>
+                <div class="h2h-bar-wrap">
+                  <div class="h2h-lbl">${r.label}</div>
+                  <div class="h2h-bar"><div class="h2h-fill me" style="width:${mePct}%"></div><div class="h2h-fill opp" style="width:${oppPct}%"></div></div>
+                </div>
+                <span class="h2h-val opp ${r.opp > r.me ? 'lead' : ''}">${fmtVal(r.opp, r.fmt)}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  const events = Array.isArray(m?.combatEvents) ? m.combatEvents : [];
+  const mapUrl = m?.wardAnalysis?.mapUrl || 'https://ddragon.leagueoflegends.com/cdn/15.22.1/img/map/map11.png';
+  let mapHtml = '';
+  if (events.length === 0) {
+    mapHtml = '<div class="opgg-loading-box">No Kill/Death coordinates saved yet — click <strong>↻ Reload</strong> under <strong>Misc</strong>.</div>';
+  } else {
+    const pins = events
+      .filter((e) => e.type === 'kill' || e.type === 'death')
+      .map((e) => {
+        const left = Math.max(2, Math.min(98, (Number(e.x) / 15000) * 100)).toFixed(1);
+        const top = Math.max(2, Math.min(98, (1 - Number(e.y) / 15000) * 100)).toFixed(1);
+        const title = `${e.type === 'death' ? '💀 Death' : '⚔️ Kill'} @${e.minute}m`;
+        return `<span class="hm-dot ${e.type}" style="left:${left}%;top:${top}%;" title="${title}"></span>`;
+      })
+      .join('');
+    const kills = events.filter((e) => e.type === 'kill').length;
+    const deaths = events.filter((e) => e.type === 'death').length;
+    mapHtml = `
+      <div class="h2h-map-card">
+        <div class="h2h-map-stage">
+          <img src="${escapeHtml(mapUrl)}" alt="Summoner's Rift" />
+          ${pins}
+        </div>
+        <div class="hm-legend">
+          <span><i class="hm-key kill"></i> Kills (${kills})</span>
+          <span><i class="hm-key death"></i> Deaths (${deaths})</span>
+        </div>
+      </div>
+    `;
+  }
+
+  return `<div class="h2h-grid">${h2hHtml}${mapHtml}</div>`;
+}
+
 function renderOpggTeamAnalysisTab(m) {
   const gid = String(m.gameId);
   const sub = activeTeamSubTabByGameId[gid] || 'analysis';
@@ -368,6 +464,8 @@ function renderOpggTeamAnalysisTab(m) {
   let bodyHtml = '';
   if (sub === 'timeline') {
     bodyHtml = renderInlineTimelineSection(m);
+  } else if (sub === 'h2h') {
+    bodyHtml = renderMatchH2HAndMapSection(m);
   } else if (!sb || (!sb.BLUE?.length && !sb.RED?.length)) {
     bodyHtml = '<div class="opgg-loading-box">No team analysis available yet — click <strong>↻ Reload</strong> under <strong>Misc</strong>.</div>';
   } else {
@@ -394,7 +492,8 @@ function renderOpggTeamAnalysisTab(m) {
   return `
     <div class="ta-subtabs" data-gid="${gid}">
       <button type="button" class="ta-subtab ${sub === 'analysis' ? 'active' : ''}" data-tasub="analysis">Match Analysis</button>
-      <button type="button" class="ta-subtab ${sub === 'timeline' ? 'active' : ''}" data-tasub="timeline">Timeline${m.stackSummary ? ' &amp; Stacks' : ''}</button>
+      <button type="button" class="ta-subtab ${sub === 'timeline' ? 'active' : ''}" data-tasub="timeline">Timeline &amp; Gold Diff${m.stackSummary ? ' / Stacks' : ''}</button>
+      <button type="button" class="ta-subtab ${sub === 'h2h' ? 'active' : ''}" data-tasub="h2h">🥊 Lane H2H &amp; Map</button>
     </div>
     ${bodyHtml}
   `;
@@ -462,7 +561,77 @@ function renderInlineTimelineSection(m) {
     </div>
   ` : '';
 
+  // @10 / @15 Lane-Diff chips & Team Gold Advantage Graph
+  const ld = m.laneDiffs || {};
+  const fmtDiff = (v, suffix = '') => {
+    if (!Number.isFinite(v)) return '—';
+    const r = Math.round(v);
+    return `${r >= 0 ? '+' : ''}${r}${suffix}`;
+  };
+  const diffCls = (v) => (!Number.isFinite(v) ? '' : v > 0 ? 'pos' : v < 0 ? 'neg' : '');
+  const laneDiffBar = (Number.isFinite(ld.csd10) || Number.isFinite(ld.gd15) || Number.isFinite(ld.csd15)) ? `
+    <div class="ld-chip-row">
+      <span class="ld-chip ${diffCls(ld.csd10)}">CSD@10 <strong>${fmtDiff(ld.csd10)}</strong></span>
+      <span class="ld-chip ${diffCls(ld.gd10)}">GD@10 <strong>${fmtDiff(ld.gd10, 'g')}</strong></span>
+      <span class="ld-chip ${diffCls(ld.csd15)}">CSD@15 <strong>${fmtDiff(ld.csd15)}</strong></span>
+      <span class="ld-chip ${diffCls(ld.gd15)}">GD@15 <strong>${fmtDiff(ld.gd15, 'g')}</strong></span>
+      <span class="ld-chip ${diffCls(ld.xpd15)}">XPD@15 <strong>${fmtDiff(ld.xpd15)}</strong></span>
+    </div>
+  ` : '';
+
+  const tgdPts = Array.isArray(m.minuteFrames)
+    ? m.minuteFrames.filter((f) => Number.isFinite(f.teamGoldDiff)).map((f) => ({ m: f.minute, d: f.teamGoldDiff }))
+    : [];
+  let goldDiffCard = '';
+  if (tgdPts.length >= 2) {
+    const GW = 880, GH = 140, gpL = 48, gpR = 16, gpT = 14, gpB = 22;
+    const maxM = Math.max(1, tgdPts[tgdPts.length - 1].m);
+    const maxAbs = Math.max(1500, ...tgdPts.map((p) => Math.abs(p.d)));
+    const gx = (x) => gpL + (x / maxM) * (GW - gpL - gpR);
+    const gy = (y) => gpT + (0.5 - (y / (2 * maxAbs))) * (GH - gpT - gpB);
+    const zeroY = gy(0);
+    const linePath = tgdPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${gx(p.m).toFixed(1)},${gy(p.d).toFixed(1)}`).join(' ');
+    const areaPath = `${linePath} L${gx(tgdPts[tgdPts.length - 1].m).toFixed(1)},${zeroY.toFixed(1)} L${gx(tgdPts[0].m).toFixed(1)},${zeroY.toFixed(1)} Z`;
+    let maxLead = 0, maxLeadMin = 0, maxDef = 0, maxDefMin = 0;
+    for (const p of tgdPts) {
+      if (p.d > maxLead) { maxLead = p.d; maxLeadMin = p.m; }
+      if (p.d < maxDef) { maxDef = p.d; maxDefMin = p.m; }
+    }
+    let swingBadge = '';
+    if (!m.win && maxLead >= 2000) swingBadge = `<span class="swing-badge throw">⚠️ Lead Lost: +${(maxLead / 1000).toFixed(1)}k @${maxLeadMin}m</span>`;
+    else if (m.win && maxDef <= -2000) swingBadge = `<span class="swing-badge comeback">🔥 Comeback from ${(maxDef / 1000).toFixed(1)}k @${maxDefMin}m</span>`;
+
+    const gradId = `tgdGrad_${gid.replace(/[^a-zA-Z0-9]/g, '')}`;
+    goldDiffCard = `
+      <div class="gold-diff-card">
+        <div class="gd-head">
+          <span>⚖️ Team Gold Advantage</span>
+          <div class="gd-meta">Peak: <strong class="pos">+${(maxLead / 1000).toFixed(1)}k</strong> • Low: <strong class="neg">${(maxDef / 1000).toFixed(1)}k</strong> ${swingBadge}</div>
+        </div>
+        <svg viewBox="0 0 ${GW} ${GH}" style="width:100%;height:auto;display:block;">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.4" />
+              <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.06" />
+              <stop offset="50%" stop-color="#f87171" stop-opacity="0.06" />
+              <stop offset="100%" stop-color="#f87171" stop-opacity="0.4" />
+            </linearGradient>
+          </defs>
+          <line x1="${gpL}" y1="${zeroY.toFixed(1)}" x2="${GW - gpR}" y2="${zeroY.toFixed(1)}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="4 3" />
+          <path d="${areaPath}" fill="url(#${gradId})" />
+          <path d="${linePath}" fill="none" stroke="#e2e8f0" stroke-width="2" stroke-linejoin="round" />
+          <text x="${gpL - 6}" y="${gpT + 8}" fill="#7dd3fc" font-size="9" text-anchor="end">+${(maxAbs / 1000).toFixed(1)}k</text>
+          <text x="${gpL - 6}" y="${zeroY + 3}" fill="#94a3b8" font-size="9" text-anchor="end">0</text>
+          <text x="${gpL - 6}" y="${GH - gpB}" fill="#fca5a5" font-size="9" text-anchor="end">-${(maxAbs / 1000).toFixed(1)}k</text>
+          <text x="${gpL}" y="${GH - 6}" fill="#94a3b8" font-size="9">0m</text>
+          <text x="${GW - gpR}" y="${GH - 6}" fill="#94a3b8" font-size="9" text-anchor="end">${maxM}m</text>
+        </svg>
+      </div>
+    `;
+  }
+
   return `
+    ${laneDiffBar}
     <div class="opgg-tl-toolbar" data-gid="${gid}">
       <div class="chip-row">
         ${['5', '10', '15', '20', '25', '30', 'end'].map((mv) => `
@@ -483,6 +652,7 @@ function renderInlineTimelineSection(m) {
         <div class="md-kpi-card"><span>⭐ LEVEL &amp; KDA</span><strong>Lv. ${frame.level || 1}</strong><small>${frame.kills || 0}/${frame.deaths || 0}/${frame.assists || 0}</small></div>` : ''}
     </div>
     <div class="md-chart-wrap" style="margin-bottom:10px;">${chartSvg}</div>
+    ${goldDiffCard}
     ${stackEditor}
   `;
 }
@@ -1448,9 +1618,296 @@ function renderDashboard(profile) {
 }
 
 function renderLongTermAnalytics(profile) {
+  renderPlaystyleRadar(profile);
+  renderMatchupStats(profile);
+  renderTiltAnalysis(profile);
+  renderCombatHeatmap(profile);
   renderLpAnalytics(profile);
   renderStackBenchmarks(profile);
   renderDuoSynergy(profile);
+}
+
+function renderPlaystyleRadar(profile) {
+  const el = document.getElementById('radarContent');
+  if (!el) return;
+  const r = profile?.playstyleRadar;
+  if (!r || !Array.isArray(r.categories) || r.categories.length === 0) {
+    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">Sync at least 1 match to generate your Playstyle Radar &amp; Elo Benchmarks.</div>';
+    return;
+  }
+
+  const cats = r.categories;
+  const N = cats.length;
+  const cx = 150, cy = 140, maxR = 92;
+  const ptAt = (idx, pct) => {
+    const ang = (-Math.PI / 2) + (idx * 2 * Math.PI) / N;
+    const rad = (Math.max(0, Math.min(100, pct)) / 100) * maxR;
+    return [cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad];
+  };
+  const rings = [25, 50, 75, 100]
+    .map((pct) => {
+      const pts = cats.map((_, i) => ptAt(i, pct).map((n) => n.toFixed(1)).join(',')).join(' ');
+      return `<polygon points="${pts}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1" />`;
+    })
+    .join('');
+  const spokes = cats
+    .map((_, i) => {
+      const [x, y] = ptAt(i, 100);
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.1)" stroke-width="1" />`;
+    })
+    .join('');
+  const dataPts = cats.map((c, i) => ptAt(i, c.score).map((n) => n.toFixed(1)).join(',')).join(' ');
+  const dots = cats
+    .map((c, i) => {
+      const [x, y] = ptAt(i, c.score);
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#38bdf8" stroke="#0f172a" stroke-width="1.5" />`;
+    })
+    .join('');
+  const labels = cats
+    .map((c, i) => {
+      const [x, y] = ptAt(i, 124);
+      return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" fill="#e2e8f0" font-size="10.5" font-weight="800" text-anchor="middle">${escapeHtml(c.label)}</text>`;
+    })
+    .join('');
+
+  const gradeCls = (g) => (String(g).startsWith('S') ? 's' : String(g).startsWith('A') ? 'a' : String(g).startsWith('B') ? 'b' : 'c');
+  const badgesHtml = (r.badges || []).length
+    ? r.badges.map((b) => `<span class="radar-badge ${escapeHtml(b.type)}" title="${escapeHtml(b.detail)}">${escapeHtml(b.label)} <small>${escapeHtml(b.detail)}</small></span>`).join('')
+    : '<span class="radar-badge neutral">Play more matches to unlock automatic strengths &amp; weaknesses badges.</span>';
+
+  const catsHtml = cats
+    .map((c) => `
+      <div class="radar-cat-card">
+        <div class="rc-top">
+          <strong>${escapeHtml(c.label)}</strong>
+          <span class="rc-grade ${gradeCls(c.grade)}">${escapeHtml(c.grade)}</span>
+        </div>
+        <div class="rc-bar"><div class="rc-fill ${gradeCls(c.grade)}" style="width:${c.score}%"></div></div>
+        <div class="rc-sub">
+          <span class="rc-elo">≈ ${escapeHtml(c.elo)}</span>
+          <span class="rc-raw">${escapeHtml(c.raw)}</span>
+        </div>
+      </div>
+    `)
+    .join('');
+
+  el.innerHTML = `
+    <div class="radar-badges">${badgesHtml}</div>
+    <div class="radar-grid">
+      <div class="radar-svg-wrap">
+        <svg viewBox="0 0 300 280" style="width:100%;max-width:300px;height:auto;display:block;margin:0 auto;">
+          ${rings}
+          ${spokes}
+          <polygon points="${dataPts}" fill="rgba(56,189,248,0.24)" stroke="#38bdf8" stroke-width="2.2" />
+          ${dots}
+          ${labels}
+          <text x="${cx}" y="${cy - 4}" fill="#ffffff" font-size="22" font-weight="900" text-anchor="middle">${escapeHtml(r.overallGrade)}</text>
+          <text x="${cx}" y="${cy + 14}" fill="#fbbf24" font-size="11" font-weight="800" text-anchor="middle">≈ ${escapeHtml(r.overallElo)}</text>
+        </svg>
+        <div class="radar-foot">Based on last ${r.sampleSize} games • Role calibration: <strong>${escapeHtml(r.primaryRole)}</strong></div>
+      </div>
+      <div class="radar-cats">${catsHtml}</div>
+    </div>
+  `;
+}
+
+function renderMatchupStats(profile) {
+  const el = document.getElementById('matchupsContent');
+  if (!el) return;
+  const ms = profile?.matchupStats;
+  if (!ms || !ms.totalMatchesAnalyzed) {
+    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">Expand/reload match details to populate your personal matchup &amp; ban statistics.</div>';
+    return;
+  }
+
+  const renderChip = (o, kind) => `
+    <button type="button" class="mu-row ${kind}" data-muchamp="${escapeHtml(o.championName)}" title="Filter match history">
+      <img src="${escapeHtml(o.championIcon || '')}" alt="" />
+      <div class="mu-mid">
+        <strong>${escapeHtml(o.championName)}</strong>
+        <small>${o.wins}W / ${o.losses}L (${o.games}G)${o.laneGames > 0 ? ` • Lane: ${o.laneWinrate}%` : ''}</small>
+      </div>
+      <span class="mu-wr ${o.winrate >= 55 ? 'pos' : (o.winrate <= 45 ? 'neg' : '')}">${o.winrate}%</span>
+    </button>
+  `;
+
+  const q = matchupSearchQuery.trim().toLowerCase();
+  const filteredAll = (ms.all || []).filter((o) => !q || String(o.championName || '').toLowerCase().includes(q)).slice(0, 18);
+
+  el.innerHTML = `
+    <div class="mu-grid">
+      <div class="mu-col">
+        <div class="mu-title bad">🚫 Personal Ban Candidates (Toughest)</div>
+        ${(ms.toughest || []).length ? ms.toughest.map((o) => renderChip(o, 'bad')).join('') : '<div class="mu-empty">Need ≥2 games vs the same champion.</div>'}
+      </div>
+      <div class="mu-col">
+        <div class="mu-title good">✅ Best Personal Matchups</div>
+        ${(ms.best || []).length ? ms.best.map((o) => renderChip(o, 'good')).join('') : '<div class="mu-empty">Need ≥2 games vs the same champion.</div>'}
+      </div>
+    </div>
+    <div class="mu-all-head">
+      <span>All Enemies Faced (${ms.totalMatchesAnalyzed} matches analyzed)</span>
+      <input type="text" id="muSearchInput" class="search-input" style="max-width:200px;" placeholder="Filter enemy..." value="${escapeHtml(matchupSearchQuery)}" />
+    </div>
+    <div class="mu-all-grid">${filteredAll.map((o) => renderChip(o, '')).join('')}</div>
+  `;
+
+  document.getElementById('muSearchInput')?.addEventListener('input', (e) => {
+    matchupSearchQuery = e.target.value || '';
+    renderMatchupStats(currentProfile);
+  });
+
+  el.querySelectorAll('.mu-row[data-muchamp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const name = btn.dataset.muchamp;
+      if (!name) return;
+      mhFilters.search = mhFilters.search === name ? '' : name;
+      const inp = document.getElementById('mhSearchInput');
+      if (inp) inp.value = mhFilters.search;
+      renderMatchHistory();
+    });
+  });
+}
+
+function renderTiltAnalysis(profile) {
+  const el = document.getElementById('tiltContent');
+  if (!el) return;
+  const t = profile?.tiltAnalysis;
+  if (!t || !t.totalGames) {
+    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">Not enough archived matches for session &amp; tilt analysis yet.</div>';
+    return;
+  }
+
+  const v = t.verdict || { severity: 'good', title: 'Steady', detail: '' };
+  const wrCls = (wr, g) => (!g ? '' : wr >= 55 ? 'pos' : wr <= 45 ? 'neg' : '');
+
+  el.innerHTML = `
+    <div class="tilt-verdict ${escapeHtml(v.severity)}">
+      <strong>${v.severity === 'bad' ? '🚨' : v.severity === 'warn' ? '⚠️' : '✅'} ${escapeHtml(v.title)}</strong>
+      <span>${escapeHtml(v.detail)} • ${t.sessionCount} sessions (${t.totalGames} games)</span>
+    </div>
+    <div class="tilt-grid">
+      <div class="tilt-card">
+        <div class="tilt-card-title">Winrate by Game # in Session</div>
+        <div class="tilt-bars">
+          ${(t.byGameNum || []).map((b) => `
+            <div class="tilt-bar-row">
+              <span class="tb-lbl">${escapeHtml(b.label)}</span>
+              <div class="tb-track"><div class="tb-fill ${wrCls(b.winrate, b.games)}" style="width:${b.games ? b.winrate : 0}%"></div></div>
+              <span class="tb-val ${wrCls(b.winrate, b.games)}">${b.games ? `${b.winrate}% (${b.games}G)` : '—'}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div class="tilt-card">
+        <div class="tilt-card-title">After-Loss Requeue vs Break</div>
+        <div class="tilt-compare">
+          <div class="tc-box">
+            <span>⚡ Instant (≤15m)</span>
+            <strong class="${wrCls(t.afterLoss?.instant?.winrate, t.afterLoss?.instant?.games)}">${t.afterLoss?.instant?.games ? `${t.afterLoss.instant.winrate}%` : '—'}</strong>
+            <small>${t.afterLoss?.instant?.wins || 0}W / ${t.afterLoss?.instant?.losses || 0}L</small>
+          </div>
+          <div class="tc-box">
+            <span>☕ Break (&gt;15m)</span>
+            <strong class="${wrCls(t.afterLoss?.afterBreak?.winrate, t.afterLoss?.afterBreak?.games)}">${t.afterLoss?.afterBreak?.games ? `${t.afterLoss.afterBreak.winrate}%` : '—'}</strong>
+            <small>${t.afterLoss?.afterBreak?.wins || 0}W / ${t.afterLoss?.afterBreak?.losses || 0}L</small>
+          </div>
+        </div>
+        <div class="tilt-card-title" style="margin-top:12px;">Winrate by Time of Day</div>
+        <div class="tilt-bars">
+          ${(t.byTimeOfDay || []).map((b) => `
+            <div class="tilt-bar-row">
+              <span class="tb-lbl">${escapeHtml(b.label)}</span>
+              <div class="tb-track"><div class="tb-fill ${wrCls(b.winrate, b.games)}" style="width:${b.games ? b.winrate : 0}%"></div></div>
+              <span class="tb-val ${wrCls(b.winrate, b.games)}">${b.games ? `${b.winrate}% (${b.games}G)` : '—'}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCombatHeatmap(profile) {
+  const el = document.getElementById('heatmapContent');
+  if (!el) return;
+  const hm = profile?.combatHeatmap;
+  if (!hm || !hm.matchesWithMapData || !(hm.events || []).length) {
+    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">No Kill/Death coordinates saved yet. Open/reload matches to hydrate their timelines — they will appear here automatically!</div>';
+    return;
+  }
+
+  const filtered = (hm.events || []).filter((e) => {
+    if (hmTypeFilter !== 'all' && e.type !== hmTypeFilter) return false;
+    if (hmPhaseFilter !== 'all' && e.phase !== hmPhaseFilter) return false;
+    return true;
+  });
+
+  const pinsHtml = filtered
+    .map((e) => {
+      const left = Math.max(2, Math.min(98, (Number(e.x) / 15000) * 100)).toFixed(1);
+      const top = Math.max(2, Math.min(98, (1 - Number(e.y) / 15000) * 100)).toFixed(1);
+      const title = `${e.type === 'death' ? '💀 Death' : e.type === 'kill' ? '⚔️ Kill' : '🤝 Assist'} @${e.minute}m (${e.zone})`;
+      return `<span class="hm-dot ${e.type}" style="left:${left}%;top:${top}%;" title="${escapeHtml(title)}"></span>`;
+    })
+    .join('');
+
+  const mapUrl = (profile.matches || []).find((x) => x?.wardAnalysis?.mapUrl)?.wardAnalysis?.mapUrl
+    || 'https://ddragon.leagueoflegends.com/cdn/15.22.1/img/map/map11.png';
+
+  const earlyPct = hm.totalDeaths > 0 ? Math.round((hm.earlyDeaths / hm.totalDeaths) * 100) : 0;
+
+  el.innerHTML = `
+    <div class="hm-toolbar">
+      <div class="chip-row" id="hmTypeChips">
+        <button type="button" class="chip ${hmTypeFilter === 'death' ? 'active' : ''}" data-hmtype="death">💀 Deaths (${hm.totalDeaths})</button>
+        <button type="button" class="chip ${hmTypeFilter === 'kill' ? 'active' : ''}" data-hmtype="kill">⚔️ Kills (${hm.totalKills})</button>
+        <button type="button" class="chip ${hmTypeFilter === 'all' ? 'active' : ''}" data-hmtype="all">All (${(hm.events || []).length})</button>
+      </div>
+      <div class="chip-row" id="hmPhaseChips">
+        <button type="button" class="chip ${hmPhaseFilter === 'all' ? 'active' : ''}" data-hmphase="all">All Phases</button>
+        <button type="button" class="chip ${hmPhaseFilter === 'early' ? 'active' : ''}" data-hmphase="early">Early (0–14m)</button>
+        <button type="button" class="chip ${hmPhaseFilter === 'mid' ? 'active' : ''}" data-hmphase="mid">Mid (14–25m)</button>
+        <button type="button" class="chip ${hmPhaseFilter === 'late' ? 'active' : ''}" data-hmphase="late">Late (25m+)</button>
+      </div>
+    </div>
+    <div class="hm-layout">
+      <div class="hm-stage">
+        <img src="${escapeHtml(mapUrl)}" alt="Summoner's Rift Heatmap" />
+        ${pinsHtml}
+      </div>
+      <div class="hm-side">
+        <div class="hm-kpi-row">
+          <div class="hm-kpi"><span>Matches Mapped</span><strong>${hm.matchesWithMapData}</strong></div>
+          <div class="hm-kpi"><span>Top Death Zone</span><strong style="color:#fca5a5;">${escapeHtml(hm.topDeathZone || '—')}</strong></div>
+          <div class="hm-kpi"><span>Early Deaths (&lt;14m)</span><strong>${hm.earlyDeaths} (${earlyPct}%)</strong></div>
+        </div>
+        <div class="tilt-card-title" style="margin-top:8px;">Death Hotspots by Zone</div>
+        <div class="tilt-bars">
+          ${(hm.zones || []).map((z) => `
+            <div class="tilt-bar-row">
+              <span class="tb-lbl">${escapeHtml(z.zone)}</span>
+              <div class="tb-track"><div class="tb-fill neg" style="width:${z.pct}%"></div></div>
+              <span class="tb-val neg">${z.count} (${z.pct}%)</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+
+  el.querySelectorAll('[data-hmtype]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      hmTypeFilter = btn.dataset.hmtype;
+      renderCombatHeatmap(currentProfile);
+    });
+  });
+  el.querySelectorAll('[data-hmphase]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      hmPhaseFilter = btn.dataset.hmphase;
+      renderCombatHeatmap(currentProfile);
+    });
+  });
 }
 
 function renderLpAnalytics(profile) {

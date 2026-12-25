@@ -3302,6 +3302,8 @@ class LcuConnector {
         kp: teamT.kills > 0 ? Math.round(((kills + assists) / teamT.kills) * 100) : 0,
         dmg,
         dmgTaken,
+        dmgToTurrets: s.damageDealtToTurrets || 0,
+        dmgToObjectives: s.damageDealtToObjectives || 0,
         dmgShare: teamT.dmg > 0 ? Math.round((dmg / teamT.dmg) * 100) : 0,
         cs,
         csPerMin: Number((cs / mins).toFixed(1)),
@@ -3354,10 +3356,13 @@ class LcuConnector {
 
     // Extract minute-by-minute timeline frames, build order (undo-aware) & skill level-up order
     const minuteFrames = [];
+    const combatEvents = [];
     const buildOrder = [];
     const skillLevels = [];
     const slotCounts = { Q: 0, W: 0, E: 0 };
     const slotMap = { 1: 'Q', 2: 'W', 3: 'E', 4: 'R' };
+    const myTeamPids = new Set(scoreboardPlayers.filter((p) => p.teamId === meEntry.teamId).map((p) => Number(p.participantId)));
+    const enemyTeamPids = new Set(scoreboardPlayers.filter((p) => p.teamId !== meEntry.teamId).map((p) => Number(p.participantId)));
     let cumKills = 0;
     let cumDeaths = 0;
     let cumAssists = 0;
@@ -3368,10 +3373,21 @@ class LcuConnector {
         const minute = Math.round(timeSec / 60);
         for (const ev of frame.events || []) {
           if (ev.type === 'CHAMPION_KILL') {
-            if (ev.killerId === myParticipantId) cumKills++;
-            else if (ev.victimId === myParticipantId) cumDeaths++;
+            let myType = null;
+            if (ev.killerId === myParticipantId) { cumKills++; myType = 'kill'; }
+            else if (ev.victimId === myParticipantId) { cumDeaths++; myType = 'death'; }
             else if (Array.isArray(ev.assistingParticipantIds) && ev.assistingParticipantIds.includes(myParticipantId)) {
               cumAssists++;
+              myType = 'assist';
+            }
+            if (myType && combatEvents.length < 120 && ev.position && Number.isFinite(ev.position.x) && Number.isFinite(ev.position.y)) {
+              combatEvents.push({
+                x: Math.round(ev.position.x),
+                y: Math.round(ev.position.y),
+                minute,
+                timeSec: Math.floor((ev.timestamp || 0) / 1000),
+                type: myType
+              });
             }
           } else if (ev.type === 'ITEM_PURCHASED' && ev.participantId === myParticipantId && ev.itemId) {
             buildOrder.push({
@@ -3412,6 +3428,16 @@ class LcuConnector {
           const oppCs = oppPf ? (oppPf.minionsKilled || 0) + (oppPf.jungleMinionsKilled || 0) : null;
           const myGold = myPf.totalGold || 0;
           const oppGold = oppPf ? (oppPf.totalGold || 0) : null;
+          const myXp = myPf.xp || 0;
+          const oppXp = oppPf ? (oppPf.xp || 0) : null;
+          let myTeamGold = 0;
+          let enemyTeamGold = 0;
+          for (const [pidKey, pfVal] of Object.entries(pfMap)) {
+            const pidNum = Number(pidKey);
+            const gVal = Number(pfVal?.totalGold) || 0;
+            if (myTeamPids.has(pidNum)) myTeamGold += gVal;
+            else if (enemyTeamPids.has(pidNum)) enemyTeamGold += gVal;
+          }
           minuteFrames.push({
             minute,
             timeSec,
@@ -3419,15 +3445,18 @@ class LcuConnector {
             minionCs: mCs,
             jungleCs: jCs,
             gold: myGold,
-            xp: myPf.xp || 0,
+            xp: myXp,
             level: myPf.level || 1,
             kills: cumKills,
             deaths: cumDeaths,
             assists: cumAssists,
             laneOppCs: oppCs,
             laneOppGold: oppGold,
+            laneOppXp: oppXp,
             csDiff: oppCs !== null ? totCs - oppCs : null,
             goldDiff: oppGold !== null ? myGold - oppGold : null,
+            xpDiff: oppXp !== null ? myXp - oppXp : null,
+            teamGoldDiff: (myTeamGold > 0 || enemyTeamGold > 0) ? myTeamGold - enemyTeamGold : null,
             championStats: myPf.championStats || null
           });
         }
@@ -3441,17 +3470,33 @@ class LcuConnector {
       skillOrder = { levels: skillLevels, priority };
     }
 
-    // Derive lane-phase score (e.g. 57 : 43) around minute 14
+    // Derive lane-phase score (e.g. 57 : 43) around minute 14 & @10/@15 lane diffs
     let lanePhase = { me: 50, opp: 50 };
+    let laneDiffs = null;
     if (minuteFrames.length > 0) {
-      const target = minuteFrames.reduce((best, f) =>
-        Math.abs(f.minute - 14) < Math.abs(best.minute - 14) ? f : best
-      , minuteFrames[0]);
+      const nearestTo = (targetMin, maxDelta) => {
+        const best = minuteFrames.reduce((b, f) =>
+          Math.abs(f.minute - targetMin) < Math.abs(b.minute - targetMin) ? f : b
+        , minuteFrames[0]);
+        return best && Math.abs(best.minute - targetMin) <= maxDelta ? best : null;
+      };
+      const target = nearestTo(14, 99);
       if (target && Number.isFinite(target.goldDiff)) {
         const score = 50 + Math.round(target.goldDiff / 140) + Math.round((target.csDiff || 0) * 0.25);
         const mePct = Math.max(15, Math.min(85, score));
         lanePhase = { me: mePct, opp: 100 - mePct };
       }
+      const f10 = nearestTo(10, 2);
+      const f15 = nearestTo(15, 2);
+      laneDiffs = {
+        csd10: Number.isFinite(f10?.csDiff) ? f10.csDiff : null,
+        gd10: Number.isFinite(f10?.goldDiff) ? f10.goldDiff : null,
+        csd15: Number.isFinite(f15?.csDiff) ? f15.csDiff : null,
+        gd15: Number.isFinite(f15?.goldDiff) ? f15.goldDiff : null,
+        xpd15: Number.isFinite(f15?.xpDiff) ? f15.xpDiff : null,
+        oppChamp: oppEntry?.championName || null,
+        oppIcon: oppEntry?.championIcon || ''
+      };
     }
 
     const cleanScoreboard = (teamId) =>
@@ -3526,6 +3571,8 @@ class LcuConnector {
       spells: meEntry.spells || [],
       trinket: meEntry.trinket || null,
       lanePhase,
+      laneDiffs,
+      combatEvents,
       opScore: meEntry.opScore,
       opRank: meEntry.opRank,
       opTag: meEntry.opTag,

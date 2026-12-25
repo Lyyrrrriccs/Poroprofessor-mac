@@ -212,13 +212,33 @@
           <div class="analytics-head">
             <div class="panel-label" style="margin:0;">LONG-TERM ANALYTICS &amp; PROGRESSION</div>
             <div class="chip-row" id="analyticsTabsBar">
-              <button type="button" class="chip active" data-atab="lp">📈 LP History &amp; Session</button>
+              <button type="button" class="chip active" data-atab="radar">🕸️ Radar &amp; Elo</button>
+              <button type="button" class="chip" data-atab="matchups">⚔️ Matchups &amp; Bans</button>
+              <button type="button" class="chip" data-atab="tilt">🧠 Tilt &amp; Sessions</button>
+              <button type="button" class="chip" data-atab="heatmap">💀 Death Heatmap</button>
+              <button type="button" class="chip" data-atab="lp">📈 LP History</button>
               <button type="button" class="chip" data-atab="stacks">🔥 Stack Benchmarks</button>
               <button type="button" class="chip" data-atab="duos">🤝 Duo Synergy</button>
             </div>
           </div>
 
-          <div class="analytics-tab-panel active" id="aPanel_lp">
+          <div class="analytics-tab-panel active" id="aPanel_radar">
+            <div id="radarContent"></div>
+          </div>
+
+          <div class="analytics-tab-panel" id="aPanel_matchups">
+            <div id="matchupsContent"></div>
+          </div>
+
+          <div class="analytics-tab-panel" id="aPanel_tilt">
+            <div id="tiltContent"></div>
+          </div>
+
+          <div class="analytics-tab-panel" id="aPanel_heatmap">
+            <div id="heatmapContent"></div>
+          </div>
+
+          <div class="analytics-tab-panel" id="aPanel_lp">
             <div class="lp-toolbar">
               <div class="lp-session-pills" id="lpSessionPills"></div>
               <div class="chip-row" id="lpQueueChips">

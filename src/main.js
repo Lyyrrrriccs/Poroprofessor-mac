@@ -885,7 +885,11 @@ function attachAnalyticsToProfile(accountId, profile, { recordLp = false } = {})
       FLEX: analyticsEngine.computeSessionStats(matches, lpHistory, 12, 'FLEX')
     },
     stackBenchmarks: analyticsEngine.computeStackBenchmarks(matches),
-    duoSynergy: analyticsEngine.computeDuoSynergy(matches, profile.riotId || '')
+    duoSynergy: analyticsEngine.computeDuoSynergy(matches, profile.riotId || ''),
+    playstyleRadar: analyticsEngine.computePlaystyleRadarAndBenchmarks(matches),
+    matchupStats: analyticsEngine.computeMatchupHistory(matches),
+    tiltAnalysis: analyticsEngine.computeTiltAndSessionAnalysis(matches),
+    combatHeatmap: analyticsEngine.computeAggregateCombatHeatmap(matches)
   };
 }
 
