@@ -1632,7 +1632,7 @@ function renderPlaystyleRadar(profile) {
   if (!el) return;
   const r = profile?.playstyleRadar;
   if (!r || !Array.isArray(r.categories) || r.categories.length === 0) {
-    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">Sync at least 1 match to generate your Playstyle Radar &amp; Elo Benchmarks.</div>';
+    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">Sync at least 1 Ranked Solo/Duo or Flex match to generate your Playstyle Radar &amp; Elo Benchmarks (Normals &amp; ARAMs excluded).</div>';
     return;
   }
 
@@ -1704,7 +1704,7 @@ function renderPlaystyleRadar(profile) {
           <text x="${cx}" y="${cy - 4}" fill="#ffffff" font-size="22" font-weight="900" text-anchor="middle">${escapeHtml(r.overallGrade)}</text>
           <text x="${cx}" y="${cy + 14}" fill="#fbbf24" font-size="11" font-weight="800" text-anchor="middle">≈ ${escapeHtml(r.overallElo)}</text>
         </svg>
-        <div class="radar-foot">Based on last ${r.sampleSize} games • Role calibration: <strong>${escapeHtml(r.primaryRole)}</strong></div>
+        <div class="radar-foot">Based on last ${r.sampleSize} Ranked games • Role calibration: <strong>${escapeHtml(r.primaryRole)}</strong></div>
       </div>
       <div class="radar-cats">${catsHtml}</div>
     </div>
@@ -1716,7 +1716,7 @@ function renderMatchupStats(profile) {
   if (!el) return;
   const ms = profile?.matchupStats;
   if (!ms || !ms.totalMatchesAnalyzed) {
-    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">Expand/reload match details to populate your personal matchup &amp; ban statistics.</div>';
+    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">Expand/reload Ranked match details to populate your personal matchup &amp; ban statistics (Normals &amp; ARAMs excluded).</div>';
     return;
   }
 
@@ -1746,7 +1746,7 @@ function renderMatchupStats(profile) {
       </div>
     </div>
     <div class="mu-all-head">
-      <span>All Enemies Faced (${ms.totalMatchesAnalyzed} matches analyzed)</span>
+      <span>All Enemies Faced (${ms.totalMatchesAnalyzed} Ranked matches analyzed)</span>
       <input type="text" id="muSearchInput" class="search-input" style="max-width:200px;" placeholder="Filter enemy..." value="${escapeHtml(matchupSearchQuery)}" />
     </div>
     <div class="mu-all-grid">${filteredAll.map((o) => renderChip(o, '')).join('')}</div>
@@ -1774,7 +1774,7 @@ function renderTiltAnalysis(profile) {
   if (!el) return;
   const t = profile?.tiltAnalysis;
   if (!t || !t.totalGames) {
-    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">Not enough archived matches for session &amp; tilt analysis yet.</div>';
+    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">Not enough archived Ranked matches for session &amp; tilt analysis yet (Normals &amp; ARAMs excluded).</div>';
     return;
   }
 
@@ -1784,7 +1784,7 @@ function renderTiltAnalysis(profile) {
   el.innerHTML = `
     <div class="tilt-verdict ${escapeHtml(v.severity)}">
       <strong>${v.severity === 'bad' ? '🚨' : v.severity === 'warn' ? '⚠️' : '✅'} ${escapeHtml(v.title)}</strong>
-      <span>${escapeHtml(v.detail)} • ${t.sessionCount} sessions (${t.totalGames} games)</span>
+      <span>${escapeHtml(v.detail)} • ${t.sessionCount} Ranked sessions (${t.totalGames} games)</span>
     </div>
     <div class="tilt-grid">
       <div class="tilt-card">
@@ -1833,7 +1833,7 @@ function renderCombatHeatmap(profile) {
   if (!el) return;
   const hm = profile?.combatHeatmap;
   if (!hm || !hm.matchesWithMapData || !(hm.events || []).length) {
-    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">No Kill/Death coordinates saved yet. Open/reload matches to hydrate their timelines — they will appear here automatically!</div>';
+    el.innerHTML = '<div style="padding:18px;text-align:center;font-size:12px;color:#94a3b8;">No Kill/Death coordinates from Ranked matches saved yet. Open/reload Ranked matches to hydrate their timelines (Normals &amp; ARAMs excluded).</div>';
     return;
   }
 
@@ -1973,7 +1973,7 @@ function renderStackBenchmarks(profile) {
   if (!el) return;
   const list = Array.isArray(profile?.stackBenchmarks) ? profile.stackBenchmarks : [];
   if (list.length === 0) {
-    el.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:12px;">No stack champion matches found in the archive yet.</div>';
+    el.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:12px;">No Ranked stack champion matches found in the archive yet (Normals &amp; ARAMs excluded).</div>';
     return;
   }
 
@@ -2028,7 +2028,7 @@ function renderDuoSynergy(profile) {
   if (!el) return;
   const duos = Array.isArray(profile?.duoSynergy) ? profile.duoSynergy : [];
   if (duos.length === 0) {
-    el.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:12px;">No duo/teammate overlaps yet (requires at least 2 shared matches with saved scoreboards).</div>';
+    el.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:12px;">No Ranked duo/teammate overlaps yet (requires at least 2 shared Ranked Solo/Duo or Flex matches with saved scoreboards).</div>';
     return;
   }
 

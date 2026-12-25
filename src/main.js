@@ -1973,7 +1973,8 @@ app.whenReady().then(() => {
     } catch (err) {
       const cached = accountStore.getCachedProfile(account.id);
       if (cached) {
-        const enriched = attachAnalyticsToProfile(account.id, cached, { recordLp: false });
+        const rebuiltCached = connector.buildAccountProfileSummary(cached);
+        const enriched = attachAnalyticsToProfile(account.id, rebuiltCached, { recordLp: false });
         return {
           ok: true,
           fromCache: true,

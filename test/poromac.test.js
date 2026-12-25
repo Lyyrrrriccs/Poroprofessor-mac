@@ -16,6 +16,7 @@ const waveTimer = require('../src/wave_timer');
 const macroCoach = require('../src/macro_coach');
 const lolalyticsClient = require('../src/lolalytics_client');
 const { parseChatLinesForEnemyPings } = require('../src/chat_ping_watcher');
+const { LcuConnector } = require('../src/lcu_connector');
 
 test('AccountStore: atomic save, settings deep-merge, HUD reset, LP dedupe & JSON/CSV backup', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poromac-v030-'));
@@ -166,6 +167,8 @@ test('analytics_engine: rank score, session delta, stack benchmarks & duo synerg
   const matches = [
     {
       gameId: 1,
+      queueId: 420,
+      queueCategory: 'SOLO',
       gameCreation: now - 3600_000 * 2,
       championName: 'Smolder',
       win: true,
@@ -180,6 +183,8 @@ test('analytics_engine: rank score, session delta, stack benchmarks & duo synerg
     },
     {
       gameId: 2,
+      queueId: 420,
+      queueCategory: 'SOLO',
       gameCreation: now - 3600_000,
       championName: 'Smolder',
       win: true,
@@ -191,6 +196,55 @@ test('analytics_engine: rank score, session delta, stack benchmarks & duo synerg
         ],
         RED: []
       }
+    },
+    {
+      gameId: 3,
+      queueId: 440,
+      queueCategory: 'FLEX',
+      gameCreation: now - 3600_000 * 0.5,
+      championName: 'Ahri',
+      win: false,
+      scoreboard: {
+        BLUE: [
+          { name: 'Tobias#EUW', isMe: true, kills: 3, deaths: 4, assists: 5 },
+          { name: 'FlexMate#EUW', isMe: false, kills: 2, deaths: 3, assists: 4 }
+        ],
+        RED: []
+      }
+    },
+    // Non-ranked spoilers (must be excluded from all analytics)
+    {
+      gameId: 4,
+      queueId: 400,
+      queueCategory: 'NORMAL',
+      gameCreation: now - 3600_000 * 0.4,
+      championName: 'Veigar',
+      win: true,
+      stackSummary: { champion: { passiveName: 'Phenomenal Evil', unit: 'Stacks', icon: '✨' }, checkpoints: { '15': { stacks: 200 }, end: { stacks: 350 } } },
+      scoreboard: {
+        BLUE: [
+          { name: 'Tobias#EUW', isMe: true, kills: 5, deaths: 1, assists: 4 },
+          { name: 'CasualPal#EUW', isMe: false, kills: 4, deaths: 2, assists: 6 }
+        ],
+        RED: []
+      }
+    },
+    {
+      gameId: 5,
+      queueId: 450,
+      queueCategory: 'ARAM',
+      role: 'ARAM',
+      gameCreation: now - 3600_000 * 0.3,
+      championName: 'Nasus',
+      win: true,
+      stackSummary: { champion: { passiveName: 'Siphoning Strike', unit: 'Stacks', icon: '🐶' }, checkpoints: { '15': { stacks: 400 }, end: { stacks: 600 } } },
+      scoreboard: {
+        BLUE: [
+          { name: 'Tobias#EUW', isMe: true, kills: 8, deaths: 4, assists: 12 },
+          { name: 'CasualPal#EUW', isMe: false, kills: 6, deaths: 5, assists: 14 }
+        ],
+        RED: []
+      }
     }
   ];
 
@@ -199,8 +253,13 @@ test('analytics_engine: rank score, session delta, stack benchmarks & duo synerg
   assert.equal(session.wins, 2);
   assert.equal(session.lpDelta, 70);
 
+  const flexSession = analyticsEngine.computeSessionStats(matches, hist, 12, 'FLEX');
+  assert.equal(flexSession.games, 1);
+  assert.equal(flexSession.wins, 0);
+
   const benches = analyticsEngine.computeStackBenchmarks(matches);
   assert.equal(benches.length, 1);
+  assert.equal(benches[0].championName, 'Smolder');
   assert.equal(benches[0].avgAt15, 135);
   assert.equal(benches[0].bestEnd, 290);
   assert.equal(benches[0].trendDelta, 30);
@@ -1931,10 +1990,20 @@ test('Jungle Clears: Zen\'Kih HTML parsing, YouTube unwrapping, sections & disk 
 });
 
 test('analytics_engine: Radar/Elo benchmarks, Matchup bans, Tilt detector, Heatmap & H2H Gold Swing', () => {
+  assert.equal(analyticsEngine.isRankedQueueMatch({ queueId: 420 }), true);
+  assert.equal(analyticsEngine.isRankedQueueMatch({ queueId: 440 }), true);
+  assert.equal(analyticsEngine.isRankedQueueMatch({ queueId: 400 }), false);
+  assert.equal(analyticsEngine.isRankedQueueMatch({ queueId: 430 }), false);
+  assert.equal(analyticsEngine.isRankedQueueMatch({ queueId: 450 }), false);
+  assert.equal(analyticsEngine.isRankedQueueMatch({ queueId: 700, queueCategory: 'FLEX', queueLabel: 'Clash' }), false);
+  assert.equal(analyticsEngine.isRankedQueueMatch({ queueId: 1700 }), false);
+  assert.equal(analyticsEngine.isRankedQueueMatch({ queueCategory: 'SOLO' }), true);
+  assert.equal(analyticsEngine.isRankedQueueMatch({ queueCategory: 'FLEX', queueLabel: 'Clash' }), false);
+
   const now = Date.now();
   const matches = [
     {
-      gameId: '1', win: true, role: 'MIDDLE', gameDuration: 1800, gameCreation: now - 4 * 3600 * 1000,
+      gameId: '1', queueId: 420, queueCategory: 'SOLO', win: true, role: 'MIDDLE', championName: 'Ahri', gameDuration: 1800, gameCreation: now - 4 * 3600 * 1000,
       kills: 8, deaths: 2, assists: 7, cs: 230, csPerMin: 7.7, goldEarned: 13800, damageDealt: 28000, visionScore: 34,
       details: { kp: 68, controlWards: 2, damageToObjectives: 14000, damageToTurrets: 6500 },
       laneDiffs: { csd10: 14, gd10: 550, csd15: 22, gd15: 750, xpd15: 420 },
@@ -1954,7 +2023,7 @@ test('analytics_engine: Radar/Elo benchmarks, Matchup bans, Tilt detector, Heatm
       }
     },
     {
-      gameId: '2', win: false, role: 'MIDDLE', gameDuration: 1800, gameCreation: now - 3 * 3600 * 1000 - 20 * 60 * 1000,
+      gameId: '2', queueId: 420, queueCategory: 'SOLO', win: false, role: 'MIDDLE', championName: 'Ahri', gameDuration: 1800, gameCreation: now - 3 * 3600 * 1000 - 20 * 60 * 1000,
       kills: 2, deaths: 7, assists: 3, cs: 180, csPerMin: 6.0, goldEarned: 10000, damageDealt: 15000, visionScore: 20,
       details: { kp: 35, controlWards: 0, damageToObjectives: 4000, damageToTurrets: 2000 },
       combatEvents: [{ x: 5300, y: 9600, minute: 9, type: 'death' }],
@@ -1964,12 +2033,40 @@ test('analytics_engine: Radar/Elo benchmarks, Matchup bans, Tilt detector, Heatm
       }
     },
     {
-      gameId: '3', win: false, role: 'MIDDLE', gameDuration: 1800, gameCreation: now - 2.5 * 3600 * 1000 - 15 * 60 * 1000,
+      gameId: '3', queueId: 440, queueCategory: 'FLEX', win: false, role: 'MIDDLE', championName: 'Ahri', gameDuration: 1800, gameCreation: now - 2.5 * 3600 * 1000 - 15 * 60 * 1000,
       kills: 1, deaths: 8, assists: 2, cs: 170, csPerMin: 5.7, goldEarned: 9500, damageDealt: 14000, visionScore: 18,
       details: { kp: 30, controlWards: 0, damageToObjectives: 3000, damageToTurrets: 1500 },
       scoreboard: {
         BLUE: [{ isMe: true, role: 'MIDDLE', championName: 'Ahri' }],
         RED: [{ isMe: false, role: 'MIDDLE', championName: 'Nautilus' }, { isMe: false, role: 'JUNGLE', championName: 'Zed' }]
+      }
+    },
+    // Non-ranked spoilers (Normal, ARAM, Clash) — must be completely excluded from analytics & summary
+    {
+      gameId: '4', queueId: 400, queueCategory: 'NORMAL', win: true, role: 'TOP', championName: 'Garen', gameDuration: 1600, gameCreation: now - 2 * 3600 * 1000,
+      kills: 10, deaths: 1, assists: 5, cs: 220, csPerMin: 8.2, goldEarned: 14000, damageDealt: 30000, visionScore: 15,
+      combatEvents: [{ x: 1500, y: 13000, minute: 5, type: 'death' }],
+      scoreboard: {
+        BLUE: [{ isMe: true, role: 'TOP', championName: 'Garen' }],
+        RED: [{ isMe: false, role: 'TOP', championName: 'Teemo' }]
+      }
+    },
+    {
+      gameId: '5', queueId: 450, queueCategory: 'ARAM', role: 'ARAM', win: false, championName: 'Lux', gameDuration: 1100, gameCreation: now - 1.5 * 3600 * 1000,
+      kills: 5, deaths: 10, assists: 20, cs: 40, csPerMin: 2.2, goldEarned: 11000, damageDealt: 35000, visionScore: 0,
+      combatEvents: [{ x: 7500, y: 7500, minute: 6, type: 'death' }],
+      scoreboard: {
+        BLUE: [{ isMe: true, role: 'ARAM', championName: 'Lux' }],
+        RED: [{ isMe: false, role: 'ARAM', championName: 'Teemo' }]
+      }
+    },
+    {
+      gameId: '6', queueId: 700, queueCategory: 'FLEX', queueLabel: 'Clash', win: true, role: 'MIDDLE', championName: 'Ahri', gameDuration: 2000, gameCreation: now - 3600 * 1000,
+      kills: 9, deaths: 2, assists: 11, cs: 250, csPerMin: 7.5, goldEarned: 15000, damageDealt: 32000, visionScore: 28,
+      combatEvents: [{ x: 3000, y: 3000, minute: 12, type: 'death' }],
+      scoreboard: {
+        BLUE: [{ isMe: true, role: 'MIDDLE', championName: 'Ahri' }],
+        RED: [{ isMe: false, role: 'MIDDLE', championName: 'Teemo' }]
       }
     }
   ];
@@ -1988,6 +2085,7 @@ test('analytics_engine: Radar/Elo benchmarks, Matchup bans, Tilt detector, Heatm
   assert.equal(mu.toughest[0].championName, 'Nautilus');
   assert.equal(mu.toughest[0].winrate, 0);
   assert.equal(mu.best[0].championName, 'Zed');
+  assert.equal(mu.all.some((o) => o.championName === 'Teemo'), false);
 
   // 3. Tilt & Session Detector
   const tilt = analyticsEngine.computeTiltAndSessionAnalysis(matches);
@@ -2009,4 +2107,10 @@ test('analytics_engine: Radar/Elo benchmarks, Matchup bans, Tilt detector, Heatm
   assert.equal(h2h.laneDiffs.gd15, 750);
   assert.equal(h2h.swingAlert.type, 'comeback');
   assert.equal(h2h.h2hRows.length, 7);
+
+  // 6. Profile Summary excludes non-ranked matches while preserving full archive in result.matches
+  const profileSummary = new LcuConnector().buildAccountProfileSummary({ matches });
+  assert.equal(profileSummary.summary.totalGames, 3);
+  assert.equal(profileSummary.roleDistribution.some((r) => r.role === 'ARAM'), false);
+  assert.equal(profileSummary.matches.length, 6);
 });

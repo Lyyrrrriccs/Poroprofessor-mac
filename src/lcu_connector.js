@@ -12,6 +12,7 @@ const objectiveNotifier = require('./objective_notifier');
 const waveTimer = require('./wave_timer');
 const macroCoach = require('./macro_coach');
 const { LolalyticsClient, toChampionSlug, DEFAULT_ELO_TIER, normalizeEloTier, DEFAULT_REGION, normalizeRegion, AUTO_SYNC_INTERVAL_MS } = require('./lolalytics_client');
+const { isRankedQueueMatch } = require('./analytics_engine');
 
 const RIOT_CA_PATH = path.join(__dirname, '..', 'assets', 'riotgames.pem');
 const riotCaCert = fs.existsSync(RIOT_CA_PATH) ? fs.readFileSync(RIOT_CA_PATH) : undefined;
@@ -2874,15 +2875,15 @@ class LcuConnector {
   }
 
   buildAccountProfileSummary(base) {
-    const matches = base.matches || [];
-    const total = matches.length;
+    const rankedMatches = (base.matches || []).filter((m) => isRankedQueueMatch(m));
+    const total = rankedMatches.length;
     let wins = 0, kills = 0, deaths = 0, assists = 0, csPerMinSum = 0, visionSum = 0;
     let streak = 0;
     let streakWin = null;
     const champMap = {};
     const roleCounts = {};
 
-    for (const m of matches) {
+    for (const m of rankedMatches) {
       if (m.win) wins++;
       kills += m.kills;
       deaths += m.deaths;

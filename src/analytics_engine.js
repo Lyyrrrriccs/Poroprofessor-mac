@@ -23,6 +23,37 @@ const DIV_OFFSET = {
   I: 300
 };
 
+function isRankedQueueMatch(m, targetQueue = null) {
+  if (!m || typeof m !== 'object') return false;
+  const target = targetQueue ? String(targetQueue).toUpperCase() : null;
+  const qid = Number(m.queueId || 0);
+  if (qid > 0) {
+    if (target === 'SOLO') return qid === 420;
+    if (target === 'FLEX') return qid === 440;
+    return qid === 420 || qid === 440;
+  }
+  const cat = String(m.queueCategory || '').toUpperCase();
+  const label = String(m.queueLabel || '').toLowerCase();
+  const gm = String(m.gameMode || '').toUpperCase();
+  if (
+    label.includes('clash') ||
+    label.includes('aram') ||
+    label.includes('normal') ||
+    label.includes('quickplay') ||
+    label.includes('arena') ||
+    label.includes('urf') ||
+    label.includes('custom') ||
+    gm === 'ARAM' ||
+    gm === 'CHERRY' ||
+    gm === 'URF'
+  ) {
+    return false;
+  }
+  if (target === 'SOLO') return cat === 'SOLO';
+  if (target === 'FLEX') return cat === 'FLEX';
+  return cat === 'SOLO' || cat === 'FLEX';
+}
+
 function computeRankScore(tier, division, lp = 0) {
   const t = String(tier || 'UNRANKED').toUpperCase();
   if (!(t in TIER_BASE)) return 0;
@@ -78,7 +109,7 @@ function appendLpSnapshot(history = [], entry = {}) {
 function computeSessionStats(matches = [], lpHistory = [], windowHours = 12, queue = 'SOLO') {
   const cutoff = Date.now() - Math.max(1, Number(windowHours) || 12) * 3600 * 1000;
   const recentMatches = (Array.isArray(matches) ? matches : []).filter(
-    (m) => m && Number(m.gameCreation || 0) >= cutoff
+    (m) => m && Number(m.gameCreation || 0) >= cutoff && isRankedQueueMatch(m, queue)
   );
   const games = recentMatches.length;
   const wins = recentMatches.filter((m) => m.win).length;
@@ -131,7 +162,7 @@ function avg(arr) {
 function computeStackBenchmarks(matches = []) {
   const groups = new Map();
   for (const m of Array.isArray(matches) ? matches : []) {
-    if (!m || !m.stackSummary || !m.championName) continue;
+    if (!m || !isRankedQueueMatch(m) || !m.stackSummary || !m.championName) continue;
     const key = String(m.championName).toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!groups.has(key)) {
       groups.set(key, {
@@ -210,6 +241,7 @@ function computeDuoSynergy(matches = [], myRiotId = '') {
   const teammates = new Map();
 
   for (const m of Array.isArray(matches) ? matches : []) {
+    if (!isRankedQueueMatch(m)) continue;
     const sb = m?.scoreboard;
     if (!sb) continue;
     const blue = Array.isArray(sb.BLUE) ? sb.BLUE : [];
@@ -325,8 +357,7 @@ function findMyPlayerInScoreboard(match) {
 
 function computePlaystyleRadarAndBenchmarks(matches = []) {
   const list = Array.isArray(matches) ? matches.filter(Boolean) : [];
-  const srOnly = list.filter((m) => String(m.role || '').toUpperCase() !== 'ARAM' && String(m.queueType || '').toUpperCase() !== 'ARAM');
-  const pool = (srOnly.length >= 3 ? srOnly : list).slice(0, 30);
+  const pool = list.filter((m) => isRankedQueueMatch(m)).slice(0, 30);
   if (pool.length === 0) {
     return { sampleSize: 0, primaryRole: 'UNKNOWN', overallScore: 0, overallGrade: '—', overallElo: '—', categories: [], badges: [] };
   }
@@ -525,6 +556,7 @@ function computeMatchupHistory(matches = []) {
   let analyzed = 0;
 
   for (const m of Array.isArray(matches) ? matches : []) {
+    if (!isRankedQueueMatch(m)) continue;
     const { me, enemyTeam } = findMyPlayerInScoreboard(m);
     if (!me || enemyTeam.length === 0) continue;
     analyzed++;
@@ -581,7 +613,7 @@ function computeMatchupHistory(matches = []) {
 
 function computeTiltAndSessionAnalysis(matches = []) {
   const sorted = (Array.isArray(matches) ? matches : [])
-    .filter((m) => m && Number(m.gameCreation) > 0)
+    .filter((m) => m && Number(m.gameCreation) > 0 && isRankedQueueMatch(m))
     .sort((a, b) => Number(a.gameCreation) - Number(b.gameCreation));
 
   if (sorted.length === 0) {
@@ -716,6 +748,7 @@ function computeAggregateCombatHeatmap(matches = []) {
   let earlyDeaths = 0;
 
   for (const m of Array.isArray(matches) ? matches : []) {
+    if (!isRankedQueueMatch(m)) continue;
     const list = Array.isArray(m?.combatEvents) ? m.combatEvents : [];
     if (list.length === 0) continue;
     matchesWithMapData++;
@@ -805,6 +838,7 @@ function computeHeadToHeadAndGoldSwing(match) {
 }
 
 module.exports = {
+  isRankedQueueMatch,
   computeRankScore,
   appendLpSnapshot,
   computeSessionStats,
