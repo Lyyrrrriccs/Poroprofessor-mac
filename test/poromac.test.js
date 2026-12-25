@@ -1276,46 +1276,46 @@ test('ai_coach & lcu_connector: ADC vs Support role disambiguation (roaming supp
 });
 
 test('macro_coach: No-Leash Jungle Gank-Timer (clear profiles, CS camps, DEAD_SAFE, LV6_SPIKE & late-game cleanup)', () => {
-  // 1. Early-Ganker (Shaco)
+  // 1. Early-Ganker (Shaco, Season 2026: 0:55 camps / 2:55 Scuttle)
   const shacoPre = macroCoach.computeJungleGankTimer({
-    gameTime: 120,
+    gameTime: 85,
     enemies: [{ championName: 'Shaco', position: 'JUNGLE', level: 2, cs: 4, isDead: false, respawnTimer: 0 }]
   });
   assert.equal(shacoPre.state, 'PRE_CLEAR');
   assert.equal(shacoPre.severity, 'safe');
 
   const shacoWard = macroCoach.computeJungleGankTimer({
-    gameTime: 140,
+    gameTime: 105,
     enemies: [{ championName: 'Shaco', position: 'JUNGLE', level: 3, cs: 8, isDead: false, respawnTimer: 0 }]
   });
   assert.equal(shacoWard.state, 'WARD_NOW');
   assert.equal(shacoWard.severity, 'warn');
 
   const shacoGank = macroCoach.computeJungleGankTimer({
-    gameTime: 165,
+    gameTime: 130,
     enemies: [{ championName: 'Shaco', position: 'JUNGLE', level: 3, cs: 12, isDead: false, respawnTimer: 0 }]
   });
   assert.equal(shacoGank.state, 'GANK_DANGER_1');
   assert.equal(shacoGank.severity, 'danger');
   assert.ok(shacoGank.csRead.includes('3-Camp Gank'));
 
-  // 2. Fast Full-Clear (Lillia)
+  // 2. Fast Full-Clear (Lillia, Season 2026: 2:55 Scuttle)
   const lilliaFull = macroCoach.computeJungleGankTimer({
-    gameTime: 195,
+    gameTime: 165,
     enemies: [{ championName: 'Lillia', position: 'JUNGLE', level: 4, cs: 24, isDead: false, respawnTimer: 0 }]
   });
   assert.equal(lilliaFull.state, 'GANK_DANGER_1');
   assert.ok(lilliaFull.csRead.includes('Full Clear'));
 
   const lilliaReset = macroCoach.computeJungleGankTimer({
-    gameTime: 245,
+    gameTime: 210,
     enemies: [{ championName: 'Lillia', position: 'JUNGLE', level: 4, cs: 28, isDead: false, respawnTimer: 0 }]
   });
   assert.equal(lilliaReset.state, 'RESET_WINDOW');
   assert.ok(lilliaReset.csRead.includes('Recall'));
 
   const lilliaWave2 = macroCoach.computeJungleGankTimer({
-    gameTime: 290,
+    gameTime: 255,
     enemies: [{ championName: 'Lillia', position: 'JUNGLE', level: 5, cs: 40, isDead: false, respawnTimer: 0 }]
   });
   assert.equal(lilliaWave2.state, 'GANK_DANGER_2');

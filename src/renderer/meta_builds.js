@@ -2450,7 +2450,7 @@ function renderJungleClears() {
 
   listEl.innerHTML = filtered
     .map((e) => {
-      const tCls = e.timeSec < 180 ? 'fast' : e.timeSec < 195 ? 'mid' : 'std';
+      const tCls = e.timeSec <= 165 ? 'fast' : e.timeSec <= 175 ? 'mid' : 'std';
       const catLbl = e.category === 'offmeta' ? 'Off-Meta' : e.category === 'nonmeta' ? 'Non-Meta' : e.category === 'outdated' ? 'Outdated' : 'Meta';
       const recallPill = e.hasRecall ? '<span class="jc-pill recall">Recall</span>' : '';
       const ytBtn = e.videoUrl

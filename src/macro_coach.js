@@ -567,29 +567,29 @@ function computeJungleGankTimer({ gameTime = 0, enemies = [], activePlayer = nul
 
   let profileKey = 'STANDARD';
   let profileLabel = 'Standard Clear';
-  let wardAtSec = 175;
-  let gankStartSec = 200;
-  let gankPeakEndSec = 235;
+  let wardAtSec = 140; // 2:20 (camps 0:55, Scuttle 2:55)
+  let gankStartSec = 165; // 2:45
+  let gankPeakEndSec = 200; // 3:20
   if (EARLY_GANK_JUNGLERS.has(champKey)) {
     profileKey = 'EARLY';
     profileLabel = 'Early Ganker (Lv.2–3)';
-    wardAtSec = 135;
-    gankStartSec = 150;
-    gankPeakEndSec = 215;
+    wardAtSec = 100; // 1:40
+    gankStartSec = 115; // 1:55
+    gankPeakEndSec = 180; // 3:00
   } else if (FAST_CLEAR_JUNGLERS.has(champKey)) {
     profileKey = 'FAST';
     profileLabel = 'Fast Full Clear';
-    wardAtSec = 170;
-    gankStartSec = 190;
-    gankPeakEndSec = 230;
+    wardAtSec = 135; // 2:15
+    gankStartSec = 155; // 2:35
+    gankPeakEndSec = 195; // 3:15
   }
 
   let csRead = '';
-  if (cs >= 28 && gt <= 270) {
+  if (cs >= 28 && gt <= 235) {
     csRead = `${cs} CS (Full Clear + Scuttle) → likely to Recall soon!`;
-  } else if (cs >= 24 && gt <= 255) {
-    csRead = `${cs} CS (6 Camps / Full Clear) → Scuttle / gank window!`;
-  } else if (cs >= 12 && cs < 20 && gt <= 215) {
+  } else if (cs >= 24 && gt <= 220) {
+    csRead = `${cs} CS (6 Camps / Full Clear) → 2:55 Scuttle / gank window!`;
+  } else if (cs >= 12 && cs < 20 && gt <= 180) {
     csRead = `${cs} CS (~${camps} camps) → 3-Camp Gank! Opposite side still up.`;
   } else if (cs > 0) {
     csRead = `${cs} CS (~${camps} camps)`;
@@ -648,19 +648,19 @@ function computeJungleGankTimer({ gameTime = 0, enemies = [], activePlayer = nul
     severity = 'danger';
     countdownSec = Math.max(0, Math.ceil(gankPeakEndSec - gt));
     badge = `🚨 GANK DANGER #1 (${fmtMMSS(countdownSec)})`;
-    title = `${champ} (${profileLabel}) — Scuttle / 1st gank window active!`;
+    title = `${champ} (${profileLabel}) — Scuttle (2:55) / 1st gank window active!`;
     detail = csRead || 'Watch river & flank angles — avoid overextending blindly.';
-  } else if (gt < 265) {
+  } else if (gt < 230) {
     state = 'RESET_WINDOW';
     severity = 'info';
-    countdownSec = Math.max(0, Math.ceil(265 - gt));
+    countdownSec = Math.max(0, Math.ceil(230 - gt));
     badge = `🔵 RESET / 2ND CLEAR (~${fmtMMSS(countdownSec)})`;
     title = `${champ} likely recalling / starting 2nd clear`;
     detail = csRead || 'Good window to Recall, shove wave, or establish vision.';
-  } else if (gt <= 330) {
+  } else if (gt <= 295) {
     state = 'GANK_DANGER_2';
     severity = 'warn';
-    countdownSec = Math.max(0, Math.ceil(330 - gt));
+    countdownSec = Math.max(0, Math.ceil(295 - gt));
     badge = `🟡 2ND GANK WAVE (${fmtMMSS(countdownSec)})`;
     title = `${champ} — 2nd clear finish / gank window active`;
     detail = csRead || 'Fresh clear wrapping up — watch side lanes & mid hovers.';
